@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="A draft sewn up and hung on a figure under its own weight." />
-    <title>Drape — the garment on the figure</title>
+    <meta name="description" content="Explore garment patterns and fit in 3D." />
+    <title>Tailor Toy</title>
     <!-- A dev-only page, like compare.html: not in `vite build`'s inputs. -->
     <style>
       html, body { margin: 0; padding: 0; height: 100%; background: #faf8f4; font: 13px system-ui, sans-serif; color: #33312c; }
@@ -117,15 +117,15 @@
       #startup-times span { font-variant-numeric: tabular-nums; }
       #startup-times .longest { color: #294437; font-weight: 600; }
     </style>
-    <script type="module" crossorigin src="./assets/drape-BX9AUaG3.js"></script>
+    <script type="module" crossorigin src="./assets/drape-DoSRLIdf.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/drape-CGg-1twT.css">
   </head>
   <body>
     <div id="startup" role="status">
-      <strong>Drape</strong>
+      <strong>Tailor Toy</strong>
       <span>1 of 4 · Loading viewer</span>
       <div class="loading-bar" aria-hidden="true"></div>
-      <small>Opening the pattern library and 3D viewer. The first visit can take longer over Wi-Fi.</small>
+      <small>Loading patterns and 3D viewer…</small>
     </div>
     <div id="drape"></div>
     <script>
@@ -133,7 +133,7 @@
       // synchronous mesh and shader setup, including on a cold phone.
       const startup = document.getElementById('startup');
       function failed() {
-        startup.innerHTML = '<strong>Drape</strong><span>Couldn’t load the viewer.</span><a href="">Try again</a>';
+        startup.innerHTML = '<strong>Tailor Toy</strong><span>Couldn’t load the viewer.</span><a href="">Try again</a>';
       }
       window.addEventListener('error', event => {
         if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) failed();
