@@ -1,0 +1,49 @@
+.fitting-room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #372215;
+}
+.fitting-room > div {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+}
+.fitting-room > div > div {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.fitting-room .wall, .fitting-room .ceiling, .fitting-room .carpet {
+  inset: calc(-1 * var(--radius));
+  background: url('./savile-room.jpg') 0.3% 0.3% / 201% 201%;
+  box-shadow: inset 0 0 125px 10px #180e0666;
+}
+.fitting-room .wall {
+  inset-block: calc(-1 * var(--half-height));
+}
+.fitting-room .patterns { background-position: 99.7% 0.3%; }
+.fitting-room .door { background-position: 0.3% 99.7%; }
+.fitting-room .carpet {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: radial-gradient(#978b7c, #514235);
+}
+.fitting-room .carpet > div {
+  background: url('./savile-room.jpg') 99.7% 99.7% / 201% 201%;
+  opacity: .48;
+}
+.fitting-room .ceiling {
+  background: radial-gradient(#fff5d6, #b49c79);
+}
+.foot-shadow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.foot-shadow canvas {
+  display: block;
+  transform-origin: top left;
+}

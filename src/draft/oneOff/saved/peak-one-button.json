@@ -1,0 +1,5 @@
+{
+  "base": "mtoc-lounge-jacket",
+  "name": "peak lapel, one button",
+  "styles": ["mtoc-dinner-peak", "mtoc-button-one"]
+}

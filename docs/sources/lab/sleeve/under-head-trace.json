@@ -1,0 +1,201 @@
+{
+ "_comment": [
+  "The under sleeve's head as the FIRST LAB SHEET DRAWS IT, on draft-0-16-cap.jpg: the pencil",
+  "curve that leaves 1 toward the cuff, lies along the 0 line for an inch or so, and runs up to 16.",
+  "The sheet draws it and never describes it, so the drawn line is the shape (plateTrace.ts).",
+  "",
+  "READ BY EYE, not followed: the pencil is too faint on the brown paper for scripts/plate-follow.py,",
+  "which locks onto the 0 line where the head lies along it. Two dozen points were read off a",
+  "contrast-stretched x2 crop with a 50px grid, +-3px each, then smoothed and resampled.",
+  "",
+  "The frame is NOMINAL: a photograph taken by hand has no proven frame (the module declares",
+  "plateUnframed), so these inches are 161px/in about 0 with y up, and only the SHAPE survives -",
+  "plateTrace scales the run x and y apart between the draft's own 1 and 16."
+ ],
+ "source": "LAB, draft-0-16-cap.jpg - the drawn under sleeve head, 1 round under the arm to 16",
+ "units": "inches, y up, nominal photo frame (origin 455,1385 px; 161 px/in; x along the sleeve toward the cap, y across toward the hindarm)",
+ "anchors": {
+  "1": [
+   0.3727,
+   0.0
+  ],
+  "16": [
+   4.9193,
+   6.5342
+  ],
+  "_note": "Where the run's two ends sit on the photograph. The draft's own 1 and 16 are what they are mapped onto."
+ },
+ "lengthIn": 8.912,
+ "knots": [
+  [
+   0.3727,
+   0.0
+  ],
+  [
+   0.2558,
+   0.511
+  ],
+  [
+   0.1432,
+   1.0229
+  ],
+  [
+   0.0879,
+   1.5439
+  ],
+  [
+   0.0816,
+   2.0677
+  ],
+  [
+   0.1672,
+   2.5835
+  ],
+  [
+   0.3737,
+   3.0639
+  ],
+  [
+   0.6888,
+   3.482
+  ],
+  [
+   1.0567,
+   3.854
+  ],
+  [
+   1.4806,
+   4.161
+  ],
+  [
+   1.9191,
+   4.4483
+  ],
+  [
+   2.3686,
+   4.7181
+  ],
+  [
+   2.8181,
+   4.9878
+  ],
+  [
+   3.2677,
+   5.2575
+  ],
+  [
+   3.7166,
+   5.5282
+  ],
+  [
+   4.1433,
+   5.8326
+  ],
+  [
+   4.5491,
+   6.1645
+  ],
+  [
+   4.9193,
+   6.5342
+  ]
+ ],
+ "raw": [
+  [
+   0.3727,
+   0.0
+  ],
+  [
+   0.2981,
+   0.3416
+  ],
+  [
+   0.205,
+   0.7143
+  ],
+  [
+   0.1304,
+   1.087
+  ],
+  [
+   0.0932,
+   1.4596
+  ],
+  [
+   0.0745,
+   1.7578
+  ],
+  [
+   0.082,
+   2.0932
+  ],
+  [
+   0.1304,
+   2.4658
+  ],
+  [
+   0.2236,
+   2.764
+  ],
+  [
+   0.3913,
+   3.0994
+  ],
+  [
+   0.6149,
+   3.3975
+  ],
+  [
+   0.8758,
+   3.6957
+  ],
+  [
+   1.1739,
+   3.9565
+  ],
+  [
+   1.5093,
+   4.1801
+  ],
+  [
+   1.8447,
+   4.4037
+  ],
+  [
+   2.2174,
+   4.6273
+  ],
+  [
+   2.5901,
+   4.8509
+  ],
+  [
+   2.9627,
+   5.0745
+  ],
+  [
+   3.3354,
+   5.2981
+  ],
+  [
+   3.7081,
+   5.5217
+  ],
+  [
+   4.0807,
+   5.7826
+  ],
+  [
+   4.4534,
+   6.0807
+  ],
+  [
+   4.7516,
+   6.3416
+  ],
+  [
+   4.9193,
+   6.5342
+  ]
+ ]
+}

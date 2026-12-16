@@ -1,0 +1,14 @@
+{
+  "name": "one button, at the waist",
+  "family": "mtoc-lounge",
+  "points": {
+    "replace": [
+      { "id": "41", "part": "forepart", "reading": "The roll ends at the one button: Diagram 21's 41, 1in out from the centre line and ¾in above the waist line, where the lounge's is 1½in out and 3in below the chest.", "at": "¾ up from (1 right from 30)" }
+    ]
+  },
+  "marks": { "buttons": ["30"] },
+  "notes": [
+    "THE ONE BUTTON IS AT 30 — on the centre line, on the waist line, where Diagram 21 shows it.",
+    "The front dart's top follows 41 down to the waist (the lounge's rule, \"it ends at about the height of the top button\"), which the dinner jacket's page says cannot carry: it draws a dart half an inch long. Diagram 21 puts the dart's top 2⅛in below the chest line instead; nothing in this document moves it."
+  ]
+}

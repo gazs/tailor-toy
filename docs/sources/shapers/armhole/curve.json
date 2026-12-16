@@ -1,0 +1,154 @@
+{
+ "_comment": [
+  "The armhole shaper's curved edge, lifted from the PDF's own vector path.",
+  "",
+  "Inches, y UP, and translated so the BACK end of the curve is the origin. The run",
+  "goes back end -> round the bottom -> front end; the template's straight top edge,",
+  "which closes the ruler's outline and is NOT used, is the chord between the two.",
+  "",
+  "Extracted by inflating the page content stream and reading the one stroked path.",
+  "Nothing was traced or eyeballed: these are the curve's own control points, so the",
+  "only error in them is the ruler's own drawing.",
+  "",
+  "EXCEPT the start point, which was found corrupt on 2026-08-02: as first recorded",
+  "(-1.29081, -8.86726) the curve came out 25.4in long against this file's own",
+  "measured 19.266 and its end chord 8.96in against the measured 3.845. The value",
+  "below was recovered from the file's own `measured` block - the point at chord",
+  "distance 3.845 from the origin that makes the total length 19.266 - and it",
+  "reproduces the two half-lengths and the 206.8 degree turning to 0.002in / 0.1",
+  "degree, four measurements for two unknowns. The PDF is the tailor's file and is",
+  "not in the repo to re-extract from; if it ever is, re-extract and check."
+ ],
+ "source": "Armhole - Bespoke Jacket Ruler Template.pdf, International School of Tailoring",
+ "units": "inches, y up, back end of the curve at the origin",
+ "frontEndFirst": {
+  "start": [
+   3.8442,
+   0.0787
+  ],
+  "cubics": [
+   {
+    "c1": [
+     4.41657,
+     -1.07815
+    ],
+    "c2": [
+     4.90596,
+     -2.23549
+    ],
+    "to": [
+     5.32344,
+     -3.39854
+    ]
+   },
+   {
+    "c1": [
+     5.68633,
+     -4.40946
+    ],
+    "c2": [
+     6.01782,
+     -5.54181
+    ],
+    "to": [
+     5.50379,
+     -6.55689
+    ]
+   },
+   {
+    "c1": [
+     5.25343,
+     -7.05126
+    ],
+    "c2": [
+     4.81624,
+     -7.42196
+    ],
+    "to": [
+     4.29843,
+     -7.6196
+    ]
+   },
+   {
+    "c1": [
+     3.78965,
+     -7.81379
+    ],
+    "c2": [
+     3.24803,
+     -7.83532
+    ],
+    "to": [
+     2.73019,
+     -7.7431
+    ]
+   },
+   {
+    "c1": [
+     2.25029,
+     -7.65764
+    ],
+    "c2": [
+     1.77938,
+     -7.47262
+    ],
+    "to": [
+     1.38568,
+     -7.15522
+    ]
+   },
+   {
+    "c1": [
+     0.31556,
+     -6.2925
+    ],
+    "c2": [
+     0.14628,
+     -4.83706
+    ],
+    "to": [
+     0.07615,
+     -3.48672
+    ]
+   },
+   {
+    "c1": [
+     0.01656,
+     -2.33921
+    ],
+    "c2": [
+     -0.00978,
+     -1.17771
+    ],
+    "to": [
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "curveLength_in": 19.266,
+  "turning_deg": 206.8,
+  "chordBetweenEnds_in": 3.845,
+  "backHalf": {
+   "length_in": 9.576,
+   "turning_deg": 90.5,
+   "bulgeOffChord_in": 1.858,
+   "curvature_per_in": [
+    0.017,
+    0.394
+   ]
+  },
+  "frontHalf": {
+   "length_in": 9.689,
+   "turning_deg": 116.3,
+   "bulgeOffChord_in": 2.295,
+   "curvature_per_in": [
+    0.03,
+    0.483
+   ]
+  },
+  "_note": "split at the curve's lowest point, which is where the waistcoat's 24 falls"
+ }
+}

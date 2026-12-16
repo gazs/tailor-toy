@@ -1,0 +1,327 @@
+/*
+ * The compare page's chrome.
+ *
+ * Colours come from `--ve-*`, published by `main.ts` from `view/render.ts`'s PALETTE,
+ * exactly as `src/plate/style.css` does it — there are no hex codes here on purpose.
+ * `--cp-*` is this page's own, for the things the palette has no opinion about.
+ */
+
+:root {
+  --cp-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --cp-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --cp-rule: rgba(51, 49, 44, 0.14);
+  --cp-muted: rgba(51, 49, 44, 0.55);
+}
+
+.cp-app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 26rem;
+  font-family: var(--cp-font);
+  color: var(--ve-piece-stroke);
+  background: var(--ve-background);
+}
+
+.cp-canvas {
+  overflow: auto;
+  padding: 1rem;
+}
+
+.cp-canvas > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.cp-side {
+  overflow-y: auto;
+  padding: 1rem 1.25rem 2rem;
+  border-left: 1px solid var(--cp-rule);
+  background: #fff;
+}
+
+.cp-head h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.cp-head p,
+.cp-note {
+  margin: 0 0 1rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--cp-muted);
+}
+
+.cp-note {
+  margin-top: 1.25rem;
+}
+
+/* The two mode switches. */
+.cp-radio {
+  display: flex;
+  margin-bottom: 0.5rem;
+}
+
+.cp-radio button {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--cp-rule);
+  cursor: pointer;
+}
+
+.cp-radio button + button {
+  border-left: 0;
+}
+
+.cp-radio button.is-on {
+  color: #fff;
+  background: var(--ve-accent);
+  border-color: var(--ve-accent);
+}
+
+/* The legend, which is also the show/hide control. */
+.cp-legend {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.cp-legend th {
+  padding: 0.25rem 0.3rem;
+  font-weight: 500;
+  text-align: right;
+  color: var(--cp-muted);
+  border-bottom: 1px solid var(--cp-rule);
+}
+
+.cp-legend th:nth-child(2) {
+  text-align: left;
+}
+
+.cp-legend td {
+  padding: 0.2rem 0.3rem;
+  text-align: right;
+  font-family: var(--cp-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.cp-legend td:nth-child(2) {
+  text-align: left;
+  font-family: var(--cp-font);
+  font-size: 0.75rem;
+}
+
+.cp-legend tr.is-off td {
+  color: var(--cp-muted);
+  opacity: 0.5;
+}
+
+.cp-swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+
+/* Grid mode: one cell per draft, every cell on the same frame. */
+.cp-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.cp-cell {
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--cp-rule);
+  background: #fff;
+}
+
+.cp-cell svg {
+  display: block;
+  width: 100%;
+  height: 13rem;
+}
+
+.cp-cell figcaption {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+/* The drawing itself. */
+.cp-seam {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-grid line {
+  stroke: var(--ve-grid-minor);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-axes line {
+  stroke: var(--ve-construction);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The comb, laid over the seam as an instrument rather than as part of it. */
+.cp-comb line {
+  stroke-width: 0.6;
+  opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-comb .cp-spine {
+  fill: none;
+  stroke-width: 1.2;
+  opacity: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-stage {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cp-stage:active {
+  cursor: grabbing;
+}
+
+.cp-reset {
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.3rem;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--cp-muted);
+  background: transparent;
+  border: 1px solid var(--cp-rule);
+  cursor: pointer;
+}
+
+/* The sliders. One block per shown draft that declares any figures. */
+.cp-figures {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--cp-rule);
+}
+
+.cp-figblock h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cp-fig {
+  margin-bottom: 0.9rem;
+}
+
+.cp-fig label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+}
+
+.cp-figname {
+  flex: 1;
+}
+
+.cp-fig b {
+  font-family: var(--cp-mono);
+  font-size: 0.72rem;
+}
+
+.cp-fig b.is-moved {
+  color: var(--ve-accent);
+}
+
+.cp-fig input[type='range'] {
+  width: 100%;
+  margin: 0.25rem 0 0.1rem;
+  accent-color: var(--ve-accent);
+}
+
+/* Read or guessed, on the slider's face — the distinction the whole repo turns on. */
+.cp-basis {
+  padding: 0 0.3rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--cp-rule);
+  border-radius: 2px;
+  color: var(--cp-muted);
+}
+
+.cp-basis.is-guessed {
+  color: var(--ve-warning);
+  border-color: var(--ve-warning);
+}
+
+.cp-why {
+  margin: 0.15rem 0 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--cp-muted);
+}
+
+/* The ruler traced off the book, drawn as an instrument laid over the seams. */
+.cp-ruler {
+  fill: none;
+  stroke: var(--ve-comb-spine);
+  stroke-width: 2.5;
+  stroke-dasharray: 10 5;
+  opacity: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The fly shaper: one shape laid to every draft's own two ends. */
+.cp-shaper {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 7 4;
+  opacity: 0.95;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-knot {
+  stroke: var(--ve-background);
+  stroke-width: 0.02;
+}
+
+/* The hipline, drawn forward of the fork only — the front is what it is read against. */
+.cp-hipline line {
+  stroke: var(--ve-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.cp-hipline text {
+  font-size: 0.42px;
+  fill: var(--ve-accent);
+  opacity: 0.75;
+  font-family: var(--cp-font);
+}
+
+/* Clicking a draft's name works on it alone — the shape is settled one at a time. */
+.cp-legend td.cp-solo {
+  cursor: pointer;
+}
+.cp-legend td.cp-solo:hover {
+  text-decoration: underline;
+}

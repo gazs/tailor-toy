@@ -1,0 +1,99 @@
+{
+ "_comment": [
+  "french-lapel \u2014 International School of Tailoring ruler template, lifted from the",
+  "PDF's own vector path by scripts/shaper-vector.py: pdftocairo -svg, the one long",
+  "stroked path read, y flipped UP and the bounding box translated to the origin.",
+  "Points are 1/72in and the sheet is drawn 1:1, so these are inches.",
+  "",
+  "Nothing was traced and nothing was fitted. The only error in these numbers is the",
+  "ruler's own drawing. A straight run is stored as a cubic with its handles at the",
+  "thirds, which is that line exactly and lets one loader read every shaper."
+ ],
+ "source": "https://www.internationalschooloftailoring.com/tailoring-ruler-templates-free-pdf-download (French Lapel), downloaded 2026-08-31; the PDF is in sources/shapers/ (gitignored)",
+ "units": "inches, y up, bounding box corner at the origin; a closed outline",
+ "closedLoop": {
+  "start": [
+   5.11928,
+   16.53544
+  ],
+  "cubics": [
+   {
+    "c1": [
+     5.00469,
+     11.02362
+    ],
+    "c2": [
+     4.8901,
+     5.51181
+    ],
+    "to": [
+     4.77552,
+     0.0
+    ]
+   },
+   {
+    "c1": [
+     3.81864,
+     1.96034
+    ],
+    "c2": [
+     2.96729,
+     3.97051
+    ],
+    "to": [
+     2.22519,
+     6.0218
+    ]
+   },
+   {
+    "c1": [
+     1.31627,
+     8.53437
+    ],
+    "c2": [
+     0.57297,
+     11.10377
+    ],
+    "to": [
+     0.0,
+     13.71356
+    ]
+   },
+   {
+    "c1": [
+     0.86525,
+     13.69572
+    ],
+    "c2": [
+     1.7305,
+     13.67789
+    ],
+    "to": [
+     2.59575,
+     13.66005
+    ]
+   },
+   {
+    "c1": [
+     3.43693,
+     14.61851
+    ],
+    "c2": [
+     4.2781,
+     15.57697
+    ],
+    "to": [
+     5.11928,
+     16.53544
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "length_in": 37.517,
+  "bboxWidth_in": 5.119,
+  "bboxHeight_in": 16.535,
+  "cubics": 5,
+  "_note": "measured off these control points, not off the sheet"
+ }
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="800" viewBox="0 0 680 800" font-family="system-ui, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="14" y="22" font-size="14" fill="#111">The under-half's scye: as MTOC draws it, and flattened until it goes in net</text>
+<line x1="16" y1="44" x2="46" y2="44" stroke="#111" stroke-width="2"/><text x="54" y="48" font-size="12" fill="#111">as MTOC draws it — 20 at 3.750", 21 sunk 0.75" · 8.058" sewn</text>
+<line x1="16" y1="62" x2="46" y2="62" stroke="#c8321e" stroke-width="2" stroke-dasharray="6 4"/><text x="54" y="66" font-size="12" fill="#111">net — 20 at 3.500", 21 sunk -0.565" · 7.604" sewn</text>
+<polyline points="443.1,118.0 442.1,139.0 465.9,159.9 485.9,184.5 500.1,212.9 506.1,244.0 505.1,262.0 501.3,279.6 486.8,312.7 466.4,342.4 443.1,370.0 381.8,437.5 317.4,502.0 248.5,561.6 211.9,588.9 173.9,614.0 173.9,635.0 309.5,675.6 444.9,714.1" fill="none" stroke="#ccc" stroke-width="1"/>
+<polyline points="442.1,139.0 173.9,614.0" fill="none" stroke="#bbb" stroke-dasharray="2 4"/>
+<polyline points="442.1,139.0 454.4,149.0 465.9,159.9 476.5,171.8 485.9,184.5 493.9,198.3 500.1,212.9 504.2,228.2 505.5,236.1 506.1,244.0 506.0,253.1 505.1,262.0 503.5,270.9 501.3,279.6 495.0,296.6 486.8,312.7 477.1,327.9 466.4,342.4 443.1,370.0 412.8,404.0 381.8,437.5 350.1,470.3 317.4,502.0 283.6,532.6 248.5,561.6 211.9,588.9 193.1,601.7 173.9,614.0" fill="none" stroke="#111" stroke-width="2"/>
+<polyline points="442.1,139.0 445.4,145.2 447.2,152.1 447.5,159.1 446.4,166.2 444.2,172.9 441.1,179.3 437.2,185.2 432.8,190.8 423.1,201.1 412.9,211.1 403.4,221.6 399.2,227.3 395.6,233.5 394.8,241.4 395.0,249.4 396.2,257.3 398.1,265.0 400.7,272.5 403.9,279.8 411.4,293.8 428.5,320.7 436.5,334.5 443.1,349.0 446.9,361.5 449.1,374.3 449.8,387.3 449.1,400.3 447.1,413.2 443.7,425.7 439.2,438.0 433.5,449.7 426.9,461.0 419.4,471.6 411.2,481.7 402.3,491.2 392.8,500.1 382.7,508.4 372.3,516.2 361.5,523.5 339.0,536.7 315.7,548.3 291.9,559.0 267.9,569.1 243.8,579.2 220.0,589.7 196.6,601.1 173.9,614.0" fill="none" stroke="#c8321e" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="442.1" cy="139.0" r="3" fill="#111"/>
+<text x="448.1" y="133.0" font-size="12" fill="#111">S16</text>
+<circle cx="506.1" cy="244.0" r="3" fill="#111"/>
+<text x="512.1" y="238.0" font-size="12" fill="#111">21 (book)</text>
+<circle cx="443.1" cy="370.0" r="3" fill="#111"/>
+<text x="449.1" y="364.0" font-size="12" fill="#111">20 (book)</text>
+<circle cx="173.9" cy="614.0" r="3" fill="#111"/>
+<text x="179.9" y="608.0" font-size="12" fill="#111">S19</text>
+<text x="14" y="772" font-size="12" fill="#555">the dotted line joins the two notches. The book applies the E-to-A run along 16–19 instead, 6.939" as drawn,</text>
+<text x="14" y="788" font-size="12" fill="#555">and that same run measures 7.604" on the coat once it is a seam in, which is what the head has to match.</text>
+</svg>

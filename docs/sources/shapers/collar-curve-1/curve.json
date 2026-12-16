@@ -1,0 +1,225 @@
+{
+ "_comment": [
+  "collar-curve-1 \u2014 International School of Tailoring ruler template, lifted from the",
+  "PDF's own vector path by scripts/shaper-vector.py: pdftocairo -svg, the one long",
+  "stroked path read, y flipped UP and the bounding box translated to the origin.",
+  "Points are 1/72in and the sheet is drawn 1:1, so these are inches.",
+  "",
+  "Nothing was traced and nothing was fitted. The only error in these numbers is the",
+  "ruler's own drawing. A straight run is stored as a cubic with its handles at the",
+  "thirds, which is that line exactly and lets one loader read every shaper."
+ ],
+ "source": "https://www.internationalschooloftailoring.com/tailoring-ruler-templates-free-pdf-download (Collar Curve 1), downloaded 2026-08-31; the PDF is in sources/shapers/ (gitignored)",
+ "units": "inches, y up, bounding box corner at the origin; a closed outline",
+ "closedLoop": {
+  "start": [
+   3.38834,
+   4.35496
+  ],
+  "cubics": [
+   {
+    "c1": [
+     3.1005,
+     3.28932
+    ],
+    "c2": [
+     2.39429,
+     2.40364
+    ],
+    "to": [
+     1.54088,
+     1.70379
+    ]
+   },
+   {
+    "c1": [
+     1.11904,
+     1.35782
+    ],
+    "c2": [
+     0.66161,
+     1.0563
+    ],
+    "to": [
+     0.25503,
+     0.6923
+    ]
+   },
+   {
+    "c1": [
+     0.12423,
+     0.57519
+    ],
+    "c2": [
+     0.0,
+     0.42815
+    ],
+    "to": [
+     0.04671,
+     0.2647
+    ]
+   },
+   {
+    "c1": [
+     0.07664,
+     0.16003
+    ],
+    "c2": [
+     0.17143,
+     0.09185
+    ],
+    "to": [
+     0.27665,
+     0.06008
+    ]
+   },
+   {
+    "c1": [
+     0.47551,
+     0.0
+    ],
+    "c2": [
+     0.68312,
+     0.06106
+    ],
+    "to": [
+     0.87786,
+     0.13319
+    ]
+   },
+   {
+    "c1": [
+     1.13365,
+     0.22798
+    ],
+    "c2": [
+     1.38227,
+     0.34096
+    ],
+    "to": [
+     1.62475,
+     0.46606
+    ]
+   },
+   {
+    "c1": [
+     2.74227,
+     1.04261
+    ],
+    "c2": [
+     3.72844,
+     1.87967
+    ],
+    "to": [
+     4.28418,
+     3.0099
+    ]
+   },
+   {
+    "c1": [
+     5.50012,
+     5.48263
+    ],
+    "c2": [
+     4.44828,
+     8.33538
+    ],
+    "to": [
+     2.67752,
+     10.52994
+    ]
+   },
+   {
+    "c1": [
+     2.56996,
+     10.66324
+    ],
+    "c2": [
+     2.45975,
+     10.79491
+    ],
+    "to": [
+     2.33232,
+     10.90947
+    ]
+   },
+   {
+    "c1": [
+     2.20749,
+     11.0217
+    ],
+    "c2": [
+     2.04513,
+     11.10823
+    ],
+    "to": [
+     1.90721,
+     11.02805
+    ]
+   },
+   {
+    "c1": [
+     1.79336,
+     10.96184
+    ],
+    "c2": [
+     1.76935,
+     10.81735
+    ],
+    "to": [
+     1.77793,
+     10.68242
+    ]
+   },
+   {
+    "c1": [
+     1.78918,
+     10.50691
+    ],
+    "c2": [
+     1.8391,
+     10.337
+    ],
+    "to": [
+     1.90531,
+     10.1742
+    ]
+   },
+   {
+    "c1": [
+     1.99315,
+     9.95801
+    ],
+    "c2": [
+     2.10912,
+     9.75491
+    ],
+    "to": [
+     2.22243,
+     9.551
+    ]
+   },
+   {
+    "c1": [
+     3.12169,
+     7.93298
+    ],
+    "c2": [
+     3.87043,
+     6.13946
+    ],
+    "to": [
+     3.38834,
+     4.35496
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "length_in": 27.112,
+  "bboxWidth_in": 5.5,
+  "bboxHeight_in": 11.108,
+  "cubics": 14,
+  "_note": "measured off these control points, not off the sheet"
+ }
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" preserveAspectRatio="none">
+  <defs>
+    <!-- A continuous sweep of grey-green cloth, turning into a warm floor. -->
+    <linearGradient id="sweep" x2="0" y2="1">
+      <stop stop-color="#818e89"/>
+      <stop offset=".53" stop-color="#a4aba0"/>
+      <stop offset=".74" stop-color="#969b91"/>
+      <stop offset=".81" stop-color="#a3a599"/>
+      <stop offset=".92" stop-color="#c4beae"/>
+      <stop offset="1" stop-color="#b5ae9f"/>
+    </linearGradient>
+    <radialGradient id="daylight" cx=".38" cy=".4" r=".71">
+      <stop stop-color="#fff5df" stop-opacity=".44"/>
+      <stop offset=".58" stop-color="#fff5df" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#1f302e" stop-opacity=".34"/>
+    </radialGradient>
+    <filter id="diffuse" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <pattern id="twill" width="12" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0l6 4 6-4M0 4l6 4 6-4" stroke="#fff9e9" fill="none" opacity=".065"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sweep)" d="M0 0H1000V800H0Z"/>
+  <path fill="url(#daylight)" d="M0 0H1000V800H0Z"/>
+  <!-- Diffuse light through the studio window, clear of the central silhouette. -->
+  <g transform="matrix(1 -.38 -.22 1 0 155)" filter="url(#diffuse)" fill="#fff2d2" opacity=".22">
+    <path d="M-80 0H95V232H-80ZM139 0H314V232H139Z
+             M-80 278H95V510H-80ZM139 278H314V510H139Z"/>
+  </g>
+  <path fill="url(#twill)" d="M0 0H1000V800H0Z"/>
+</svg>

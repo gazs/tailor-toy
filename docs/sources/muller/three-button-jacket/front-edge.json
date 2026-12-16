@@ -1,0 +1,135 @@
+{
+ "_comment": [
+  "The cut-away front edge of fig. 1 (book p. 103), lifted off the PDF's own stroked path.",
+  "The cut-away, the sweep up the chest and the lapel's outer edge are one drawn run;",
+  "pdftocairo emits it as a polyline, so every knot below is ON the curve.",
+  "Frame: 4.7253 pt/cm, a dead-true 1:6, proven from the figure's own chest and hip lines",
+  "(348.462 and 150.471 pt = 41.90 cm at the labelled Sd/Bwl/Hd) and anchored in x on the",
+  "front pitch line at 215.074 pt.",
+  "x is the page's, so it runs toward the BACK where the draft's runs toward the front;",
+  "plateTrace maps each stretch's span independently, which carries the flip."
+ ],
+ "source": "M. Müller & Sohn, Fundamentals Menswear, PDF p. 104 (book p. 103) — vector",
+ "units": "cm, y up, the figure’s own frame (origin 0.0,464.704 pt, 4.7253 pt/cm)",
+ "anchors": {
+  "hemFront": [
+   31.7181,
+   -78.2506
+  ],
+  "overlapButton": [
+   22.4821,
+   -41.7958
+  ],
+  "lapelBreakFoot": [
+   22.2892,
+   -29.2938
+  ],
+  "lapelPointOut": [
+   23.7112,
+   -2.9233
+  ]
+ },
+ "lengthIn": 78.6058,
+ "knots": [
+  [
+   31.7181,
+   -78.2506
+  ],
+  [
+   31.2455,
+   -78.2606
+  ],
+  [
+   30.2498,
+   -78.1132
+  ],
+  [
+   29.6506,
+   -77.8691
+  ],
+  [
+   29.0356,
+   -77.4834
+  ],
+  [
+   28.0548,
+   -76.5075
+  ],
+  [
+   27.2122,
+   -75.055
+  ],
+  [
+   26.3788,
+   -72.7896
+  ],
+  [
+   25.83,
+   -70.8082
+  ],
+  [
+   25.0628,
+   -67.3998
+  ],
+  [
+   24.5802,
+   -64.8489
+  ],
+  [
+   23.8891,
+   -60.4499
+  ],
+  [
+   23.4372,
+   -56.5482
+  ],
+  [
+   23.0259,
+   -51.8801
+  ],
+  [
+   22.7668,
+   -48.1407
+  ],
+  [
+   22.574,
+   -44.2291
+  ],
+  [
+   22.4821,
+   -41.7958
+  ],
+  [
+   22.3703,
+   -35.7405
+  ],
+  [
+   22.2892,
+   -29.2938
+  ],
+  [
+   22.0964,
+   -25.9359
+  ],
+  [
+   22.0451,
+   -20.8358
+  ],
+  [
+   22.1825,
+   -17.727
+  ],
+  [
+   22.5077,
+   -13.5051
+  ],
+  [
+   23.0921,
+   -7.7693
+  ],
+  [
+   23.7112,
+   -2.9233
+  ]
+ ]
+}

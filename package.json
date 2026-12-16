@@ -1,0 +1,48 @@
+{
+  "name": "vector-editor-toy",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open /index.html",
+    "build": "tsc --noEmit && vite build",
+    "build:drape": "node scripts/build-drape.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "smoke": "node scripts/smoke.mjs",
+    "draft:anatomy": "vite-node scripts/anatomy.ts",
+    "draft:table": "vite-node scripts/draft-table-any.ts --",
+    "draft:table:plain-top": "vite-node scripts/draft-table-plain-top.ts",
+    "draft:table:fc-plain-top": "vite-node scripts/draft-table-fc-plain-top.ts",
+    "draft:table:fc-pleated": "vite-node scripts/draft-table-fc-pleated.ts",
+    "draft:table:fc-plus-fours": "vite-node scripts/draft-table-fc-plus-fours.ts",
+    "draft:table:plus-fours": "vite-node scripts/draft-table-plus-fours.ts",
+    "draft:table:pleated-top": "vite-node scripts/draft-table-pleated-top.ts",
+    "draft:table:waistcoat": "vite-node scripts/draft-table-waistcoat.ts",
+    "draft:table:lounge-jacket": "vite-node scripts/draft-table-lounge-jacket.ts",
+    "draft:table:reefer": "vite-node scripts/draft-table-reefer.ts",
+    "draft:table:hacking": "vite-node scripts/draft-table-hacking.ts",
+    "render:pieces": "vite-node scripts/render-pieces.ts",
+    "draft:table:sleeve": "vite-node scripts/draft-table-sleeve.ts",
+    "sleeve:underarm": "vite-node scripts/sleeve-underarm.ts",
+    "armhole:ruler": "vite-node scripts/armhole-ruler.ts",
+    "draft:table:fc-waistcoat": "vite-node scripts/draft-table-fc-waistcoat.ts",
+    "draft:table:one-pleat": "vite-node scripts/draft-table-one-pleat.ts",
+    "draft:table:two-pleat": "vite-node scripts/draft-table-two-pleat.ts",
+    "draft:table:dart": "vite-node scripts/draft-table-dart.ts",
+    "draft:table:no-dart": "vite-node scripts/draft-table-no-dart.ts",
+    "draft:table:muller-waistcoat": "vite-node scripts/draft-table-muller-waistcoat.ts",
+    "scye:viewer": "vite-node scripts/scye-viewer/build-data.ts && open scripts/scye-viewer/index.html",
+    "print:pieces": "vite-node scripts/print-pieces.ts"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.0",
+    "typescript": "~5.6.2",
+    "vite": "^5.4.10",
+    "vitest": "^2.1.4"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  }
+}

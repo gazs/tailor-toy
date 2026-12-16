@@ -1,0 +1,130 @@
+{
+ "_comment": [
+  "The front edge of fig. 4 (book p. 102), lifted off the PDF's own stroked path.",
+  "The cut-away, the sweep up the chest and the lapel's outer edge are one drawn run;",
+  "pdftocairo emits it as a polyline, so every knot below is ON the curve.",
+  "Frame: 4.7248 pt/cm, a dead-true 1:6, proven from the figure's own chest, waist and",
+  "hip lines (578.24, 485.15, 380.25 pt = 19.70 and 22.20 cm at the labelled Sd/Bwl/Hd).",
+  "x is the page's, so it runs toward the BACK where the draft's runs toward the front;",
+  "plateTrace maps each stretch's span independently, which carries the flip."
+ ],
+ "source": "M. Müller & Sohn, Fundamentals Menswear, PDF p. 103 (book p. 102) — vector",
+ "units": "cm, y up, the figure’s own frame (origin 0.0,694.417 pt, 4.7248 pt/cm)",
+ "anchors": {
+  "hemFront": [
+   98.9199,
+   -78.244
+  ],
+  "lapelBreakFoot": [
+   89.6581,
+   -40.7895
+  ],
+  "lapelPointOut": [
+   91.0396,
+   -3.7315
+  ]
+ },
+ "lengthIn": 77.976,
+ "knots": [
+  [
+   98.9199,
+   -78.244
+  ],
+  [
+   98.5846,
+   -78.244
+  ],
+  [
+   97.7618,
+   -78.2283
+  ],
+  [
+   96.8008,
+   -77.9742
+  ],
+  [
+   95.8207,
+   -77.4155
+  ],
+  [
+   95.358,
+   -76.9734
+  ],
+  [
+   94.8961,
+   -76.3692
+  ],
+  [
+   94.2356,
+   -75.0481
+  ],
+  [
+   93.4782,
+   -72.8586
+  ],
+  [
+   92.6049,
+   -69.4392
+  ],
+  [
+   91.8632,
+   -65.7051
+  ],
+  [
+   91.2888,
+   -62.2501
+  ],
+  [
+   90.6489,
+   -57.0476
+  ],
+  [
+   90.2574,
+   -52.4394
+  ],
+  [
+   90.0645,
+   -49.5638
+  ],
+  [
+   89.7748,
+   -44.6105
+  ],
+  [
+   89.6779,
+   -41.7853
+  ],
+  [
+   89.6581,
+   -40.7895
+  ],
+  [
+   89.4395,
+   -36.8982
+  ],
+  [
+   89.3278,
+   -33.0061
+  ],
+  [
+   89.3535,
+   -28.7944
+  ],
+  [
+   89.5463,
+   -23.1855
+  ],
+  [
+   89.8559,
+   -17.4136
+  ],
+  [
+   90.3137,
+   -11.2054
+  ],
+  [
+   91.0396,
+   -3.7315
+  ]
+ ]
+}

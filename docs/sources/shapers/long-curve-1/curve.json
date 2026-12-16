@@ -1,0 +1,144 @@
+{
+ "_comment": "Long Curve 1 \u2014 International School of Tailoring ruler template. One CLOSED outline, the whole stick: both long sides are working edges, the tight end cap(s) are not. Control points lifted from the PDF's own content stream via pdftocairo -svg (no transform on the path; pt/72 = inches), y UP, translated so the bounding box min is 0. The only error in it is the ruler's own drawing.",
+ "source": "https://www.internationalschooloftailoring.com/tailoring-ruler-templates-free-pdf-download (Long Curve 1), downloaded 2026-08-25 at the tailor's instruction; the PDF is in sources/shapers/ (gitignored)",
+ "units": "in",
+ "closedLoop": {
+  "start": [
+   4.33088,
+   24.41672
+  ],
+  "cubics": [
+   {
+    "c1": [
+     4.31601,
+     25.04427
+    ],
+    "c2": [
+     4.4763,
+     25.7146
+    ],
+    "to": [
+     5.03027,
+     25.76308
+    ]
+   },
+   {
+    "c1": [
+     5.61658,
+     25.81439
+    ],
+    "c2": [
+     5.88524,
+     25.12146
+    ],
+    "to": [
+     5.93289,
+     24.44076
+    ]
+   },
+   {
+    "c1": [
+     6.17732,
+     20.94947
+    ],
+    "c2": [
+     6.44498,
+     17.45862
+    ],
+    "to": [
+     6.52983,
+     13.95965
+    ]
+   },
+   {
+    "c1": [
+     6.61364,
+     10.50309
+    ],
+    "c2": [
+     6.52119,
+     7.07126
+    ],
+    "to": [
+     5.36981,
+     3.79039
+    ]
+   },
+   {
+    "c1": [
+     4.91336,
+     2.48974
+    ],
+    "c2": [
+     4.258,
+     1.21141
+    ],
+    "to": [
+     3.06615,
+     0.52165
+    ]
+   },
+   {
+    "c1": [
+     2.33001,
+     0.09559
+    ],
+    "c2": [
+     1.40525,
+     0.0
+    ],
+    "to": [
+     0.85284,
+     0.59373
+    ]
+   },
+   {
+    "c1": [
+     0.0,
+     1.51032
+    ],
+    "c2": [
+     0.83957,
+     2.82019
+    ],
+    "to": [
+     1.68453,
+     3.91342
+    ]
+   },
+   {
+    "c1": [
+     4.41808,
+     7.45033
+    ],
+    "c2": [
+     4.5707,
+     12.13492
+    ],
+    "to": [
+     4.50794,
+     16.6037
+    ]
+   },
+   {
+    "c1": [
+     4.47139,
+     19.20847
+    ],
+    "c2": [
+     4.39274,
+     21.81243
+    ],
+    "to": [
+     4.33088,
+     24.41672
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "loopLength": 55.533,
+  "bboxWidth": 6.553,
+  "bboxHeight": 25.766
+ }
+}

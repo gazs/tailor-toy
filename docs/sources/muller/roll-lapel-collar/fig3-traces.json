@@ -1,0 +1,113 @@
+{
+ "from": "M\u00fcller p. 129 (PDF p. 130), fig. 3, stroked paths via scripts/muller-vector.py; cm in the figure frame, 9.52 pt/cm, y up. CB at the right, the front at the left.",
+ "upperCollarSeam": {
+  "path": 75,
+  "knots": [
+   [
+    25.666,
+    10.4635
+   ],
+   [
+    23.8522,
+    10.8714
+   ],
+   [
+    22.3954,
+    11.1713
+   ],
+   [
+    19.6569,
+    11.502
+   ],
+   [
+    16.2882,
+    11.631
+   ],
+   [
+    13.6166,
+    11.4038
+   ],
+   [
+    11.7979,
+    11.1352
+   ],
+   [
+    10.222,
+    10.8201
+   ]
+  ],
+  "note": "the upper collar's lower edge, centre back to the gorge"
+ },
+ "standToCollar": {
+  "path": 75,
+  "knots": [
+   [
+    25.666,
+    10.4635
+   ],
+   [
+    23.8522,
+    10.8714
+   ],
+   [
+    22.3954,
+    11.1713
+   ],
+   [
+    19.0316,
+    11.7345
+   ],
+   [
+    14.6708,
+    12.0961
+   ],
+   [
+    12.4593,
+    12.1996
+   ],
+   [
+    10.2093,
+    12.3228
+   ]
+  ],
+  "note": "the stand's edge sewn to the upper collar, centre back to the front"
+ },
+ "standNeck": {
+  "path": 77,
+  "knots": [
+   [
+    25.949,
+    11.9387
+   ],
+   [
+    24.1726,
+    12.3389
+   ],
+   [
+    22.0388,
+    12.7731
+   ],
+   [
+    19.7345,
+    13.1034
+   ],
+   [
+    16.5618,
+    13.331
+   ],
+   [
+    14.6967,
+    13.4033
+   ],
+   [
+    11.772,
+    13.3363
+   ],
+   [
+    10.7183,
+    13.2948
+   ]
+  ],
+  "note": "the stand's neck edge, centre back to the front"
+ }
+}

@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest';
+import { nearestStitch, unpick } from '../../src/drape/unpick';
+import { seamBending } from '../../src/drape/seamBending';
+import { buildMesh } from '../../src/drape/mesh';
+import { drapeGarment } from '../../src/drape/garments';
+
+const g = drapeGarment('mtoc-lounge-jacket');
+const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+const seam = mesh.seams.find(s => s.join === 'armhole' && s.a === 'forepart' && s.b === 'topsleeve')!;
+
+it('removes only intermediate stitches and leaves no bending across the gap in either direction', () => {
+  const a = {seam,index: 2}, b = {seam,index: 8};
+  const original = seam.pairs.slice();
+  for (const next of [unpick(mesh,a,b),unpick(mesh,b,a)]) {
+    const parts = next.seams.filter(s => s.join === seam.join && s.a === seam.a && s.b === seam.b);
+    expect(parts.map(s => s.pairs)).toEqual([original.slice(0,3),original.slice(8)]);
+    expect(seamBending(parts).map(s => s.pairs)).toEqual(parts.map(s => s.pairs));
+    expect(next.faces).toBe(mesh.faces);
+    expect(next.seams.filter(s => !parts.includes(s))).toEqual(mesh.seams.filter(s => s !== seam));
+    expect(seam.pairs).toEqual(original);
+  }
+});
+
+it('snaps from either panel and keeps the selected seam locked', () => {
+  const positions = new Float32Array(mesh.panelOf.length*3);
+  positions.fill(10);
+  for (const v of seam.pairs[4]!) {
+    positions.fill(0,3*v,3*v+3);
+    const picked = nearestStitch(mesh,positions,v,[0,0,0],0.5);
+    expect(picked?.index).toBe(4);
+    expect(picked?.seam).toBe(seam);
+    expect(nearestStitch(mesh,positions,v,[2,2,2],0.5,seam)).toBeUndefined();
+  }
+  expect(() => unpick(mesh,{seam,index: 3},{seam,index: 4})).toThrow(/at least one/);
+  const other = mesh.seams.find(s => s !== seam)!;
+  expect(() => unpick(mesh,{seam,index: 0},{seam: other,index: 4})).toThrow(/same sewn seam/);
+});

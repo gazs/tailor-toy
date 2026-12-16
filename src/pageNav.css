@@ -1,0 +1,35 @@
+/*
+ * The strip that links the pages. Its own file because it is the one thing every page
+ * shares and neither stylesheet owns: the viewer's `ve-` styles and the tool pages' `pp-` ones
+ * would each have needed a copy, and a copy of anything is where the two drift apart.
+ */
+
+.page-nav {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.page-nav a,
+.page-nav .page-nav-here {
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.page-nav a {
+  color: #1d5f85;
+}
+
+.page-nav a:hover {
+  background: rgba(29, 95, 133, 0.12);
+}
+
+/* Where you are, said by not being a link — a link to the page you are on is a dead control. */
+.page-nav .page-nav-here {
+  color: #33312c;
+  font-weight: 600;
+  background: rgba(51, 49, 44, 0.09);
+}

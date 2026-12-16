@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>waistcoat scye — fine-tuning viewer</title>
+<style>
+  body { margin: 0; font: 14px system-ui; display: flex; height: 100vh; }
+  #panel { width: 300px; padding: 14px; border-right: 1px solid #ddd; overflow-y: auto; flex-shrink: 0; }
+  #panel label { display: block; margin: 7px 0; }
+  #panel .sub { margin: 2px 0 2px 24px; color: #555; font-size: 12.5px; }
+  #panel input[type=range] { width: 100%; }
+  #view { flex: 1; cursor: grab; }
+  svg { width: 100%; height: 100%; display: block; }
+  .swatch { display: inline-block; width: 26px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  h3 { margin: 4px 0 10px; font-size: 15px; }
+  .hint { color: #888; font-size: 12px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h3>waistcoat scye</h3>
+  <label><input type="checkbox" id="ck-plate" checked> MTOC Diagram 10 plate</label>
+  <div class="sub">opacity <input type="range" id="plate-op" min="0" max="100" value="45"></div>
+  <label><input type="checkbox" id="ck-back" checked> <span class="swatch" style="background:#555"></span>back scye as drafted</label>
+  <label><input type="checkbox" id="ck-today" checked> <span class="swatch" style="background:#0b5fd6"></span>front scye today (spline thru 20, 13)</label>
+  <label><input type="checkbox" id="ck-bare"> <span class="swatch" style="background:#c8321e"></span>one clothoid 18→24 <span id="bare-stats" class="sub" style="display:inline"></span></label>
+  <label><input type="checkbox" id="ck-blend"> <span class="swatch" style="background:#0a8a3a"></span>two clothoids blended at 20</label>
+  <div class="sub">tangent at 20: <span id="blend-theta"></span>°
+    <input type="range" id="blend-i" min="0" max="0" value="0">
+    misses 13 by <span id="blend-13"></span>″ · off the ½″ hollow by <span id="blend-h"></span>″</div>
+  <label><input type="checkbox" id="ck-bblend" checked> <span class="swatch" style="background:#d97800"></span>back re-drawn: two clothoids blended at the hollow</label>
+  <div class="sub">hollow at W: <span id="bb-depth"></span>″ <span style="color:#999">(book ¾, draft ⅝, plate reads ≈½)</span>
+    <input type="range" id="bb-d" min="0" max="0" value="0"></div>
+  <div class="sub">tangent at the hollow: <span id="bb-theta"></span>° <span style="color:#999">(−90 = straight down, the current reading)</span>
+    <input type="range" id="bb-t" min="0" max="0" value="0"></div>
+  <div class="sub">off the 9–10 line at 6½″ down: <span id="bb-65"></span>″ <span style="color:#999">(plate reads ≈0.28)</span><br>
+    crosses the line at <span id="bb-cross"></span>″ down <span style="color:#999">(plate ≈7.4, drafted ≈8.0)</span>
+    <span id="bb-warn" style="color:#c00"></span></div>
+  <label><input type="checkbox" id="ck-lower" checked> <span class="swatch" style="background:#0a8a8a"></span>back with W→24 blended in — 11–W pinned at 9⁄16″, −94°</label>
+  <div class="sub">crosses the 9–10 line at: <span id="lb-cross"></span>″ down <span style="color:#999">(plate ≈7.4, drafted ≈8.0)</span>
+    <input type="range" id="lb-h" min="0" max="0" value="0"></div>
+  <div class="sub">tangent at the crossing: <span id="lb-theta"></span>° <span style="color:#999">(−90 = straight down, 0 = level)</span>
+    <input type="range" id="lb-t" min="0" max="24" value="10"></div>
+  <div class="sub">off the 9–10 line at 6½″ down: <span id="lb-65"></span>″ <span style="color:#999">(plate reads ≈0.28)</span>
+    <span id="lb-warn" style="color:#c00"></span></div>
+  <label><input type="checkbox" id="ck-ruler" checked> <span class="swatch" style="background:#b9a2c9;height:7px"></span>the shaper, loose on the table</label>
+  <div class="sub">drag its edge to slide · drag an end handle to swing it about the other end</div>
+  <div class="sub"><label style="display:inline"><input type="checkbox" id="ck-flip"> turn it over</label></div>
+  <div class="sub"><button id="ghost">leave a ghost here</button> <button id="unghost">clear ghosts</button></div>
+  <label><input type="checkbox" id="ck-pts" checked> drafted points</label>
+  <div class="hint">drag to pan · wheel to zoom<br>plate laid under by the 20-landmark affine fit (rms 0.14″)</div>
+</div>
+<div id="view"></div>
+<script src="viewer-data.js"></script>
+<script>
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+// world space: draft inches, y DOWN (code y negated once, here)
+const W = (q) => [q[0] !== undefined ? q[0] : q.x, -(q[1] !== undefined ? q[1] : q.y)];
+
+const svg = document.createElementNS(NS, 'svg');
+document.getElementById('view').appendChild(svg);
+const root = document.createElementNS(NS, 'g');
+svg.appendChild(root);
+
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || root).appendChild(e);
+  return e;
+}
+function polyline(pts, attrs, parent) {
+  return el('polyline', Object.assign({
+    points: pts.map((q) => W(q).map((v) => v.toFixed(4)).join(',')).join(' '),
+    fill: 'none', 'vector-effect': 'non-scaling-stroke',
+  }, attrs), parent);
+}
+
+// -- plate ------------------------------------------------------------------
+const P = DATA.plate;
+const plate = el('image', {
+  href: P.href, x: 0, y: 0, width: P.w, height: P.h,
+  transform: `matrix(${P.rowX[0]} ${-P.rowY[0]} ${P.rowX[1]} ${-P.rowY[1]} ${P.rowX[2]} ${-P.rowY[2]})`,
+  opacity: 0.45,
+});
+
+// -- static curves ------------------------------------------------------------
+const gGhosts = el('g', {});
+const gBack = el('g', {});
+polyline(DATA.back, { stroke: '#555', 'stroke-width': 1.6 }, gBack);
+const gToday = el('g', {});
+polyline(DATA.today, { stroke: '#0b5fd6', 'stroke-width': 2 }, gToday);
+const gBare = el('g', { display: 'none' });
+polyline(DATA.bare, { stroke: '#c8321e', 'stroke-width': 2, 'stroke-dasharray': '8 5' }, gBare);
+const gBlend = el('g', {});
+const gPts = el('g', {});
+document.getElementById('bare-stats').textContent =
+  `(misses 20 by ${DATA.bareStats.miss20}″, 13 by ${DATA.bareStats.miss13}″)`;
+
+// -- points ---------------------------------------------------------------------
+for (const [name, q] of Object.entries(DATA.points)) {
+  const [x, y] = W(q);
+  const grey = name === '21' || name === 'hollow21';
+  el('circle', { cx: x, cy: y, r: 0.045, fill: grey ? '#888' : '#111' }, gPts);
+  const label = name === 'hollow21' ? '½″ @ 21' : name;
+  el('text', {
+    x: x + (name === 'hollow21' ? -0.75 : 0.09), y: y + (name === '24' ? 0.3 : -0.09),
+    'font-size': 0.2, fill: grey ? '#888' : '#111',
+  }, gPts).textContent = label;
+}
+
+// -- blend slider -----------------------------------------------------------------
+let blendLine = null;
+const blendI = document.getElementById('blend-i');
+blendI.max = DATA.blends.length - 1;
+blendI.value = Math.floor(DATA.blends.length / 2); // centre = the committed, hollow-determined blend
+function showBlend() {
+  const b = DATA.blends[+blendI.value];
+  if (blendLine) blendLine.remove();
+  blendLine = polyline(b.pl, { stroke: '#0a8a3a', 'stroke-width': 2, 'stroke-dasharray': '10 4' }, gBlend);
+  document.getElementById('blend-theta').textContent = b.thetaDeg.toFixed(1);
+  document.getElementById('blend-13').textContent = b.miss13.toFixed(3);
+  document.getElementById('blend-h').textContent = b.hollowDev.toFixed(3);
+}
+blendI.oninput = showBlend; showBlend();
+
+// -- the back, re-drawn: depth x tangent grid --------------------------------------
+const gBBlend = el('g', {});
+const bbKey = (d, t) => d.toFixed(4) + '|' + t.toFixed(1);
+const bbMap = new Map();
+for (const b of DATA.backBlends) bbMap.set(bbKey(b.depth, b.thetaDeg), b);
+const bbD = document.getElementById('bb-d');
+const bbT = document.getElementById('bb-t');
+bbD.max = DATA.backDepths.length - 1;
+bbD.value = DATA.backDepths.indexOf(0.5625); // 9/16, the tailor's
+bbT.max = 60;
+bbT.value = 22; // -94, the tailor's
+let bbLine = null;
+const frac = (v) => {
+  const sixteenths = Math.round(v * 16);
+  const whole = Math.floor(sixteenths / 16);
+  const rem = sixteenths % 16;
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const g = gcd(rem, 16);
+  return (whole ? whole + ' ' : '') + (rem ? `${rem / g}/${16 / g}` : whole ? '' : '0');
+};
+function showBackBlend() {
+  const depth = DATA.backDepths[+bbD.value];
+  const theta = -90 + (+bbT.value - 30) * 0.5;
+  const b = bbMap.get(bbKey(depth, theta));
+  if (bbLine) { bbLine.remove(); bbLine = null; }
+  document.getElementById('bb-depth').textContent = frac(depth);
+  document.getElementById('bb-theta').textContent = theta.toFixed(1);
+  if (!b) {
+    document.getElementById('bb-warn').textContent = ' — no curve meets these';
+    document.getElementById('bb-65').textContent = '–';
+    document.getElementById('bb-cross').textContent = '–';
+    return;
+  }
+  bbLine = polyline(b.pl, { stroke: '#d97800', 'stroke-width': 2.2, 'stroke-dasharray': '10 4' }, gBBlend);
+  document.getElementById('bb-65').textContent = b.off65 === null ? '–' : b.off65.toFixed(2);
+  document.getElementById('bb-cross').textContent = b.crossY === null ? 'never' : b.crossY.toFixed(2);
+  document.getElementById('bb-warn').textContent = b.ok ? '' : ' — did not fully converge';
+}
+bbD.oninput = showBackBlend;
+bbT.oninput = showBackBlend;
+showBackBlend();
+
+// -- the lower back, W -> 24 blended in ----------------------------------------------
+const gLower = el('g', {});
+const lbMap = new Map();
+for (const b of DATA.lowerBacks) lbMap.set(b.crossY.toFixed(1) + '|' + b.thetaDeg.toFixed(1), b);
+const lbH = document.getElementById('lb-h');
+const lbT = document.getElementById('lb-t');
+lbH.max = DATA.lowerCrossYs.length - 1;
+lbH.value = DATA.lowerCrossYs.indexOf(7.4); // where the plate's ink crosses
+let lbLine = null;
+function showLower() {
+  const h = DATA.lowerCrossYs[+lbH.value];
+  const theta = -85 + (+lbT.value) * 2.5;
+  const b = lbMap.get(h.toFixed(1) + '|' + theta.toFixed(1));
+  if (lbLine) { lbLine.remove(); lbLine = null; }
+  document.getElementById('lb-cross').textContent = h.toFixed(1);
+  document.getElementById('lb-theta').textContent = theta.toFixed(1);
+  if (!b) {
+    document.getElementById('lb-warn').textContent = ' — no curve meets these';
+    document.getElementById('lb-65').textContent = '–';
+    return;
+  }
+  lbLine = polyline(b.pl, { stroke: '#0a8a8a', 'stroke-width': 2.2, 'stroke-dasharray': '2 3' }, gLower);
+  document.getElementById('lb-65').textContent = b.off65 === null ? '–' : b.off65.toFixed(2);
+  document.getElementById('lb-warn').textContent = b.ok ? '' : ' — did not fully converge';
+}
+lbH.oninput = showLower;
+lbT.oninput = showLower;
+showLower();
+
+// -- the loose ruler ------------------------------------------------------------------
+// A rigid object: world = R(theta) . base + t, where base is the ruler's own
+// frame converted to y-down (and mirrored when turned over). 1:1 always.
+const gRuler = el('g', {});
+let flip = false, theta = 0, t = { x: 0, y: 0 };
+const basePts = () => DATA.ruler.map(([x, y]) => [flip ? -x : x, -y]);
+let base = basePts();
+const rulerLine = polyline(base, {
+  stroke: '#b9a2c9', 'stroke-width': 7, opacity: 0.8, 'stroke-linecap': 'round',
+}, gRuler);
+// fat invisible twin as the drag target
+const rulerHit = polyline(base, { stroke: 'rgba(0,0,0,0)', 'stroke-width': 22, cursor: 'move' }, gRuler);
+const handles = [0, DATA.ruler.length - 1].map(() =>
+  el('circle', { r: 0.14, fill: 'rgba(120,80,160,0.55)', stroke: '#7a50a0',
+    'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', cursor: 'grab' }, gRuler));
+
+function rulerWorld(q) {
+  const c = Math.cos(theta), s = Math.sin(theta);
+  return [c * q[0] - s * q[1] + t.x, s * q[0] + c * q[1] + t.y];
+}
+function drawRuler() {
+  const pts = base.map(rulerWorld);
+  const str = pts.map((q) => q.map((v) => v.toFixed(4)).join(',')).join(' ');
+  rulerLine.setAttribute('points', str);
+  rulerHit.setAttribute('points', str);
+  handles[0].setAttribute('cx', pts[0][0]); handles[0].setAttribute('cy', pts[0][1]);
+  const e = pts[pts.length - 1];
+  handles[1].setAttribute('cx', e[0]); handles[1].setAttribute('cy', e[1]);
+}
+function resetRuler() {
+  base = basePts();
+  // start with its lowest point on 24
+  let low = base[0];
+  for (const q of base) if (q[1] > low[1]) low = q;
+  theta = 0;
+  t = { x: DATA.points['24'].x - low[0], y: -DATA.points['24'].y - low[1] };
+  drawRuler();
+}
+resetRuler();
+document.getElementById('ck-flip').onchange = (e) => { flip = e.target.checked; resetRuler(); };
+document.getElementById('ghost').onclick = () => {
+  polyline(base.map(rulerWorld), { stroke: '#b9a2c9', 'stroke-width': 7, opacity: 0.35, 'stroke-linecap': 'round' }, gGhosts);
+};
+document.getElementById('unghost').onclick = () => { while (gGhosts.firstChild) gGhosts.firstChild.remove(); };
+
+// pointer position in world inches
+function toWorld(e) {
+  const box = svg.getBoundingClientRect();
+  return [vb.x + (e.clientX - box.left) / box.width * vb.w,
+          vb.y + (e.clientY - box.top) / box.height * vb.h];
+}
+let rulerDrag = null; // {kind:'slide', last} | {kind:'swing', pivot, last}
+rulerHit.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  rulerDrag = { kind: 'slide', last: toWorld(e) };
+  rulerHit.setPointerCapture(e.pointerId);
+});
+rulerHit.addEventListener('pointermove', (e) => {
+  if (!rulerDrag || rulerDrag.kind !== 'slide') return;
+  const w = toWorld(e);
+  t.x += w[0] - rulerDrag.last[0]; t.y += w[1] - rulerDrag.last[1];
+  rulerDrag.last = w;
+  drawRuler();
+});
+rulerHit.addEventListener('pointerup', () => { rulerDrag = null; });
+handles.forEach((h, i) => {
+  h.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const other = i === 0 ? base[base.length - 1] : base[0];
+    rulerDrag = { kind: 'swing', pivot: rulerWorld(other), last: toWorld(e) };
+    h.setPointerCapture(e.pointerId);
+  });
+  h.addEventListener('pointermove', (e) => {
+    if (!rulerDrag || rulerDrag.kind !== 'swing') return;
+    const w = toWorld(e), P = rulerDrag.pivot;
+    const d = Math.atan2(w[1] - P[1], w[0] - P[0]) - Math.atan2(rulerDrag.last[1] - P[1], rulerDrag.last[0] - P[0]);
+    // rotate by d about P: R' = Rd.R, t' = P + Rd.(t - P)
+    theta += d;
+    const c = Math.cos(d), s = Math.sin(d);
+    const rx = t.x - P[0], ry = t.y - P[1];
+    t = { x: P[0] + c * rx - s * ry, y: P[1] + s * rx + c * ry };
+    rulerDrag.last = w;
+    drawRuler();
+  });
+  h.addEventListener('pointerup', () => { rulerDrag = null; });
+});
+
+// plate goes under everything
+root.insertBefore(plate, root.firstChild);
+
+// -- toggles ----------------------------------------------------------------------
+const wire = (id, g) => {
+  const ck = document.getElementById(id);
+  const set = () => g.setAttribute('display', ck.checked ? 'inline' : 'none');
+  ck.onchange = set; set();
+};
+wire('ck-plate', plate); wire('ck-back', gBack); wire('ck-today', gToday);
+wire('ck-bare', gBare); wire('ck-blend', gBlend); wire('ck-bblend', gBBlend);
+wire('ck-lower', gLower); wire('ck-ruler', gRuler); wire('ck-pts', gPts);
+document.getElementById('plate-op').oninput = (e) => plate.setAttribute('opacity', e.target.value / 100);
+
+// -- pan / zoom ----------------------------------------------------------------------
+// view box in world inches, centred on the armhole to start
+let vb = { x: 5.5, y: 0, w: 10, h: 12 };
+function applyVb() {
+  const box = document.getElementById('view').getBoundingClientRect();
+  vb.h = vb.w * box.height / box.width;
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+}
+applyVb();
+window.onresize = applyVb;
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const box = svg.getBoundingClientRect();
+  const mx = vb.x + (e.clientX - box.left) / box.width * vb.w;
+  const my = vb.y + (e.clientY - box.top) / box.height * vb.h;
+  const f = Math.exp(e.deltaY * 0.0015);
+  vb.x = mx - (mx - vb.x) * f; vb.y = my - (my - vb.y) * f; vb.w *= f;
+  applyVb();
+}, { passive: false });
+let drag = null;
+svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const box = svg.getBoundingClientRect();
+  vb.x -= (e.clientX - drag.x) / box.width * vb.w;
+  vb.y -= (e.clientY - drag.y) / box.height * vb.h;
+  drag = { x: e.clientX, y: e.clientY };
+  applyVb();
+});
+svg.addEventListener('pointerup', () => { drag = null; });
+</script>
+</body>
+</html>

@@ -1,0 +1,3237 @@
+{
+ "source": "MakeHuman 1.x base mesh hm08 + {african,asian,caucasian}-male-young targets at 1/3 each (CC0), fitted to Revised Table chest 36 by scripts/calibrate-form.py",
+ "units": "cm",
+ "grid": {
+  "origin": [
+   -29,
+   0,
+   -16
+  ],
+  "step": 1.0,
+  "size": [
+   59,
+   165,
+   53
+  ],
+  "scale": 0.1
+ },
+ "stature": 177.47,
+ "levels": {
+  "crotch": 81.28,
+  "seat": 86,
+  "waist": 111.76,
+  "chest": 129.97,
+  "armpit": 129.97,
+  "nape": 152.83,
+  "neckTop": 160.33
+ },
+ "joints": {
+  "l-shoulder": [
+   19.55,
+   141.8,
+   1.78
+  ],
+  "l-upper-leg": [
+   11.56,
+   91.87,
+   -0.64
+  ],
+  "l-knee": [
+   10.77,
+   49.51,
+   2.69
+  ]
+ },
+ "sections": [
+  {
+   "y": 1.0,
+   "leg": {
+    "girth": 55.02,
+    "halfWidth": 4.4,
+    "halfDepth": 11.77,
+    "x": 11.26,
+    "z": 8.57
+   }
+  },
+  {
+   "y": 1.5,
+   "leg": {
+    "girth": 57.05,
+    "halfWidth": 4.57,
+    "halfDepth": 12.27,
+    "x": 11.04,
+    "z": 8.43
+   }
+  },
+  {
+   "y": 2.0,
+   "leg": {
+    "girth": 58.83,
+    "halfWidth": 4.68,
+    "halfDepth": 12.68,
+    "x": 10.88,
+    "z": 8.43
+   }
+  },
+  {
+   "y": 2.5,
+   "leg": {
+    "girth": 56.59,
+    "halfWidth": 4.46,
+    "halfDepth": 12.28,
+    "x": 10.78,
+    "z": 7.87
+   }
+  },
+  {
+   "y": 3.0,
+   "leg": {
+    "girth": 54.22,
+    "halfWidth": 4.39,
+    "halfDepth": 11.88,
+    "x": 10.61,
+    "z": 7.32
+   }
+  },
+  {
+   "y": 3.5,
+   "leg": {
+    "girth": 51.11,
+    "halfWidth": 4.15,
+    "halfDepth": 11.29,
+    "x": 10.59,
+    "z": 6.71
+   }
+  },
+  {
+   "y": 4.0,
+   "leg": {
+    "girth": 48.53,
+    "halfWidth": 3.92,
+    "halfDepth": 10.65,
+    "x": 10.63,
+    "z": 6.02
+   }
+  },
+  {
+   "y": 4.5,
+   "leg": {
+    "girth": 45.49,
+    "halfWidth": 3.68,
+    "halfDepth": 10.0,
+    "x": 10.87,
+    "z": 5.44
+   }
+  },
+  {
+   "y": 5.0,
+   "leg": {
+    "girth": 40.96,
+    "halfWidth": 3.55,
+    "halfDepth": 8.88,
+    "x": 11.05,
+    "z": 4.38
+   }
+  },
+  {
+   "y": 5.5,
+   "leg": {
+    "girth": 38.32,
+    "halfWidth": 3.36,
+    "halfDepth": 8.3,
+    "x": 11.14,
+    "z": 3.92
+   }
+  },
+  {
+   "y": 6.0,
+   "leg": {
+    "girth": 35.99,
+    "halfWidth": 3.25,
+    "halfDepth": 7.72,
+    "x": 11.15,
+    "z": 3.47
+   }
+  },
+  {
+   "y": 6.5,
+   "leg": {
+    "girth": 33.78,
+    "halfWidth": 3.2,
+    "halfDepth": 7.24,
+    "x": 11.2,
+    "z": 3.06
+   }
+  },
+  {
+   "y": 7.0,
+   "leg": {
+    "girth": 31.86,
+    "halfWidth": 3.2,
+    "halfDepth": 6.76,
+    "x": 11.3,
+    "z": 2.64
+   }
+  },
+  {
+   "y": 7.5,
+   "leg": {
+    "girth": 29.7,
+    "halfWidth": 3.15,
+    "halfDepth": 6.28,
+    "x": 11.35,
+    "z": 2.28
+   }
+  },
+  {
+   "y": 8.0,
+   "leg": {
+    "girth": 27.75,
+    "halfWidth": 3.1,
+    "halfDepth": 5.75,
+    "x": 11.4,
+    "z": 1.92
+   }
+  },
+  {
+   "y": 8.5,
+   "leg": {
+    "girth": 26.24,
+    "halfWidth": 3.02,
+    "halfDepth": 5.42,
+    "x": 11.42,
+    "z": 1.73
+   }
+  },
+  {
+   "y": 9.0,
+   "leg": {
+    "girth": 25.05,
+    "halfWidth": 2.95,
+    "halfDepth": 5.14,
+    "x": 11.45,
+    "z": 1.57
+   }
+  },
+  {
+   "y": 9.5,
+   "leg": {
+    "girth": 23.97,
+    "halfWidth": 2.83,
+    "halfDepth": 4.89,
+    "x": 11.47,
+    "z": 1.42
+   }
+  },
+  {
+   "y": 10.0,
+   "leg": {
+    "girth": 23.02,
+    "halfWidth": 2.72,
+    "halfDepth": 4.69,
+    "x": 11.5,
+    "z": 1.31
+   }
+  },
+  {
+   "y": 10.5,
+   "leg": {
+    "girth": 22.58,
+    "halfWidth": 2.68,
+    "halfDepth": 4.58,
+    "x": 11.53,
+    "z": 1.2
+   }
+  },
+  {
+   "y": 11.0,
+   "leg": {
+    "girth": 22.18,
+    "halfWidth": 2.65,
+    "halfDepth": 4.47,
+    "x": 11.55,
+    "z": 1.09
+   }
+  },
+  {
+   "y": 11.5,
+   "leg": {
+    "girth": 21.95,
+    "halfWidth": 2.6,
+    "halfDepth": 4.4,
+    "x": 11.6,
+    "z": 1.02
+   }
+  },
+  {
+   "y": 12.0,
+   "leg": {
+    "girth": 21.78,
+    "halfWidth": 2.6,
+    "halfDepth": 4.34,
+    "x": 11.6,
+    "z": 0.96
+   }
+  },
+  {
+   "y": 12.5,
+   "leg": {
+    "girth": 21.58,
+    "halfWidth": 2.65,
+    "halfDepth": 4.26,
+    "x": 11.6,
+    "z": 0.94
+   }
+  },
+  {
+   "y": 13.0,
+   "leg": {
+    "girth": 21.43,
+    "halfWidth": 2.7,
+    "halfDepth": 4.18,
+    "x": 11.6,
+    "z": 0.92
+   }
+  },
+  {
+   "y": 13.5,
+   "leg": {
+    "girth": 21.39,
+    "halfWidth": 2.72,
+    "halfDepth": 4.1,
+    "x": 11.63,
+    "z": 0.85
+   }
+  },
+  {
+   "y": 14.0,
+   "leg": {
+    "girth": 21.41,
+    "halfWidth": 2.75,
+    "halfDepth": 4.03,
+    "x": 11.65,
+    "z": 0.77
+   }
+  },
+  {
+   "y": 14.5,
+   "leg": {
+    "girth": 21.61,
+    "halfWidth": 2.8,
+    "halfDepth": 4.01,
+    "x": 11.65,
+    "z": 0.74
+   }
+  },
+  {
+   "y": 15.0,
+   "leg": {
+    "girth": 21.86,
+    "halfWidth": 2.85,
+    "halfDepth": 4.0,
+    "x": 11.65,
+    "z": 0.7
+   }
+  },
+  {
+   "y": 15.5,
+   "leg": {
+    "girth": 21.98,
+    "halfWidth": 2.9,
+    "halfDepth": 4.03,
+    "x": 11.65,
+    "z": 0.63
+   }
+  },
+  {
+   "y": 16.0,
+   "leg": {
+    "girth": 22.14,
+    "halfWidth": 2.95,
+    "halfDepth": 4.05,
+    "x": 11.65,
+    "z": 0.55
+   }
+  },
+  {
+   "y": 16.5,
+   "leg": {
+    "girth": 22.35,
+    "halfWidth": 3.03,
+    "halfDepth": 4.05,
+    "x": 11.62,
+    "z": 0.5
+   }
+  },
+  {
+   "y": 17.0,
+   "leg": {
+    "girth": 22.56,
+    "halfWidth": 3.1,
+    "halfDepth": 4.05,
+    "x": 11.6,
+    "z": 0.45
+   }
+  },
+  {
+   "y": 17.5,
+   "leg": {
+    "girth": 22.83,
+    "halfWidth": 3.18,
+    "halfDepth": 4.07,
+    "x": 11.58,
+    "z": 0.43
+   }
+  },
+  {
+   "y": 18.0,
+   "leg": {
+    "girth": 23.14,
+    "halfWidth": 3.25,
+    "halfDepth": 4.08,
+    "x": 11.55,
+    "z": 0.42
+   }
+  },
+  {
+   "y": 18.5,
+   "leg": {
+    "girth": 23.44,
+    "halfWidth": 3.32,
+    "halfDepth": 4.09,
+    "x": 11.52,
+    "z": 0.41
+   }
+  },
+  {
+   "y": 19.0,
+   "leg": {
+    "girth": 23.78,
+    "halfWidth": 3.4,
+    "halfDepth": 4.1,
+    "x": 11.5,
+    "z": 0.4
+   }
+  },
+  {
+   "y": 19.5,
+   "leg": {
+    "girth": 24.12,
+    "halfWidth": 3.5,
+    "halfDepth": 4.15,
+    "x": 11.5,
+    "z": 0.4
+   }
+  },
+  {
+   "y": 20.0,
+   "leg": {
+    "girth": 24.46,
+    "halfWidth": 3.6,
+    "halfDepth": 4.2,
+    "x": 11.5,
+    "z": 0.4
+   }
+  },
+  {
+   "y": 20.5,
+   "leg": {
+    "girth": 24.75,
+    "halfWidth": 3.65,
+    "halfDepth": 4.2,
+    "x": 11.5,
+    "z": 0.4
+   }
+  },
+  {
+   "y": 21.0,
+   "leg": {
+    "girth": 25.06,
+    "halfWidth": 3.71,
+    "halfDepth": 4.21,
+    "x": 11.49,
+    "z": 0.39
+   }
+  },
+  {
+   "y": 21.5,
+   "leg": {
+    "girth": 25.52,
+    "halfWidth": 3.83,
+    "halfDepth": 4.25,
+    "x": 11.47,
+    "z": 0.35
+   }
+  },
+  {
+   "y": 22.0,
+   "leg": {
+    "girth": 26.0,
+    "halfWidth": 3.95,
+    "halfDepth": 4.3,
+    "x": 11.45,
+    "z": 0.3
+   }
+  },
+  {
+   "y": 22.5,
+   "leg": {
+    "girth": 26.34,
+    "halfWidth": 4.05,
+    "halfDepth": 4.35,
+    "x": 11.45,
+    "z": 0.25
+   }
+  },
+  {
+   "y": 23.0,
+   "leg": {
+    "girth": 26.73,
+    "halfWidth": 4.15,
+    "halfDepth": 4.4,
+    "x": 11.45,
+    "z": 0.2
+   }
+  },
+  {
+   "y": 23.5,
+   "leg": {
+    "girth": 27.15,
+    "halfWidth": 4.22,
+    "halfDepth": 4.46,
+    "x": 11.47,
+    "z": 0.16
+   }
+  },
+  {
+   "y": 24.0,
+   "leg": {
+    "girth": 27.57,
+    "halfWidth": 4.29,
+    "halfDepth": 4.52,
+    "x": 11.49,
+    "z": 0.12
+   }
+  },
+  {
+   "y": 24.5,
+   "leg": {
+    "girth": 27.96,
+    "halfWidth": 4.39,
+    "halfDepth": 4.57,
+    "x": 11.49,
+    "z": 0.1
+   }
+  },
+  {
+   "y": 25.0,
+   "leg": {
+    "girth": 28.37,
+    "halfWidth": 4.5,
+    "halfDepth": 4.63,
+    "x": 11.5,
+    "z": 0.07
+   }
+  },
+  {
+   "y": 25.5,
+   "leg": {
+    "girth": 28.79,
+    "halfWidth": 4.6,
+    "halfDepth": 4.67,
+    "x": 11.5,
+    "z": 0.03
+   }
+  },
+  {
+   "y": 26.0,
+   "leg": {
+    "girth": 29.22,
+    "halfWidth": 4.7,
+    "halfDepth": 4.7,
+    "x": 11.5,
+    "z": 0.0
+   }
+  },
+  {
+   "y": 26.5,
+   "leg": {
+    "girth": 29.81,
+    "halfWidth": 4.8,
+    "halfDepth": 4.78,
+    "x": 11.5,
+    "z": -0.02
+   }
+  },
+  {
+   "y": 27.0,
+   "leg": {
+    "girth": 30.42,
+    "halfWidth": 4.9,
+    "halfDepth": 4.85,
+    "x": 11.5,
+    "z": -0.05
+   }
+  },
+  {
+   "y": 27.5,
+   "leg": {
+    "girth": 30.85,
+    "halfWidth": 4.99,
+    "halfDepth": 4.9,
+    "x": 11.49,
+    "z": -0.1
+   }
+  },
+  {
+   "y": 28.0,
+   "leg": {
+    "girth": 31.31,
+    "halfWidth": 5.08,
+    "halfDepth": 4.95,
+    "x": 11.48,
+    "z": -0.15
+   }
+  },
+  {
+   "y": 28.5,
+   "leg": {
+    "girth": 31.74,
+    "halfWidth": 5.13,
+    "halfDepth": 5.03,
+    "x": 11.48,
+    "z": -0.18
+   }
+  },
+  {
+   "y": 29.0,
+   "leg": {
+    "girth": 32.19,
+    "halfWidth": 5.18,
+    "halfDepth": 5.1,
+    "x": 11.48,
+    "z": -0.2
+   }
+  },
+  {
+   "y": 29.5,
+   "leg": {
+    "girth": 32.55,
+    "halfWidth": 5.24,
+    "halfDepth": 5.15,
+    "x": 11.49,
+    "z": -0.2
+   }
+  },
+  {
+   "y": 30.0,
+   "leg": {
+    "girth": 32.92,
+    "halfWidth": 5.3,
+    "halfDepth": 5.2,
+    "x": 11.5,
+    "z": -0.2
+   }
+  },
+  {
+   "y": 30.5,
+   "leg": {
+    "girth": 33.32,
+    "halfWidth": 5.38,
+    "halfDepth": 5.28,
+    "x": 11.48,
+    "z": -0.23
+   }
+  },
+  {
+   "y": 31.0,
+   "leg": {
+    "girth": 33.74,
+    "halfWidth": 5.45,
+    "halfDepth": 5.35,
+    "x": 11.45,
+    "z": -0.25
+   }
+  },
+  {
+   "y": 31.5,
+   "leg": {
+    "girth": 34.1,
+    "halfWidth": 5.5,
+    "halfDepth": 5.38,
+    "x": 11.45,
+    "z": -0.27
+   }
+  },
+  {
+   "y": 32.0,
+   "leg": {
+    "girth": 34.5,
+    "halfWidth": 5.55,
+    "halfDepth": 5.41,
+    "x": 11.45,
+    "z": -0.29
+   }
+  },
+  {
+   "y": 32.5,
+   "leg": {
+    "girth": 34.87,
+    "halfWidth": 5.65,
+    "halfDepth": 5.48,
+    "x": 11.5,
+    "z": -0.33
+   }
+  },
+  {
+   "y": 33.0,
+   "leg": {
+    "girth": 35.29,
+    "halfWidth": 5.75,
+    "halfDepth": 5.55,
+    "x": 11.55,
+    "z": -0.35
+   }
+  },
+  {
+   "y": 33.5,
+   "leg": {
+    "girth": 35.55,
+    "halfWidth": 5.78,
+    "halfDepth": 5.62,
+    "x": 11.58,
+    "z": -0.38
+   }
+  },
+  {
+   "y": 34.0,
+   "leg": {
+    "girth": 35.83,
+    "halfWidth": 5.8,
+    "halfDepth": 5.7,
+    "x": 11.6,
+    "z": -0.4
+   }
+  },
+  {
+   "y": 34.5,
+   "leg": {
+    "girth": 35.96,
+    "halfWidth": 5.84,
+    "halfDepth": 5.75,
+    "x": 11.59,
+    "z": -0.4
+   }
+  },
+  {
+   "y": 35.0,
+   "leg": {
+    "girth": 36.12,
+    "halfWidth": 5.87,
+    "halfDepth": 5.8,
+    "x": 11.57,
+    "z": -0.4
+   }
+  },
+  {
+   "y": 35.5,
+   "leg": {
+    "girth": 36.26,
+    "halfWidth": 5.89,
+    "halfDepth": 5.82,
+    "x": 11.58,
+    "z": -0.38
+   }
+  },
+  {
+   "y": 36.0,
+   "leg": {
+    "girth": 36.41,
+    "halfWidth": 5.92,
+    "halfDepth": 5.85,
+    "x": 11.58,
+    "z": -0.35
+   }
+  },
+  {
+   "y": 36.5,
+   "leg": {
+    "girth": 36.46,
+    "halfWidth": 5.92,
+    "halfDepth": 5.88,
+    "x": 11.61,
+    "z": -0.38
+   }
+  },
+  {
+   "y": 37.0,
+   "leg": {
+    "girth": 36.53,
+    "halfWidth": 5.93,
+    "halfDepth": 5.9,
+    "x": 11.63,
+    "z": -0.4
+   }
+  },
+  {
+   "y": 37.5,
+   "leg": {
+    "girth": 36.61,
+    "halfWidth": 5.91,
+    "halfDepth": 5.92,
+    "x": 11.66,
+    "z": -0.38
+   }
+  },
+  {
+   "y": 38.0,
+   "leg": {
+    "girth": 36.72,
+    "halfWidth": 5.9,
+    "halfDepth": 5.95,
+    "x": 11.7,
+    "z": -0.35
+   }
+  },
+  {
+   "y": 38.5,
+   "leg": {
+    "girth": 36.78,
+    "halfWidth": 5.92,
+    "halfDepth": 5.99,
+    "x": 11.72,
+    "z": -0.34
+   }
+  },
+  {
+   "y": 39.0,
+   "leg": {
+    "girth": 36.87,
+    "halfWidth": 5.95,
+    "halfDepth": 6.03,
+    "x": 11.75,
+    "z": -0.33
+   }
+  },
+  {
+   "y": 39.5,
+   "leg": {
+    "girth": 36.8,
+    "halfWidth": 5.92,
+    "halfDepth": 6.04,
+    "x": 11.77,
+    "z": -0.29
+   }
+  },
+  {
+   "y": 40.0,
+   "leg": {
+    "girth": 36.74,
+    "halfWidth": 5.88,
+    "halfDepth": 6.05,
+    "x": 11.78,
+    "z": -0.25
+   }
+  },
+  {
+   "y": 40.5,
+   "leg": {
+    "girth": 36.6,
+    "halfWidth": 5.79,
+    "halfDepth": 6.07,
+    "x": 11.79,
+    "z": -0.22
+   }
+  },
+  {
+   "y": 41.0,
+   "leg": {
+    "girth": 36.5,
+    "halfWidth": 5.7,
+    "halfDepth": 6.09,
+    "x": 11.8,
+    "z": -0.19
+   }
+  },
+  {
+   "y": 41.5,
+   "leg": {
+    "girth": 36.36,
+    "halfWidth": 5.68,
+    "halfDepth": 6.09,
+    "x": 11.77,
+    "z": -0.14
+   }
+  },
+  {
+   "y": 42.0,
+   "leg": {
+    "girth": 36.24,
+    "halfWidth": 5.65,
+    "halfDepth": 6.1,
+    "x": 11.75,
+    "z": -0.1
+   }
+  },
+  {
+   "y": 42.5,
+   "leg": {
+    "girth": 36.13,
+    "halfWidth": 5.62,
+    "halfDepth": 6.12,
+    "x": 11.73,
+    "z": -0.03
+   }
+  },
+  {
+   "y": 43.0,
+   "leg": {
+    "girth": 36.05,
+    "halfWidth": 5.59,
+    "halfDepth": 6.14,
+    "x": 11.71,
+    "z": 0.04
+   }
+  },
+  {
+   "y": 43.5,
+   "leg": {
+    "girth": 35.74,
+    "halfWidth": 5.52,
+    "halfDepth": 6.12,
+    "x": 11.68,
+    "z": 0.17
+   }
+  },
+  {
+   "y": 44.0,
+   "leg": {
+    "girth": 35.47,
+    "halfWidth": 5.45,
+    "halfDepth": 6.1,
+    "x": 11.65,
+    "z": 0.3
+   }
+  },
+  {
+   "y": 44.5,
+   "leg": {
+    "girth": 35.26,
+    "halfWidth": 5.4,
+    "halfDepth": 6.09,
+    "x": 11.6,
+    "z": 0.39
+   }
+  },
+  {
+   "y": 45.0,
+   "leg": {
+    "girth": 35.1,
+    "halfWidth": 5.34,
+    "halfDepth": 6.08,
+    "x": 11.54,
+    "z": 0.48
+   }
+  },
+  {
+   "y": 45.5,
+   "leg": {
+    "girth": 34.95,
+    "halfWidth": 5.27,
+    "halfDepth": 6.06,
+    "x": 11.47,
+    "z": 0.56
+   }
+  },
+  {
+   "y": 46.0,
+   "leg": {
+    "girth": 34.82,
+    "halfWidth": 5.2,
+    "halfDepth": 6.03,
+    "x": 11.4,
+    "z": 0.63
+   }
+  },
+  {
+   "y": 46.5,
+   "leg": {
+    "girth": 34.66,
+    "halfWidth": 5.17,
+    "halfDepth": 5.99,
+    "x": 11.33,
+    "z": 0.74
+   }
+  },
+  {
+   "y": 47.0,
+   "leg": {
+    "girth": 34.54,
+    "halfWidth": 5.14,
+    "halfDepth": 5.95,
+    "x": 11.26,
+    "z": 0.85
+   }
+  },
+  {
+   "y": 47.5,
+   "leg": {
+    "girth": 34.51,
+    "halfWidth": 5.12,
+    "halfDepth": 5.95,
+    "x": 11.18,
+    "z": 1.0
+   }
+  },
+  {
+   "y": 48.0,
+   "leg": {
+    "girth": 34.55,
+    "halfWidth": 5.16,
+    "halfDepth": 5.96,
+    "x": 11.04,
+    "z": 1.16
+   }
+  },
+  {
+   "y": 48.5,
+   "leg": {
+    "girth": 34.5,
+    "halfWidth": 5.16,
+    "halfDepth": 6.01,
+    "x": 10.89,
+    "z": 1.32
+   }
+  },
+  {
+   "y": 49.0,
+   "leg": {
+    "girth": 34.53,
+    "halfWidth": 5.15,
+    "halfDepth": 6.06,
+    "x": 10.75,
+    "z": 1.5
+   }
+  },
+  {
+   "y": 49.5,
+   "leg": {
+    "girth": 34.5,
+    "halfWidth": 5.14,
+    "halfDepth": 6.04,
+    "x": 10.66,
+    "z": 1.69
+   }
+  },
+  {
+   "y": 50.0,
+   "leg": {
+    "girth": 34.5,
+    "halfWidth": 5.13,
+    "halfDepth": 6.01,
+    "x": 10.57,
+    "z": 1.89
+   }
+  },
+  {
+   "y": 50.5,
+   "leg": {
+    "girth": 34.51,
+    "halfWidth": 5.19,
+    "halfDepth": 6.0,
+    "x": 10.51,
+    "z": 2.11
+   }
+  },
+  {
+   "y": 51.0,
+   "leg": {
+    "girth": 34.58,
+    "halfWidth": 5.25,
+    "halfDepth": 6.0,
+    "x": 10.45,
+    "z": 2.33
+   }
+  },
+  {
+   "y": 51.5,
+   "leg": {
+    "girth": 34.89,
+    "halfWidth": 5.35,
+    "halfDepth": 6.01,
+    "x": 10.4,
+    "z": 2.51
+   }
+  },
+  {
+   "y": 52.0,
+   "leg": {
+    "girth": 35.29,
+    "halfWidth": 5.46,
+    "halfDepth": 6.06,
+    "x": 10.34,
+    "z": 2.72
+   }
+  },
+  {
+   "y": 52.5,
+   "leg": {
+    "girth": 35.64,
+    "halfWidth": 5.51,
+    "halfDepth": 6.08,
+    "x": 10.29,
+    "z": 2.82
+   }
+  },
+  {
+   "y": 53.0,
+   "leg": {
+    "girth": 36.03,
+    "halfWidth": 5.57,
+    "halfDepth": 6.1,
+    "x": 10.23,
+    "z": 2.9
+   }
+  },
+  {
+   "y": 53.5,
+   "leg": {
+    "girth": 36.36,
+    "halfWidth": 5.64,
+    "halfDepth": 6.18,
+    "x": 10.16,
+    "z": 2.98
+   }
+  },
+  {
+   "y": 54.0,
+   "leg": {
+    "girth": 36.72,
+    "halfWidth": 5.7,
+    "halfDepth": 6.25,
+    "x": 10.1,
+    "z": 3.05
+   }
+  },
+  {
+   "y": 54.5,
+   "leg": {
+    "girth": 37.03,
+    "halfWidth": 5.78,
+    "halfDepth": 6.28,
+    "x": 10.07,
+    "z": 3.08
+   }
+  },
+  {
+   "y": 55.0,
+   "leg": {
+    "girth": 37.38,
+    "halfWidth": 5.85,
+    "halfDepth": 6.3,
+    "x": 10.05,
+    "z": 3.1
+   }
+  },
+  {
+   "y": 55.5,
+   "leg": {
+    "girth": 37.73,
+    "halfWidth": 5.92,
+    "halfDepth": 6.34,
+    "x": 10.02,
+    "z": 3.09
+   }
+  },
+  {
+   "y": 56.0,
+   "leg": {
+    "girth": 38.12,
+    "halfWidth": 6.0,
+    "halfDepth": 6.37,
+    "x": 10.0,
+    "z": 3.07
+   }
+  },
+  {
+   "y": 56.5,
+   "leg": {
+    "girth": 38.48,
+    "halfWidth": 6.08,
+    "halfDepth": 6.41,
+    "x": 10.02,
+    "z": 3.11
+   }
+  },
+  {
+   "y": 57.0,
+   "leg": {
+    "girth": 38.91,
+    "halfWidth": 6.15,
+    "halfDepth": 6.45,
+    "x": 10.05,
+    "z": 3.15
+   }
+  },
+  {
+   "y": 57.5,
+   "leg": {
+    "girth": 39.29,
+    "halfWidth": 6.2,
+    "halfDepth": 6.51,
+    "x": 10.05,
+    "z": 3.16
+   }
+  },
+  {
+   "y": 58.0,
+   "leg": {
+    "girth": 39.69,
+    "halfWidth": 6.25,
+    "halfDepth": 6.59,
+    "x": 10.05,
+    "z": 3.19
+   }
+  },
+  {
+   "y": 58.5,
+   "leg": {
+    "girth": 40.13,
+    "halfWidth": 6.33,
+    "halfDepth": 6.62,
+    "x": 10.02,
+    "z": 3.18
+   }
+  },
+  {
+   "y": 59.0,
+   "leg": {
+    "girth": 40.65,
+    "halfWidth": 6.4,
+    "halfDepth": 6.7,
+    "x": 10.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 59.5,
+   "leg": {
+    "girth": 41.24,
+    "halfWidth": 6.48,
+    "halfDepth": 6.76,
+    "x": 10.02,
+    "z": 3.19
+   }
+  },
+  {
+   "y": 60.0,
+   "leg": {
+    "girth": 41.88,
+    "halfWidth": 6.55,
+    "halfDepth": 6.83,
+    "x": 10.05,
+    "z": 3.17
+   }
+  },
+  {
+   "y": 60.5,
+   "leg": {
+    "girth": 42.51,
+    "halfWidth": 6.65,
+    "halfDepth": 6.94,
+    "x": 10.1,
+    "z": 3.21
+   }
+  },
+  {
+   "y": 61.0,
+   "leg": {
+    "girth": 43.17,
+    "halfWidth": 6.75,
+    "halfDepth": 7.05,
+    "x": 10.15,
+    "z": 3.25
+   }
+  },
+  {
+   "y": 61.5,
+   "leg": {
+    "girth": 43.89,
+    "halfWidth": 6.85,
+    "halfDepth": 7.16,
+    "x": 10.15,
+    "z": 3.26
+   }
+  },
+  {
+   "y": 62.0,
+   "leg": {
+    "girth": 44.63,
+    "halfWidth": 6.96,
+    "halfDepth": 7.28,
+    "x": 10.16,
+    "z": 3.28
+   }
+  },
+  {
+   "y": 62.5,
+   "leg": {
+    "girth": 45.3,
+    "halfWidth": 7.06,
+    "halfDepth": 7.37,
+    "x": 10.2,
+    "z": 3.26
+   }
+  },
+  {
+   "y": 63.0,
+   "leg": {
+    "girth": 46.0,
+    "halfWidth": 7.15,
+    "halfDepth": 7.46,
+    "x": 10.25,
+    "z": 3.24
+   }
+  },
+  {
+   "y": 63.5,
+   "leg": {
+    "girth": 46.69,
+    "halfWidth": 7.28,
+    "halfDepth": 7.59,
+    "x": 10.22,
+    "z": 3.26
+   }
+  },
+  {
+   "y": 64.0,
+   "leg": {
+    "girth": 47.41,
+    "halfWidth": 7.4,
+    "halfDepth": 7.72,
+    "x": 10.2,
+    "z": 3.28
+   }
+  },
+  {
+   "y": 64.5,
+   "leg": {
+    "girth": 48.06,
+    "halfWidth": 7.5,
+    "halfDepth": 7.85,
+    "x": 10.2,
+    "z": 3.3
+   }
+  },
+  {
+   "y": 65.0,
+   "leg": {
+    "girth": 48.76,
+    "halfWidth": 7.6,
+    "halfDepth": 7.98,
+    "x": 10.2,
+    "z": 3.32
+   }
+  },
+  {
+   "y": 65.5,
+   "leg": {
+    "girth": 49.31,
+    "halfWidth": 7.7,
+    "halfDepth": 8.07,
+    "x": 10.15,
+    "z": 3.33
+   }
+  },
+  {
+   "y": 66.0,
+   "leg": {
+    "girth": 49.9,
+    "halfWidth": 7.8,
+    "halfDepth": 8.15,
+    "x": 10.1,
+    "z": 3.35
+   }
+  },
+  {
+   "y": 66.5,
+   "leg": {
+    "girth": 50.36,
+    "halfWidth": 7.9,
+    "halfDepth": 8.2,
+    "x": 10.05,
+    "z": 3.35
+   }
+  },
+  {
+   "y": 67.0,
+   "leg": {
+    "girth": 50.86,
+    "halfWidth": 8.0,
+    "halfDepth": 8.25,
+    "x": 10.0,
+    "z": 3.35
+   }
+  },
+  {
+   "y": 67.5,
+   "leg": {
+    "girth": 51.22,
+    "halfWidth": 8.08,
+    "halfDepth": 8.32,
+    "x": 9.98,
+    "z": 3.37
+   }
+  },
+  {
+   "y": 68.0,
+   "leg": {
+    "girth": 51.62,
+    "halfWidth": 8.15,
+    "halfDepth": 8.39,
+    "x": 9.95,
+    "z": 3.39
+   }
+  },
+  {
+   "y": 68.5,
+   "leg": {
+    "girth": 51.95,
+    "halfWidth": 8.19,
+    "halfDepth": 8.45,
+    "x": 9.91,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 69.0,
+   "leg": {
+    "girth": 52.31,
+    "halfWidth": 8.25,
+    "halfDepth": 8.5,
+    "x": 9.85,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 69.5,
+   "leg": {
+    "girth": 52.68,
+    "halfWidth": 8.3,
+    "halfDepth": 8.57,
+    "x": 9.85,
+    "z": 3.37
+   }
+  },
+  {
+   "y": 70.0,
+   "leg": {
+    "girth": 53.09,
+    "halfWidth": 8.4,
+    "halfDepth": 8.65,
+    "x": 9.8,
+    "z": 3.35
+   }
+  },
+  {
+   "y": 70.5,
+   "leg": {
+    "girth": 53.4,
+    "halfWidth": 8.44,
+    "halfDepth": 8.72,
+    "x": 9.79,
+    "z": 3.38
+   }
+  },
+  {
+   "y": 71.0,
+   "leg": {
+    "girth": 53.76,
+    "halfWidth": 8.49,
+    "halfDepth": 8.8,
+    "x": 9.79,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 71.5,
+   "leg": {
+    "girth": 54.06,
+    "halfWidth": 8.52,
+    "halfDepth": 8.88,
+    "x": 9.77,
+    "z": 3.38
+   }
+  },
+  {
+   "y": 72.0,
+   "leg": {
+    "girth": 54.39,
+    "halfWidth": 8.55,
+    "halfDepth": 8.95,
+    "x": 9.75,
+    "z": 3.35
+   }
+  },
+  {
+   "y": 72.5,
+   "leg": {
+    "girth": 54.66,
+    "halfWidth": 8.6,
+    "halfDepth": 8.99,
+    "x": 9.75,
+    "z": 3.31
+   }
+  },
+  {
+   "y": 73.0,
+   "leg": {
+    "girth": 54.98,
+    "halfWidth": 8.65,
+    "halfDepth": 9.04,
+    "x": 9.75,
+    "z": 3.26
+   }
+  },
+  {
+   "y": 73.5,
+   "leg": {
+    "girth": 55.15,
+    "halfWidth": 8.67,
+    "halfDepth": 9.07,
+    "x": 9.72,
+    "z": 3.23
+   }
+  },
+  {
+   "y": 74.0,
+   "leg": {
+    "girth": 55.35,
+    "halfWidth": 8.7,
+    "halfDepth": 9.09,
+    "x": 9.7,
+    "z": 3.21
+   }
+  },
+  {
+   "y": 74.5,
+   "leg": {
+    "girth": 55.53,
+    "halfWidth": 8.72,
+    "halfDepth": 9.11,
+    "x": 9.67,
+    "z": 3.16
+   }
+  },
+  {
+   "y": 75.0,
+   "leg": {
+    "girth": 55.76,
+    "halfWidth": 8.75,
+    "halfDepth": 9.15,
+    "x": 9.65,
+    "z": 3.15
+   }
+  },
+  {
+   "y": 75.5,
+   "leg": {
+    "girth": 55.87,
+    "halfWidth": 8.75,
+    "halfDepth": 9.23,
+    "x": 9.6,
+    "z": 3.07
+   }
+  },
+  {
+   "y": 76.0,
+   "leg": {
+    "girth": 56.05,
+    "halfWidth": 8.74,
+    "halfDepth": 9.3,
+    "x": 9.56,
+    "z": 3.0
+   }
+  },
+  {
+   "y": 76.5,
+   "leg": {
+    "girth": 56.11,
+    "halfWidth": 8.75,
+    "halfDepth": 9.31,
+    "x": 9.55,
+    "z": 2.94
+   }
+  },
+  {
+   "y": 77.0,
+   "leg": {
+    "girth": 56.23,
+    "halfWidth": 8.75,
+    "halfDepth": 9.32,
+    "x": 9.55,
+    "z": 2.88
+   }
+  },
+  {
+   "y": 77.5,
+   "leg": {
+    "girth": 56.33,
+    "halfWidth": 8.75,
+    "halfDepth": 9.35,
+    "x": 9.5,
+    "z": 2.8
+   }
+  },
+  {
+   "y": 78.0,
+   "leg": {
+    "girth": 56.46,
+    "halfWidth": 8.75,
+    "halfDepth": 9.38,
+    "x": 9.45,
+    "z": 2.72
+   }
+  },
+  {
+   "y": 78.5,
+   "leg": {
+    "girth": 56.59,
+    "halfWidth": 8.75,
+    "halfDepth": 9.44,
+    "x": 9.45,
+    "z": 2.61
+   }
+  },
+  {
+   "y": 79.0,
+   "leg": {
+    "girth": 56.75,
+    "halfWidth": 8.74,
+    "halfDepth": 9.5,
+    "x": 9.44,
+    "z": 2.5
+   }
+  },
+  {
+   "y": 79.5,
+   "leg": {
+    "girth": 57.0,
+    "halfWidth": 8.77,
+    "halfDepth": 9.53,
+    "x": 9.37,
+    "z": 2.42
+   }
+  },
+  {
+   "y": 80.0,
+   "leg": {
+    "girth": 57.29,
+    "halfWidth": 8.8,
+    "halfDepth": 9.56,
+    "x": 9.3,
+    "z": 2.34
+   }
+  },
+  {
+   "y": 80.5,
+   "leg": {
+    "girth": 57.7,
+    "halfWidth": 8.83,
+    "halfDepth": 9.67,
+    "x": 9.22,
+    "z": 2.23
+   }
+  },
+  {
+   "y": 81.0,
+   "leg": {
+    "girth": 58.25,
+    "halfWidth": 8.88,
+    "halfDepth": 9.82,
+    "x": 9.12,
+    "z": 2.08
+   }
+  },
+  {
+   "y": 81.5,
+   "torso": {
+    "girth": 95.13,
+    "halfWidth": 17.89,
+    "halfDepth": 9.92,
+    "x": 0.0,
+    "z": 1.98
+   }
+  },
+  {
+   "y": 82.0,
+   "torso": {
+    "girth": 95.25,
+    "halfWidth": 17.8,
+    "halfDepth": 10.07,
+    "x": 0.0,
+    "z": 1.83
+   }
+  },
+  {
+   "y": 82.5,
+   "torso": {
+    "girth": 95.36,
+    "halfWidth": 17.75,
+    "halfDepth": 10.22,
+    "x": 0.0,
+    "z": 1.68
+   }
+  },
+  {
+   "y": 83.0,
+   "torso": {
+    "girth": 95.5,
+    "halfWidth": 17.7,
+    "halfDepth": 10.39,
+    "x": 0.0,
+    "z": 1.51
+   }
+  },
+  {
+   "y": 83.5,
+   "torso": {
+    "girth": 95.62,
+    "halfWidth": 17.65,
+    "halfDepth": 10.51,
+    "x": 0.0,
+    "z": 1.39
+   }
+  },
+  {
+   "y": 84.0,
+   "torso": {
+    "girth": 95.78,
+    "halfWidth": 17.6,
+    "halfDepth": 10.64,
+    "x": 0.0,
+    "z": 1.26
+   }
+  },
+  {
+   "y": 84.5,
+   "torso": {
+    "girth": 95.84,
+    "halfWidth": 17.55,
+    "halfDepth": 10.76,
+    "x": 0.0,
+    "z": 1.14
+   }
+  },
+  {
+   "y": 85.0,
+   "torso": {
+    "girth": 95.94,
+    "halfWidth": 17.5,
+    "halfDepth": 10.85,
+    "x": 0.0,
+    "z": 1.05
+   }
+  },
+  {
+   "y": 85.5,
+   "torso": {
+    "girth": 96.05,
+    "halfWidth": 17.45,
+    "halfDepth": 10.98,
+    "x": 0.0,
+    "z": 0.97
+   }
+  },
+  {
+   "y": 86.0,
+   "torso": {
+    "girth": 96.19,
+    "halfWidth": 17.4,
+    "halfDepth": 11.1,
+    "x": 0.0,
+    "z": 0.9
+   }
+  },
+  {
+   "y": 86.5,
+   "torso": {
+    "girth": 96.26,
+    "halfWidth": 17.4,
+    "halfDepth": 11.21,
+    "x": 0.0,
+    "z": 0.91
+   }
+  },
+  {
+   "y": 87.0,
+   "torso": {
+    "girth": 96.39,
+    "halfWidth": 17.4,
+    "halfDepth": 11.37,
+    "x": 0.0,
+    "z": 0.97
+   }
+  },
+  {
+   "y": 87.5,
+   "torso": {
+    "girth": 96.45,
+    "halfWidth": 17.35,
+    "halfDepth": 11.5,
+    "x": 0.0,
+    "z": 1.05
+   }
+  },
+  {
+   "y": 88.0,
+   "torso": {
+    "girth": 96.56,
+    "halfWidth": 17.3,
+    "halfDepth": 11.64,
+    "x": 0.0,
+    "z": 1.14
+   }
+  },
+  {
+   "y": 88.5,
+   "torso": {
+    "girth": 96.56,
+    "halfWidth": 17.25,
+    "halfDepth": 11.72,
+    "x": 0.0,
+    "z": 1.22
+   }
+  },
+  {
+   "y": 89.0,
+   "torso": {
+    "girth": 96.6,
+    "halfWidth": 17.2,
+    "halfDepth": 11.8,
+    "x": 0.0,
+    "z": 1.3
+   }
+  },
+  {
+   "y": 89.5,
+   "torso": {
+    "girth": 96.53,
+    "halfWidth": 17.15,
+    "halfDepth": 11.82,
+    "x": 0.0,
+    "z": 1.33
+   }
+  },
+  {
+   "y": 90.0,
+   "torso": {
+    "girth": 96.52,
+    "halfWidth": 17.1,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.35
+   }
+  },
+  {
+   "y": 90.5,
+   "torso": {
+    "girth": 96.42,
+    "halfWidth": 17.05,
+    "halfDepth": 11.89,
+    "x": 0.0,
+    "z": 1.41
+   }
+  },
+  {
+   "y": 91.0,
+   "torso": {
+    "girth": 96.37,
+    "halfWidth": 17.0,
+    "halfDepth": 11.92,
+    "x": 0.0,
+    "z": 1.48
+   }
+  },
+  {
+   "y": 91.5,
+   "torso": {
+    "girth": 96.09,
+    "halfWidth": 16.95,
+    "halfDepth": 11.88,
+    "x": 0.0,
+    "z": 1.57
+   }
+  },
+  {
+   "y": 92.0,
+   "torso": {
+    "girth": 95.85,
+    "halfWidth": 16.9,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.65
+   }
+  },
+  {
+   "y": 92.5,
+   "torso": {
+    "girth": 95.53,
+    "halfWidth": 16.9,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.7
+   }
+  },
+  {
+   "y": 93.0,
+   "torso": {
+    "girth": 95.26,
+    "halfWidth": 16.9,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.75
+   }
+  },
+  {
+   "y": 93.5,
+   "torso": {
+    "girth": 94.92,
+    "halfWidth": 16.89,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.8
+   }
+  },
+  {
+   "y": 94.0,
+   "torso": {
+    "girth": 94.61,
+    "halfWidth": 16.89,
+    "halfDepth": 11.85,
+    "x": 0.0,
+    "z": 1.85
+   }
+  },
+  {
+   "y": 94.5,
+   "torso": {
+    "girth": 94.18,
+    "halfWidth": 16.83,
+    "halfDepth": 11.8,
+    "x": 0.0,
+    "z": 1.95
+   }
+  },
+  {
+   "y": 95.0,
+   "torso": {
+    "girth": 93.77,
+    "halfWidth": 16.78,
+    "halfDepth": 11.75,
+    "x": 0.0,
+    "z": 2.05
+   }
+  },
+  {
+   "y": 95.5,
+   "torso": {
+    "girth": 93.22,
+    "halfWidth": 16.68,
+    "halfDepth": 11.68,
+    "x": 0.0,
+    "z": 2.17
+   }
+  },
+  {
+   "y": 96.0,
+   "torso": {
+    "girth": 92.74,
+    "halfWidth": 16.6,
+    "halfDepth": 11.6,
+    "x": 0.0,
+    "z": 2.3
+   }
+  },
+  {
+   "y": 96.5,
+   "torso": {
+    "girth": 92.17,
+    "halfWidth": 16.55,
+    "halfDepth": 11.53,
+    "x": 0.0,
+    "z": 2.42
+   }
+  },
+  {
+   "y": 97.0,
+   "torso": {
+    "girth": 91.66,
+    "halfWidth": 16.5,
+    "halfDepth": 11.45,
+    "x": 0.0,
+    "z": 2.55
+   }
+  },
+  {
+   "y": 97.5,
+   "torso": {
+    "girth": 91.08,
+    "halfWidth": 16.4,
+    "halfDepth": 11.38,
+    "x": 0.0,
+    "z": 2.68
+   }
+  },
+  {
+   "y": 98.0,
+   "torso": {
+    "girth": 90.58,
+    "halfWidth": 16.3,
+    "halfDepth": 11.3,
+    "x": 0.0,
+    "z": 2.8
+   }
+  },
+  {
+   "y": 98.5,
+   "torso": {
+    "girth": 90.12,
+    "halfWidth": 16.25,
+    "halfDepth": 11.22,
+    "x": 0.0,
+    "z": 2.92
+   }
+  },
+  {
+   "y": 99.0,
+   "torso": {
+    "girth": 89.7,
+    "halfWidth": 16.2,
+    "halfDepth": 11.14,
+    "x": 0.0,
+    "z": 3.04
+   }
+  },
+  {
+   "y": 99.5,
+   "torso": {
+    "girth": 89.26,
+    "halfWidth": 16.15,
+    "halfDepth": 11.03,
+    "x": 0.0,
+    "z": 3.19
+   }
+  },
+  {
+   "y": 100.0,
+   "torso": {
+    "girth": 88.89,
+    "halfWidth": 16.1,
+    "halfDepth": 10.94,
+    "x": 0.0,
+    "z": 3.34
+   }
+  },
+  {
+   "y": 100.5,
+   "torso": {
+    "girth": 88.49,
+    "halfWidth": 16.05,
+    "halfDepth": 10.83,
+    "x": 0.0,
+    "z": 3.46
+   }
+  },
+  {
+   "y": 101.0,
+   "torso": {
+    "girth": 88.15,
+    "halfWidth": 16.0,
+    "halfDepth": 10.71,
+    "x": 0.0,
+    "z": 3.59
+   }
+  },
+  {
+   "y": 101.5,
+   "torso": {
+    "girth": 87.84,
+    "halfWidth": 15.95,
+    "halfDepth": 10.61,
+    "x": 0.0,
+    "z": 3.77
+   }
+  },
+  {
+   "y": 102.0,
+   "torso": {
+    "girth": 87.59,
+    "halfWidth": 15.9,
+    "halfDepth": 10.51,
+    "x": 0.0,
+    "z": 3.95
+   }
+  },
+  {
+   "y": 102.5,
+   "torso": {
+    "girth": 87.22,
+    "halfWidth": 15.85,
+    "halfDepth": 10.38,
+    "x": 0.0,
+    "z": 4.1
+   }
+  },
+  {
+   "y": 103.0,
+   "torso": {
+    "girth": 86.89,
+    "halfWidth": 15.8,
+    "halfDepth": 10.25,
+    "x": 0.0,
+    "z": 4.25
+   }
+  },
+  {
+   "y": 103.5,
+   "torso": {
+    "girth": 86.51,
+    "halfWidth": 15.74,
+    "halfDepth": 10.16,
+    "x": 0.01,
+    "z": 4.39
+   }
+  },
+  {
+   "y": 104.0,
+   "torso": {
+    "girth": 86.2,
+    "halfWidth": 15.68,
+    "halfDepth": 10.08,
+    "x": 0.02,
+    "z": 4.52
+   }
+  },
+  {
+   "y": 104.5,
+   "torso": {
+    "girth": 85.78,
+    "halfWidth": 15.64,
+    "halfDepth": 10.01,
+    "x": 0.01,
+    "z": 4.64
+   }
+  },
+  {
+   "y": 105.0,
+   "torso": {
+    "girth": 85.42,
+    "halfWidth": 15.6,
+    "halfDepth": 9.95,
+    "x": 0.0,
+    "z": 4.75
+   }
+  },
+  {
+   "y": 105.5,
+   "torso": {
+    "girth": 84.89,
+    "halfWidth": 15.55,
+    "halfDepth": 9.85,
+    "x": 0.0,
+    "z": 4.85
+   }
+  },
+  {
+   "y": 106.0,
+   "torso": {
+    "girth": 84.44,
+    "halfWidth": 15.5,
+    "halfDepth": 9.74,
+    "x": 0.0,
+    "z": 4.96
+   }
+  },
+  {
+   "y": 106.5,
+   "torso": {
+    "girth": 84.11,
+    "halfWidth": 15.5,
+    "halfDepth": 9.64,
+    "x": 0.0,
+    "z": 5.06
+   }
+  },
+  {
+   "y": 107.0,
+   "torso": {
+    "girth": 83.83,
+    "halfWidth": 15.5,
+    "halfDepth": 9.55,
+    "x": 0.0,
+    "z": 5.15
+   }
+  },
+  {
+   "y": 107.5,
+   "torso": {
+    "girth": 83.61,
+    "halfWidth": 15.45,
+    "halfDepth": 9.5,
+    "x": 0.0,
+    "z": 5.2
+   }
+  },
+  {
+   "y": 108.0,
+   "torso": {
+    "girth": 83.41,
+    "halfWidth": 15.4,
+    "halfDepth": 9.45,
+    "x": 0.0,
+    "z": 5.25
+   }
+  },
+  {
+   "y": 108.5,
+   "torso": {
+    "girth": 83.22,
+    "halfWidth": 15.4,
+    "halfDepth": 9.42,
+    "x": 0.0,
+    "z": 5.28
+   }
+  },
+  {
+   "y": 109.0,
+   "torso": {
+    "girth": 83.09,
+    "halfWidth": 15.4,
+    "halfDepth": 9.4,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 109.5,
+   "torso": {
+    "girth": 82.94,
+    "halfWidth": 15.37,
+    "halfDepth": 9.35,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 110.0,
+   "torso": {
+    "girth": 82.81,
+    "halfWidth": 15.33,
+    "halfDepth": 9.3,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 110.5,
+   "torso": {
+    "girth": 82.76,
+    "halfWidth": 15.32,
+    "halfDepth": 9.25,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 111.0,
+   "torso": {
+    "girth": 82.74,
+    "halfWidth": 15.3,
+    "halfDepth": 9.2,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 111.5,
+   "torso": {
+    "girth": 82.66,
+    "halfWidth": 15.25,
+    "halfDepth": 9.2,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 112.0,
+   "torso": {
+    "girth": 82.63,
+    "halfWidth": 15.2,
+    "halfDepth": 9.2,
+    "x": 0.0,
+    "z": 5.3
+   }
+  },
+  {
+   "y": 112.5,
+   "torso": {
+    "girth": 82.41,
+    "halfWidth": 15.0,
+    "halfDepth": 9.22,
+    "x": 0.0,
+    "z": 5.28
+   }
+  },
+  {
+   "y": 113.0,
+   "torso": {
+    "girth": 82.26,
+    "halfWidth": 14.8,
+    "halfDepth": 9.25,
+    "x": 0.0,
+    "z": 5.25
+   }
+  },
+  {
+   "y": 113.5,
+   "torso": {
+    "girth": 82.24,
+    "halfWidth": 14.74,
+    "halfDepth": 9.3,
+    "x": 0.0,
+    "z": 5.25
+   }
+  },
+  {
+   "y": 114.0,
+   "torso": {
+    "girth": 82.29,
+    "halfWidth": 14.67,
+    "halfDepth": 9.35,
+    "x": 0.0,
+    "z": 5.25
+   }
+  },
+  {
+   "y": 114.5,
+   "torso": {
+    "girth": 82.43,
+    "halfWidth": 14.63,
+    "halfDepth": 9.45,
+    "x": 0.0,
+    "z": 5.2
+   }
+  },
+  {
+   "y": 115.0,
+   "torso": {
+    "girth": 82.65,
+    "halfWidth": 14.6,
+    "halfDepth": 9.55,
+    "x": 0.0,
+    "z": 5.15
+   }
+  },
+  {
+   "y": 115.5,
+   "torso": {
+    "girth": 82.85,
+    "halfWidth": 14.6,
+    "halfDepth": 9.6,
+    "x": 0.0,
+    "z": 5.1
+   }
+  },
+  {
+   "y": 116.0,
+   "torso": {
+    "girth": 83.1,
+    "halfWidth": 14.6,
+    "halfDepth": 9.65,
+    "x": 0.0,
+    "z": 5.05
+   }
+  },
+  {
+   "y": 116.5,
+   "torso": {
+    "girth": 83.36,
+    "halfWidth": 14.55,
+    "halfDepth": 9.73,
+    "x": 0.0,
+    "z": 4.98
+   }
+  },
+  {
+   "y": 117.0,
+   "torso": {
+    "girth": 83.69,
+    "halfWidth": 14.5,
+    "halfDepth": 9.81,
+    "x": 0.0,
+    "z": 4.91
+   }
+  },
+  {
+   "y": 117.5,
+   "torso": {
+    "girth": 83.98,
+    "halfWidth": 14.55,
+    "halfDepth": 9.91,
+    "x": 0.0,
+    "z": 4.81
+   }
+  },
+  {
+   "y": 118.0,
+   "torso": {
+    "girth": 84.37,
+    "halfWidth": 14.6,
+    "halfDepth": 10.0,
+    "x": 0.0,
+    "z": 4.7
+   }
+  },
+  {
+   "y": 118.5,
+   "torso": {
+    "girth": 84.6,
+    "halfWidth": 14.55,
+    "halfDepth": 10.02,
+    "x": 0.0,
+    "z": 4.62
+   }
+  },
+  {
+   "y": 119.0,
+   "torso": {
+    "girth": 84.89,
+    "halfWidth": 14.56,
+    "halfDepth": 10.05,
+    "x": 0.0,
+    "z": 4.55
+   }
+  },
+  {
+   "y": 119.5,
+   "torso": {
+    "girth": 85.15,
+    "halfWidth": 14.53,
+    "halfDepth": 10.14,
+    "x": 0.0,
+    "z": 4.46
+   }
+  },
+  {
+   "y": 120.0,
+   "torso": {
+    "girth": 85.46,
+    "halfWidth": 14.5,
+    "halfDepth": 10.24,
+    "x": 0.0,
+    "z": 4.36
+   }
+  },
+  {
+   "y": 120.5,
+   "torso": {
+    "girth": 85.62,
+    "halfWidth": 14.58,
+    "halfDepth": 10.28,
+    "x": 0.0,
+    "z": 4.32
+   }
+  },
+  {
+   "y": 121.0,
+   "torso": {
+    "girth": 85.86,
+    "halfWidth": 14.67,
+    "halfDepth": 10.36,
+    "x": 0.0,
+    "z": 4.24
+   }
+  },
+  {
+   "y": 121.5,
+   "torso": {
+    "girth": 86.08,
+    "halfWidth": 14.63,
+    "halfDepth": 10.44,
+    "x": 0.0,
+    "z": 4.11
+   }
+  },
+  {
+   "y": 122.0,
+   "torso": {
+    "girth": 86.34,
+    "halfWidth": 14.6,
+    "halfDepth": 10.53,
+    "x": 0.0,
+    "z": 3.97
+   }
+  },
+  {
+   "y": 122.5,
+   "torso": {
+    "girth": 86.54,
+    "halfWidth": 14.65,
+    "halfDepth": 10.63,
+    "x": 0.0,
+    "z": 3.85
+   }
+  },
+  {
+   "y": 123.0,
+   "torso": {
+    "girth": 86.8,
+    "halfWidth": 14.7,
+    "halfDepth": 10.72,
+    "x": 0.0,
+    "z": 3.72
+   }
+  },
+  {
+   "y": 123.5,
+   "torso": {
+    "girth": 87.04,
+    "halfWidth": 14.75,
+    "halfDepth": 10.79,
+    "x": 0.0,
+    "z": 3.64
+   }
+  },
+  {
+   "y": 124.0,
+   "torso": {
+    "girth": 87.35,
+    "halfWidth": 14.8,
+    "halfDepth": 10.85,
+    "x": 0.0,
+    "z": 3.55
+   }
+  },
+  {
+   "y": 124.5,
+   "torso": {
+    "girth": 87.53,
+    "halfWidth": 14.89,
+    "halfDepth": 10.92,
+    "x": 0.0,
+    "z": 3.52
+   }
+  },
+  {
+   "y": 125.0,
+   "torso": {
+    "girth": 87.77,
+    "halfWidth": 15.0,
+    "halfDepth": 11.0,
+    "x": 0.0,
+    "z": 3.5
+   }
+  },
+  {
+   "y": 125.5,
+   "torso": {
+    "girth": 88.03,
+    "halfWidth": 15.05,
+    "halfDepth": 11.09,
+    "x": 0.0,
+    "z": 3.46
+   }
+  },
+  {
+   "y": 126.0,
+   "torso": {
+    "girth": 88.36,
+    "halfWidth": 15.1,
+    "halfDepth": 11.19,
+    "x": 0.0,
+    "z": 3.41
+   }
+  },
+  {
+   "y": 126.5,
+   "torso": {
+    "girth": 88.75,
+    "halfWidth": 15.15,
+    "halfDepth": 11.25,
+    "x": 0.0,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 127.0,
+   "torso": {
+    "girth": 89.21,
+    "halfWidth": 15.2,
+    "halfDepth": 11.3,
+    "x": 0.0,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 127.5,
+   "torso": {
+    "girth": 89.66,
+    "halfWidth": 15.25,
+    "halfDepth": 11.35,
+    "x": 0.0,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 128.0,
+   "torso": {
+    "girth": 90.16,
+    "halfWidth": 15.3,
+    "halfDepth": 11.4,
+    "x": 0.0,
+    "z": 3.4
+   }
+  },
+  {
+   "y": 128.5,
+   "torso": {
+    "girth": 90.52,
+    "halfWidth": 15.37,
+    "halfDepth": 11.43,
+    "x": 0.0,
+    "z": 3.37
+   }
+  },
+  {
+   "y": 129.0,
+   "torso": {
+    "girth": 90.95,
+    "halfWidth": 15.44,
+    "halfDepth": 11.46,
+    "x": 0.0,
+    "z": 3.34
+   }
+  },
+  {
+   "y": 129.5,
+   "torso": {
+    "girth": 91.16,
+    "halfWidth": 15.29,
+    "halfDepth": 11.51,
+    "x": 0.0,
+    "z": 3.28
+   }
+  },
+  {
+   "y": 130.0,
+   "torso": {
+    "girth": 91.47,
+    "halfWidth": 15.22,
+    "halfDepth": 11.56,
+    "x": 0.0,
+    "z": 3.22
+   }
+  },
+  {
+   "y": 130.5,
+   "torso": {
+    "girth": 91.86,
+    "halfWidth": 15.12,
+    "halfDepth": 11.54,
+    "x": 0.0,
+    "z": 3.12
+   }
+  },
+  {
+   "y": 131.0,
+   "torso": {
+    "girth": 92.39,
+    "halfWidth": 15.2,
+    "halfDepth": 11.53,
+    "x": 0.0,
+    "z": 3.03
+   }
+  },
+  {
+   "y": 131.5,
+   "torso": {
+    "girth": 92.6,
+    "halfWidth": 15.16,
+    "halfDepth": 11.5,
+    "x": -0.0,
+    "z": 2.92
+   }
+  },
+  {
+   "y": 132.0,
+   "torso": {
+    "girth": 92.99,
+    "halfWidth": 15.11,
+    "halfDepth": 11.48,
+    "x": 0.0,
+    "z": 2.82
+   }
+  },
+  {
+   "y": 132.5,
+   "torso": {
+    "girth": 93.14,
+    "halfWidth": 15.12,
+    "halfDepth": 11.44,
+    "x": 0.0,
+    "z": 2.72
+   }
+  },
+  {
+   "y": 133.0,
+   "torso": {
+    "girth": 93.41,
+    "halfWidth": 15.12,
+    "halfDepth": 11.39,
+    "x": 0.0,
+    "z": 2.61
+   }
+  },
+  {
+   "y": 133.5,
+   "torso": {
+    "girth": 93.44,
+    "halfWidth": 15.12,
+    "halfDepth": 11.31,
+    "x": 0.0,
+    "z": 2.47
+   }
+  },
+  {
+   "y": 134.0,
+   "torso": {
+    "girth": 93.56,
+    "halfWidth": 15.25,
+    "halfDepth": 11.22,
+    "x": 0.0,
+    "z": 2.33
+   }
+  },
+  {
+   "y": 134.5,
+   "torso": {
+    "girth": 93.39,
+    "halfWidth": 15.07,
+    "halfDepth": 11.11,
+    "x": 0.0,
+    "z": 2.22
+   }
+  },
+  {
+   "y": 135.0,
+   "torso": {
+    "girth": 93.62,
+    "halfWidth": 15.25,
+    "halfDepth": 11.01,
+    "x": 0.0,
+    "z": 2.11
+   }
+  },
+  {
+   "y": 135.5,
+   "torso": {
+    "girth": 93.83,
+    "halfWidth": 15.38,
+    "halfDepth": 10.86,
+    "x": 0.0,
+    "z": 1.96
+   }
+  },
+  {
+   "y": 136.0,
+   "torso": {
+    "girth": 94.28,
+    "halfWidth": 15.6,
+    "halfDepth": 10.73,
+    "x": 0.0,
+    "z": 1.83
+   }
+  },
+  {
+   "y": 136.5,
+   "torso": {
+    "girth": 93.84,
+    "halfWidth": 15.4,
+    "halfDepth": 10.59,
+    "x": 0.0,
+    "z": 1.69
+   }
+  },
+  {
+   "y": 137.0,
+   "torso": {
+    "girth": 93.73,
+    "halfWidth": 15.2,
+    "halfDepth": 10.45,
+    "x": 0.0,
+    "z": 1.55
+   }
+  },
+  {
+   "y": 137.5,
+   "torso": {
+    "girth": 93.85,
+    "halfWidth": 15.17,
+    "halfDepth": 10.25,
+    "x": 0.0,
+    "z": 1.4
+   }
+  },
+  {
+   "y": 138.0,
+   "torso": {
+    "girth": 94.26,
+    "halfWidth": 15.5,
+    "halfDepth": 10.09,
+    "x": 0.0,
+    "z": 1.29
+   }
+  },
+  {
+   "y": 138.5,
+   "torso": {
+    "girth": 94.7,
+    "halfWidth": 15.58,
+    "halfDepth": 9.94,
+    "x": 0.0,
+    "z": 1.19
+   }
+  },
+  {
+   "y": 139.0,
+   "torso": {
+    "girth": 95.39,
+    "halfWidth": 16.0,
+    "halfDepth": 9.8,
+    "x": 0.0,
+    "z": 1.1
+   }
+  },
+  {
+   "y": 139.5,
+   "torso": {
+    "girth": 96.57,
+    "halfWidth": 16.64,
+    "halfDepth": 9.68,
+    "x": 0.0,
+    "z": 1.06
+   }
+  },
+  {
+   "y": 140.0,
+   "torso": {
+    "girth": 98.83,
+    "halfWidth": 17.29,
+    "halfDepth": 9.55,
+    "x": 0.0,
+    "z": 1.01
+   }
+  },
+  {
+   "y": 140.5,
+   "torso": {
+    "girth": 99.99,
+    "halfWidth": 18.0,
+    "halfDepth": 9.43,
+    "x": 0.0,
+    "z": 0.9
+   }
+  },
+  {
+   "y": 141.0,
+   "torso": {
+    "girth": 102.27,
+    "halfWidth": 18.71,
+    "halfDepth": 9.31,
+    "x": 0.0,
+    "z": 0.81
+   }
+  },
+  {
+   "y": 141.5,
+   "torso": {
+    "girth": 102.7,
+    "halfWidth": 19.23,
+    "halfDepth": 9.12,
+    "x": 0.0,
+    "z": 0.72
+   }
+  },
+  {
+   "y": 142.0,
+   "torso": {
+    "girth": 103.89,
+    "halfWidth": 19.71,
+    "halfDepth": 8.97,
+    "x": 0.0,
+    "z": 0.67
+   }
+  },
+  {
+   "y": 142.5,
+   "torso": {
+    "girth": 103.57,
+    "halfWidth": 20.08,
+    "halfDepth": 8.82,
+    "x": 0.0,
+    "z": 0.62
+   }
+  },
+  {
+   "y": 143.0,
+   "torso": {
+    "girth": 104.3,
+    "halfWidth": 20.5,
+    "halfDepth": 8.66,
+    "x": 0.0,
+    "z": 0.56
+   }
+  },
+  {
+   "y": 143.5,
+   "torso": {
+    "girth": 103.51,
+    "halfWidth": 20.85,
+    "halfDepth": 8.44,
+    "x": 0.0,
+    "z": 0.5
+   }
+  },
+  {
+   "y": 144.0,
+   "torso": {
+    "girth": 103.84,
+    "halfWidth": 21.14,
+    "halfDepth": 8.23,
+    "x": 0.0,
+    "z": 0.43
+   }
+  },
+  {
+   "y": 144.5,
+   "torso": {
+    "girth": 101.7,
+    "halfWidth": 21.36,
+    "halfDepth": 8.02,
+    "x": 0.0,
+    "z": 0.37
+   }
+  },
+  {
+   "y": 145.0,
+   "torso": {
+    "girth": 100.45,
+    "halfWidth": 21.57,
+    "halfDepth": 7.81,
+    "x": 0.0,
+    "z": 0.31
+   }
+  },
+  {
+   "y": 145.5,
+   "torso": {
+    "girth": 98.28,
+    "halfWidth": 21.23,
+    "halfDepth": 7.56,
+    "x": 0.0,
+    "z": 0.28
+   }
+  },
+  {
+   "y": 146.0,
+   "torso": {
+    "girth": 95.95,
+    "halfWidth": 20.83,
+    "halfDepth": 7.33,
+    "x": 0.0,
+    "z": 0.33
+   }
+  },
+  {
+   "y": 146.5,
+   "torso": {
+    "girth": 92.57,
+    "halfWidth": 20.18,
+    "halfDepth": 7.18,
+    "x": 0.0,
+    "z": 0.39
+   }
+  },
+  {
+   "y": 147.0,
+   "torso": {
+    "girth": 88.67,
+    "halfWidth": 19.25,
+    "halfDepth": 7.03,
+    "x": 0.0,
+    "z": 0.47
+   }
+  },
+  {
+   "y": 147.5,
+   "torso": {
+    "girth": 84.04,
+    "halfWidth": 18.0,
+    "halfDepth": 6.89,
+    "x": 0.0,
+    "z": 0.66
+   }
+  },
+  {
+   "y": 148.0,
+   "torso": {
+    "girth": 80.11,
+    "halfWidth": 17.2,
+    "halfDepth": 6.74,
+    "x": 0.0,
+    "z": 0.86
+   }
+  },
+  {
+   "y": 148.5,
+   "torso": {
+    "girth": 75.8,
+    "halfWidth": 16.22,
+    "halfDepth": 6.58,
+    "x": 0.0,
+    "z": 1.12
+   }
+  },
+  {
+   "y": 149.0,
+   "torso": {
+    "girth": 70.9,
+    "halfWidth": 15.0,
+    "halfDepth": 6.4,
+    "x": 0.0,
+    "z": 1.4
+   }
+  },
+  {
+   "y": 149.5,
+   "torso": {
+    "girth": 65.35,
+    "halfWidth": 14.11,
+    "halfDepth": 6.2,
+    "x": 0.0,
+    "z": 1.74
+   }
+  },
+  {
+   "y": 150.0,
+   "torso": {
+    "girth": 60.19,
+    "halfWidth": 12.67,
+    "halfDepth": 6.05,
+    "x": 0.0,
+    "z": 2.05
+   }
+  },
+  {
+   "y": 150.5,
+   "torso": {
+    "girth": 55.23,
+    "halfWidth": 11.43,
+    "halfDepth": 5.96,
+    "x": 0.0,
+    "z": 2.31
+   }
+  },
+  {
+   "y": 151.0,
+   "torso": {
+    "girth": 50.95,
+    "halfWidth": 10.25,
+    "halfDepth": 5.92,
+    "x": 0.0,
+    "z": 2.52
+   }
+  },
+  {
+   "y": 151.5,
+   "torso": {
+    "girth": 45.63,
+    "halfWidth": 8.7,
+    "halfDepth": 5.91,
+    "x": 0.0,
+    "z": 2.71
+   }
+  },
+  {
+   "y": 152.0,
+   "torso": {
+    "girth": 42.61,
+    "halfWidth": 7.86,
+    "halfDepth": 5.89,
+    "x": 0.0,
+    "z": 2.89
+   }
+  },
+  {
+   "y": 152.5,
+   "torso": {
+    "girth": 40.15,
+    "halfWidth": 7.07,
+    "halfDepth": 5.92,
+    "x": 0.0,
+    "z": 3.02
+   }
+  },
+  {
+   "y": 153.0,
+   "torso": {
+    "girth": 38.55,
+    "halfWidth": 6.38,
+    "halfDepth": 5.95,
+    "x": 0.0,
+    "z": 3.15
+   }
+  },
+  {
+   "y": 153.5,
+   "torso": {
+    "girth": 38.1,
+    "halfWidth": 6.17,
+    "halfDepth": 6.0,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 154.0,
+   "torso": {
+    "girth": 37.89,
+    "halfWidth": 6.0,
+    "halfDepth": 6.05,
+    "x": 0.0,
+    "z": 3.25
+   }
+  },
+  {
+   "y": 154.5,
+   "torso": {
+    "girth": 37.95,
+    "halfWidth": 6.05,
+    "halfDepth": 6.08,
+    "x": 0.0,
+    "z": 3.23
+   }
+  },
+  {
+   "y": 155.0,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 155.5,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 156.0,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 156.5,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 157.0,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 157.5,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 158.0,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 158.5,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 159.0,
+   "torso": {
+    "girth": 38.06,
+    "halfWidth": 6.1,
+    "halfDepth": 6.1,
+    "x": 0.0,
+    "z": 3.2
+   }
+  },
+  {
+   "y": 159.5,
+   "torso": {
+    "girth": 37.94,
+    "halfWidth": 6.1,
+    "halfDepth": 6.08,
+    "x": 0.0,
+    "z": 3.22
+   }
+  },
+  {
+   "y": 160.0,
+   "torso": {
+    "girth": 37.82,
+    "halfWidth": 6.1,
+    "halfDepth": 6.02,
+    "x": 0.0,
+    "z": 3.28
+   }
+  }
+ ]
+}

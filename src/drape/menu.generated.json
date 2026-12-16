@@ -1,0 +1,118 @@
+{
+  "cpg-normal-trousers": {
+    "name": "Normal Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-pleated-trousers": {
+    "name": "Pleated Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg18-normal-trousers": {
+    "name": "Normal Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 18th"
+  },
+  "cpg18-pleated-trousers": {
+    "name": "Pleated Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 18th"
+  },
+  "cpg19-normal-trousers": {
+    "name": "Normal Trousers, Plain Tops & Bottoms",
+    "book": "Cutter's Practical Guide, Pocket Ed., 19th"
+  },
+  "cpg19-pleated-trousers": {
+    "name": "Pleated Trousers, Waistband, P.T.U.",
+    "book": "Cutter's Practical Guide, Pocket Ed., 19th"
+  },
+  "mtoc-plain-top-trousers": {
+    "name": "Plain-Top Trousers",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-pleated-top-trousers": {
+    "name": "Pleated-Top Trousers",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "first-course-plain-top-trousers": {
+    "name": "Plain Tops and Bottoms",
+    "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "first-course-pleated-trousers": {
+    "name": "Pleated Tops and Waistband",
+    "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "mtoc-single-breasted-waistcoat": {
+    "name": "Single-Breasted Waistcoat",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-lounge-jacket": {
+    "name": "Lounge Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-reefer-jacket": {
+    "name": "Double-Breasted Reefer Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-hacking-jacket": {
+    "name": "S.B. Hacking (Sports) Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-dinner-jacket": {
+    "name": "S.B. Dinner Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-db-dinner-jacket": {
+    "name": "D.B. Dinner Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-shawl-dinner-jacket": {
+    "name": "Shawl-Collar Dinner Jacket",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-single-breasted-blazer": {
+    "name": "Single-Breasted Blazer",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-west-end-sb-lounge": {
+    "name": "S.B. Lounge Jacket (West End)",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-db-overcoat": {
+    "name": "D.B. Semi-Fitting Overcoat",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "muller-one-pleat-trousers": {
+    "name": "One-Pleat Trousers",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-two-pleat-trousers": {
+    "name": "Two-Pleat Trousers",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-dart-trousers": {
+    "name": "Dart Trousers",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-no-dart-trousers": {
+    "name": "No-Dart Trousers",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-basic-shirt": {
+    "name": "Basic Shirt with Classic Collar, Sleeve and Cuff (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-basic-waistcoat": {
+    "name": "Basic Waistcoat Block (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-two-button-jacket": {
+    "name": "S.B. Jacket with 2 Buttons (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-roll-collar-jacket": {
+    "name": "S.B. Jacket with 2 Buttons, roll lapel collar (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "muller-three-button-jacket": {
+    "name": "S.B. Jacket with 3 Buttons (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  }
+}

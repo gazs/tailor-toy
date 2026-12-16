@@ -1,0 +1,130 @@
+#figure-editor {
+  margin: 10px 0;
+  padding: 9px 11px;
+  background: #edf2ea;
+  border: 1px solid #bfccbf;
+  border-radius: 8px;
+  color: #284435;
+}
+#figure-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#figure-editor summary span {
+  float: right;
+  font-size: 12px;
+  font-weight: 400;
+}
+#figure-editor details {
+  padding: 8px 0;
+  border-top: 1px solid #cad5ca;
+}
+#figure-editor p,
+#figure-editor output {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 6px 0;
+  color: #4c6055;
+}
+#figure-editor output:empty {
+  display: none;
+}
+#figure-editor .figure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 10px;
+  margin: 5px 0;
+}
+#figure-editor .figure-grid label,
+#figure-editor .figure-shape label,
+#figure-editor .figure-line > label,
+.figure-line,
+.figure-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+#figure-editor .figure-line input[type='checkbox'] {
+  margin: 0;
+}
+#figure-editor input:not([type='checkbox']):not([type='range']),
+#figure-editor select,
+#figure-editor button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #bdc9be;
+  border-radius: 4px;
+  background: #fffefa;
+  padding: 5px;
+  min-width: 0;
+}
+#figure-editor input[type='number'] {
+  width: 57px;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+#figure-editor input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+#figure-editor input::placeholder {
+  color: #68786f;
+}
+#figure-editor .figure-shape {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  margin: 9px 0;
+}
+#figure-editor .figure-shape input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 26px;
+  accent-color: #39574a;
+  cursor: pointer;
+}
+#figure-editor button {
+  cursor: pointer;
+  padding: 6px 10px;
+}
+#figure-editor button:disabled {
+  opacity: 0.5;
+}
+#figure-editor button[type='submit'] {
+  flex: 1;
+  background: #39574a;
+  color: white;
+  font-weight: 600;
+}
+#figure-editor .figure-line {
+  margin: 6px 0;
+}
+#figure-editor .figure-line > input,
+#figure-editor .figure-line > select {
+  flex: 1;
+}
+#figure-editor .figure-shoulders {
+  margin: 8px 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  font-size: 12px;
+}
+#figure-editor .figure-shoulders label,
+#figure-editor .figure-shoulders p {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+}
+#figure-editor .figure-shoulders label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#figure-editor .figure-shoulders button[aria-pressed="true"] {
+  background: #245b50;
+  color: white;
+}

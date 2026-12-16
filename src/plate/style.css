@@ -1,0 +1,348 @@
+/*
+ * The picker's chrome. Same paper-on-a-drafting-table language as the editor's
+ * `src/ui/style.css`, and the same rule: no hex codes here, only the `--ve-*`
+ * properties published from `PALETTE`, so the page and the canvas cannot drift apart.
+ *
+ * The one visual decision worth stating: the swap warning is the largest thing on the
+ * panel and it is red. Four wrong landmarks got past careful looking; a warning that
+ * has to be looked for would be the same failure with more steps.
+ */
+
+:root {
+  --pp-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --pp-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --pp-rule: rgba(51, 49, 44, 0.14);
+  --pp-muted: rgba(51, 49, 44, 0.55);
+}
+
+body {
+  font-family: var(--pp-font);
+  font-size: 12px;
+  color: var(--ve-text);
+  background: var(--ve-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+.pp-app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* The plate takes what is left; the panel is fixed, because a column that
+     reflows while you read residuals is a column you re-find every click. */
+  grid-template-columns: 1fr 470px;
+  min-height: 0;
+}
+
+/*
+ * The shaper page's drawer of shapers, across the top of both columns.
+ *
+ * A row of its own rather than a strip floating over the plate: what the shaper is laid over
+ * is the thing being judged, and a toolbar sitting on the ink would be covering the
+ * evidence. Only the shaper page asks for the extra row, so only it takes this class.
+ */
+.pp-app.sh-app {
+  grid-template-rows: auto 1fr;
+}
+
+.sh-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--pp-rule);
+  background: #fff;
+}
+
+.sh-bar > span {
+  color: var(--pp-muted);
+}
+
+/* The divider between the curve sticks and the lapel templates. */
+.sh-gap {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--pp-rule);
+}
+
+/* What just happened, under the heading where it is read without scrolling. */
+.sh-said {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--pp-rule);
+  font-family: var(--pp-mono);
+}
+
+.sh-keys {
+  padding: 6px 10px;
+  border-top: 1px solid var(--pp-rule);
+  line-height: 1.5;
+}
+
+.sh-keys summary {
+  cursor: pointer;
+}
+
+/* One lay a row: hovered it lights on the canvas, and the cross takes it off the board. */
+.sh-lay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  white-space: pre-wrap;
+}
+
+.sh-lay:hover {
+  background: rgba(194, 87, 12, 0.06);
+}
+
+.sh-lay > span {
+  flex: 1;
+}
+
+.sh-lay .pp-del {
+  cursor: pointer;
+}
+
+.sh-join {
+  padding: 2px 0 2px 16px;
+}
+
+/* The shaper in hand, marked the way the panel marks a chosen thing elsewhere. */
+.sh-bar button[aria-pressed='true'] {
+  border-color: var(--ve-accent);
+  color: var(--ve-accent);
+  background: rgba(194, 87, 12, 0.08);
+}
+
+/* The shaper's own outline is the label, so the button is sized by the drawing in it. */
+.sh-bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 6px;
+}
+
+.sh-bar button svg {
+  display: block;
+}
+
+/* The key that reaches it, quiet and in the mono face the rest of the readouts use. */
+.sh-bar button b {
+  font-family: var(--pp-mono);
+  font-weight: 600;
+  color: var(--pp-muted);
+}
+
+.sh-bar button[aria-pressed='true'] b {
+  color: inherit;
+}
+
+.pp-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--ve-background);
+}
+
+.pp-canvas {
+  display: block;
+  cursor: crosshair;
+}
+
+/* The column scrolls: the Shaper's panel is a page of its own — picker, edge, sliders, readout,
+   key legend, the lays already down, and the save at the foot of it — and a panel taller than the
+   window with no scroll leaves whatever is last on it unreachable. */
+.pp-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--pp-rule);
+  background: #fff;
+}
+
+.pp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pp-rule);
+}
+
+.pp-head label {
+  color: var(--pp-muted);
+}
+
+.pp-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--pp-rule);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--ve-accent);
+  color: var(--ve-accent);
+  cursor: pointer;
+}
+
+button:disabled {
+  color: var(--pp-muted);
+}
+
+.pp-error {
+  padding: 8px 10px;
+  background: rgba(180, 35, 42, 0.08);
+  color: var(--ve-warning);
+  font-family: var(--pp-mono);
+}
+
+.pp-swap {
+  margin: 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--ve-warning);
+  border-radius: 5px;
+  background: rgba(180, 35, 42, 0.07);
+  color: var(--ve-warning);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pp-near {
+  padding: 6px 10px;
+  font-family: var(--pp-mono);
+  border-bottom: 1px solid var(--pp-rule);
+}
+
+.pp-near span {
+  color: var(--pp-muted);
+}
+
+.pp-tab {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--pp-mono);
+}
+
+.pp-tab td {
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--pp-rule);
+  /* Every cell is one figure. Wrapping "123.19 px/in" over two lines turns a table
+     read at a glance into one read a line at a time. */
+  white-space: nowrap;
+}
+
+.pp-tab td:first-child {
+  color: var(--pp-muted);
+}
+
+.pp-tab td:last-child {
+  color: var(--pp-muted);
+  text-align: right;
+}
+
+.pp-tab .pp-bad td {
+  color: var(--ve-warning);
+  font-weight: 600;
+}
+
+.pp-add {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pp-rule);
+  color: var(--pp-muted);
+}
+
+.pp-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: 30px 96px 100px 60px 1fr 20px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--pp-rule);
+  font-family: var(--pp-mono);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pp-row:hover {
+  background: rgba(194, 87, 12, 0.06);
+}
+
+.pp-sel {
+  background: rgba(194, 87, 12, 0.14);
+  box-shadow: inset 3px 0 0 var(--ve-accent);
+}
+
+.pp-suspect {
+  color: var(--ve-warning);
+  background: rgba(180, 35, 42, 0.08);
+}
+
+.pp-id {
+  font-weight: 700;
+}
+
+.pp-in,
+.pp-px,
+.pp-vec {
+  color: var(--pp-muted);
+}
+
+.pp-res {
+  text-align: right;
+}
+
+.pp-note {
+  grid-column: 2 / -1;
+  color: var(--pp-muted);
+  font-family: var(--pp-font);
+  white-space: normal;
+}
+
+.pp-del {
+  border: none;
+  background: none;
+  color: var(--pp-muted);
+  padding: 0;
+}
+
+.pp-help,
+.pp-status {
+  padding: 6px 10px;
+  border-top: 1px solid var(--pp-rule);
+  color: var(--pp-muted);
+  line-height: 1.5;
+}
+
+.pp-status {
+  font-family: var(--pp-mono);
+}
+
+.pp-quiet {
+  padding: 8px 10px;
+  color: var(--pp-muted);
+}
+
+/* On the Shaper page the whole panel scrolls, so the lays table is not squeezed into a box of
+   its own scrolling under the save button. */
+.sh-app .pp-list {
+  flex: none;
+  overflow: visible;
+}

@@ -1,0 +1,163 @@
+{
+  "base": "mtoc-lounge-jacket",
+  "name": "lounge with a sidebody",
+  "figures": [
+    {
+      "key": "bladeBehindSide",
+      "label": "Blade seam behind the side seam at the waist",
+      "value": 2,
+      "min": 1,
+      "max": 3.5,
+      "step": 0.125,
+      "unit": "in",
+      "basis": "guessed",
+      "why": "Where the blade seam crosses the waist, measured back from B along the waist line. No page: the lounge has no sidebody, and the morning coat's is on its own body."
+    },
+    {
+      "key": "bladeLeaves",
+      "label": "Where the blade seam leaves the armhole",
+      "value": 0.85,
+      "min": 0.5,
+      "max": 0.95,
+      "step": 0.05,
+      "unit": "x",
+      "basis": "guessed",
+      "why": "As a fraction of the back scye from 16 down to 17: low on the scye, where it has turned toward the underarm, so the blade seam leaves it at an angle rather than along it. The morning coat starts its sidebody there too."
+    },
+    {
+      "key": "bladeHollow",
+      "label": "Blade seam hollow at the waist",
+      "value": 0.25,
+      "min": 0,
+      "max": 0.75,
+      "step": 0.05,
+      "unit": "in",
+      "basis": "guessed",
+      "why": "How far the seam bows toward the centre back between the armhole and the waist. Guessed; the tailor's to move."
+    }
+  ],
+  "points": {
+    "insertAfter": {
+      "B": [
+        {
+          "id": "BW",
+          "part": "sidebody",
+          "reading": "The blade seam at the waist line, bladeBehindSide back from B — the back side seam's own waist point.",
+          "at": "bladeBehindSide left from B"
+        },
+        {
+          "id": "BC",
+          "part": "sidebody",
+          "reading": "A point inside the sidebody, halfway between its two seams at the waist — a landmark for the joins, not a construction.",
+          "at": "halfway BW to B"
+        }
+      ]
+    },
+    "onEdge": [
+      {
+        "id": "BX",
+        "part": "sidebody",
+        "reading": "Where the blade seam leaves the armhole: on the back scye, bladeLeaves of the way from 16 to 17. Placed on the drawn curve, which no table construction can name.",
+        "edge": "back scye",
+        "along": 0.85
+      },
+      {
+        "id": "BH",
+        "part": "sidebody",
+        "reading": "Where the blade seam meets the hem: the point of the back hem nearest BW, so the seam runs plumb from the waist down.",
+        "edge": "back hem",
+        "nearest": "BW"
+      }
+    ]
+  },
+  "edges": {
+    "set": {
+      "back scye upper": {
+        "from": "16",
+        "stretches": [
+          {
+            "portion": "back scye",
+            "to": "BX"
+          }
+        ]
+      },
+      "back scye lower": {
+        "from": "BX",
+        "stretches": [
+          {
+            "portion": "back scye",
+            "to": "17"
+          }
+        ]
+      },
+      "back hem outer": {
+        "from": "C",
+        "stretches": [
+          {
+            "portion": "back hem",
+            "to": "BH"
+          }
+        ]
+      },
+      "back hem inner": {
+        "from": "BH",
+        "stretches": [
+          {
+            "portion": "back hem",
+            "to": "6"
+          }
+        ]
+      },
+      "blade seam": {
+        "from": "BX",
+        "stretches": [
+          {
+            "curve": "BW",
+            "flat": "start",
+            "depth": "bladeHollow",
+            "toward": "1"
+          },
+          {
+            "curve": "BH",
+            "smooth": true,
+            "flat": "end"
+          }
+        ]
+      }
+    }
+  },
+  "pieces": {
+    "back": {
+      "start": "0",
+      "walk": [
+        "back neck",
+        "back shoulder",
+        "back scye upper",
+        "blade seam",
+        "back hem inner",
+        [
+          "centre back seam",
+          0
+        ]
+      ]
+    },
+    "sidebody": {
+      "start": "BX",
+      "walk": [
+        "back scye lower",
+        [
+          "back step",
+          0
+        ],
+        "back side seam",
+        "back hem outer",
+        "-blade seam"
+      ]
+    }
+  },
+  "notes": [
+    "THE SIDEBODY IS A GUESS FROM END TO END. The lounge has none and no page of MTOC draws one on this body; the blade seam's three figures are on sliders, basis guessed, and the morning coat (Diagram 27) is the reference for what one looks like.",
+    "The back and the sidebody are cut apart along the blade seam with nothing taken out of it: the suppression is still the lounge's — the centre back seam, the side seam and the two darts. A seam cut for shape would take something out at the waist, which is the tailor's figure.",
+    "THE TWO NEW JOINS ARE NOT DECLARED. The sidebody's top is a wedge of about 27° between the blade seam and the scye, and with the drafted corner as the cut corner the two pieces' ¼in sewing corners do not land on each other — the sidebody's needs extending at the top, by an amount that is the tailor's. The side seam is the lounge's own, which Diagram 15's assembly declines to lay flat either (its two side seams cross)."
+  ]
+}

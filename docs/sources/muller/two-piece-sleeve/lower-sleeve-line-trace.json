@@ -1,0 +1,83 @@
+{
+ "_comment": [
+  "The LOWER SLEEVE LINE - the under sleeve's cap - as fig. 6 draws it, off the PDF's",
+  "own vector paths. Book p. 94, PDF p. 95. Same frame as upper-cap-trace.json, proven",
+  "from the figure's own construction lines.",
+  "",
+  "Twelve knots. It leaves the forearm corner going BACKWARD and slightly DOWN, dips",
+  "0.02 below the figure's own biceps line at x 3.77, and is deepest 2.998 below its",
+  "own chord at 36% of the run - not at the middle, which is what a clothoid between",
+  "the same two corners gives and where it was 0.65 cm out.",
+  "",
+  "ONE THING IS OFF AND IT IS NOT THE CURVE. The figure ends the under sleeve's",
+  "forearm seam 0.23 cm ABOVE its own biceps line, where this draft takes both forearm",
+  "seams TO the biceps line so that the two come out the same length and can be sewn.",
+  "The run is anchored on the draft's own corner, so that 0.23 is taken out of the",
+  "whole stretch: the dip lands 0.26 below the biceps line here where the drawing has",
+  "it 0.02 below. Settling where the under sleeve's forearm seam stops settles that,",
+  "and it is on the module's open list."
+ ],
+ "source": "M. Müller & Sohn, Fundamentals Menswear, PDF p. 95 (book p. 94) — vector",
+ "units": "cm, y up, the figure’s own frame (origin 381.483,670.58 pt, 4.7253 pt/cm)",
+ "anchors": {
+  "underFrontTop": [
+   2.1131,
+   -17.4656
+  ],
+  "underCapBack": [
+   18.2883,
+   -6.5379
+  ]
+ },
+ "lengthIn": 20.7722,
+ "knots": [
+  [
+   2.1131,
+   -17.4656
+  ],
+  [
+   2.8092,
+   -17.6229
+  ],
+  [
+   3.7693,
+   -17.7189
+  ],
+  [
+   4.9181,
+   -17.6883
+  ],
+  [
+   6.3905,
+   -17.4706
+  ],
+  [
+   7.9051,
+   -16.9525
+  ],
+  [
+   9.6573,
+   -15.9866
+  ],
+  [
+   11.2779,
+   -14.7525
+  ],
+  [
+   13.3405,
+   -12.7156
+  ],
+  [
+   15.0778,
+   -10.7292
+  ],
+  [
+   16.5916,
+   -8.7734
+  ],
+  [
+   18.2883,
+   -6.5379
+  ]
+ ]
+}

@@ -1,0 +1,149 @@
+{
+ "_comment": [
+  "The UPPER SLEEVE CAP as fig. 6 draws it, taken off the PDF's own vector paths -",
+  "no scan, no ink, no line width. Book p. 94, PDF p. 95.",
+  "",
+  "Centimetres in the FIGURE's own frame, proven from its own construction lines on",
+  "the same page: the shoulder line at 670.580 pt, the back sleeve length at 361.063,",
+  "which is 65.50 cm apart and gives 4.7253 pt/cm against a true 1:6's 4.7244. The",
+  "baseline vertical is at 381.483. Every other construction line then lands: the",
+  "quarter-scye-plus-1 horizontal at 4.928, the squared horizontal at 6.538, the",
+  "sleeve length at 63.99, the elbow at 38.60.",
+  "",
+  "The figure is drawn from the book's own chart (Ac 55.0), so its S is at 11.552 and",
+  "its sleeve width point at 23.114. This draft measures the coat's armhole itself and",
+  "lands a little wider, which is why the run is registered on the draft's own points",
+  "rather than copied: plateTrace.ts scales it between the anchors, one stretch per gap.",
+  "",
+  "Four things the vector settles that the raster could not:",
+  "",
+  "- the cap has a KNOT AT S, at y 0.000. \"Over S\" is the cap passing through the",
+  "  shoulder point, not standing over it. There is no figure to guess;",
+  "- the crown is BACK of S - 0.086 above the shoulder line at x 12.568 - which is why",
+  "  S is an anchor and the run is not made level anywhere;",
+  "- the cap passes 0.22 BELOW the first third of the back of the sleeve height line,",
+  "  which is fig. 5's own \"below 1/3\" label;",
+  "- the cap does NOT run straight from the forearm corner to the notch. It is hollow",
+  "  there - step 6's \"copy the lower sleeve line, mirror it\" - by 0.21 cm at its",
+  "  deepest, and those four knots are in this run."
+ ],
+ "source": "M. Müller & Sohn, Fundamentals Menswear, PDF p. 95 (book p. 94) — vector",
+ "units": "cm, y up, the figure’s own frame (origin 381.483,670.58 pt, 4.7253 pt/cm)",
+ "anchors": {
+  "upperFrontTop": [
+   -1.8796,
+   -17.7239
+  ],
+  "FAN": [
+   0.0,
+   -15.7987
+  ],
+  "slantHalf": [
+   2.8911,
+   -7.8994
+  ],
+  "S": [
+   11.5519,
+   -0.0001
+  ],
+  "capBack": [
+   24.6134,
+   -6.5379
+  ]
+ },
+ "lengthIn": 38.7651,
+ "knots": [
+  [
+   -1.8796,
+   -17.7239
+  ],
+  [
+   -1.2746,
+   -17.3994
+  ],
+  [
+   -0.6604,
+   -16.8408
+  ],
+  [
+   -0.1829,
+   -16.1645
+  ],
+  [
+   0.0,
+   -15.7987
+  ],
+  [
+   2.8911,
+   -7.8994
+  ],
+  [
+   3.4854,
+   -6.4369
+  ],
+  [
+   4.1963,
+   -5.0646
+  ],
+  [
+   4.9636,
+   -3.9315
+  ],
+  [
+   6.0354,
+   -2.6925
+  ],
+  [
+   7.1478,
+   -1.7374
+  ],
+  [
+   8.367,
+   -0.9958
+  ],
+  [
+   9.6722,
+   -0.4371
+  ],
+  [
+   11.5519,
+   -0.0001
+  ],
+  [
+   12.5683,
+   0.086
+  ],
+  [
+   13.6144,
+   0.0661
+  ],
+  [
+   14.8543,
+   -0.0911
+  ],
+  [
+   16.0884,
+   -0.3858
+  ],
+  [
+   17.8612,
+   -1.0876
+  ],
+  [
+   19.7467,
+   -2.1388
+  ],
+  [
+   21.301,
+   -3.3174
+  ],
+  [
+   23.1145,
+   -4.9272
+  ],
+  [
+   24.6134,
+   -6.5379
+  ]
+ ]
+}

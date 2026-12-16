@@ -1,0 +1,142 @@
+{
+ "_comment": [
+  "The front-edge shaper's working edge, lifted from the PDF's own vector path.",
+  "",
+  "Inches, y UP, origin at the TOP of the run \u2014 the end that lies along the straight",
+  "part of the front edge. The run goes top -> down the front -> round -> back along",
+  "the hem. The template's straight left edge and its straight top edge close the",
+  "outline and are NOT used.",
+  "",
+  "Extracted by converting the page to SVG and reading the one 0.5pt stroked path,",
+  "then applying its own transform. Nothing was traced: these are the file's own",
+  "Bezier control points, in points, divided by 72 and flipped in y.",
+  "",
+  "Two notches are printed on the outline - one on the front edge above the round and",
+  "one on the hem - with 'Gather between notches for inwards roll of Front Edge'.",
+  "They are a making-up instruction and are not in this file."
+ ],
+ "source": "Front Edge Pattern (\"Front Edge Curve\"), International School of Tailoring, 2023-01-15",
+ "units": "inches, y up, top of the run at the origin",
+ "topEndFirst": {
+  "start": [
+   0,
+   0
+  ],
+  "cubics": [
+   {
+    "c1": [
+     -0.01074,
+     -0.97325
+    ],
+    "c2": [
+     -0.0313,
+     -1.94618
+    ],
+    "to": [
+     -0.06169,
+     -2.91867
+    ]
+   },
+   {
+    "c1": [
+     -0.09191,
+     -3.88433
+    ],
+    "c2": [
+     -0.13178,
+     -4.84994
+    ],
+    "to": [
+     -0.19368,
+     -5.81456
+    ]
+   },
+   {
+    "c1": [
+     -0.25098,
+     -6.7079
+    ],
+    "c2": [
+     -0.32785,
+     -7.60661
+    ],
+    "to": [
+     -0.6212,
+     -8.45844
+    ]
+   },
+   {
+    "c1": [
+     -0.74219,
+     -8.80973
+    ],
+    "c2": [
+     -0.90565,
+     -9.15717
+    ],
+    "to": [
+     -1.20931,
+     -9.39117
+    ]
+   },
+   {
+    "c1": [
+     -1.44222,
+     -9.57064
+    ],
+    "c2": [
+     -1.71886,
+     -9.65869
+    ],
+    "to": [
+     -2.00922,
+     -9.7137
+    ]
+   },
+   {
+    "c1": [
+     -2.31223,
+     -9.77116
+    ],
+    "c2": [
+     -2.63319,
+     -9.79416
+    ],
+    "to": [
+     -2.94678,
+     -9.80756
+    ]
+   },
+   {
+    "c1": [
+     -3.61957,
+     -9.83626
+    ],
+    "c2": [
+     -4.29329,
+     -9.83822
+    ],
+    "to": [
+     -4.9662,
+     -9.81342
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "curveLength_in": 13.4578,
+  "turning_deg": -91.42,
+  "endPoint_in": [
+   -4.9662,
+   -9.8134
+  ],
+  "curvature_per_in": [
+   0.0069,
+   0.7954
+  ],
+  "tightestRadius_in": 1.257,
+  "tightestAt_fractionAlong": 0.715,
+  "_note": "Dead straight for the first 6in (a 145in radius), then the round: the curvature builds from 0.05 per inch at 47% along to its peak of 0.795 (a 1.26in radius) at 71%, and eases to 0.039 along the hem.",
+  "_turning_note": "Magnitude 91.4 deg; the sign is the run turning clockwise as it is walked, top to hem."
+ }
+}
