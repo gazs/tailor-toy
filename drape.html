@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="A draft sewn up and hung on a figure under its own weight." />
+    <title>Drape — the garment on the figure</title>
+    <!-- A dev-only page, like compare.html: not in `vite build`'s inputs. -->
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #faf8f4; font: 13px system-ui, sans-serif; color: #33312c; }
+      #drape { display: flex; height: 100%; }
+      .drape-side { width: 360px; padding: 8px 12px; overflow: auto; border-right: 1px solid #e4e0da; }
+      .drape-side label { display: block; margin: 4px 0; }
+      #structure { margin: 8px 0; }
+      #structure label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+      #structure input { margin: 0; }
+      #structure-key:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 7px 0 10px; font-size: 12px; }
+      #structure-key span { display: inline-flex; gap: 4px; align-items: center; }
+      #structure-key span::before { content: ''; width: 10px; height: 10px; background: var(--swatch); border-radius: 2px; }
+      .drape-side fieldset:disabled { opacity: .55; }
+      .drape-side fieldset { border: none; margin: 4px 0; padding: 0; }
+      .drape-side fieldset legend { padding: 0; }
+      .drape-side fieldset label { display: inline-block; margin: 0 10px 0 0; }
+      .drape-side input[type='range'] { width: 150px; vertical-align: middle; }
+      #outfit { margin: 12px 0; border-bottom: 1px solid #dcd6cb; }
+      .outfit-heading, .layer > div { display: flex; align-items: center; gap: 5px; }
+      .outfit-heading { justify-content: space-between; margin-bottom: 6px; }
+      .outfit-heading span, #outfit-note, #fit-length-note { font-size: 12px; color: #686055; }
+      #outfit-note { margin-top: 6px; line-height: 1.4; }
+      .layer { margin-bottom: 5px; border: 1px solid #dcd6cb; padding: 5px 8px; border-radius: 7px; }
+      .layer.active { border-color: #8a9c8d; background: #edf2ea; }
+      .layer strong { flex: 1; font-size: 12px; }
+      .layer input { margin-left: 0; accent-color: #39574a; }
+      #layers label, #outfit .shoe-row { display: grid; grid-template-columns: 70px 1fr; align-items: center; }
+      #layers .layer-weight { grid-template-columns: 70px minmax(0, 1fr) auto; min-height: 25px; }
+      #layers .layer-weight input { width: 100%; min-width: 0; cursor: pointer; }
+      .layer-weight span { margin-left: 8px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      #outfit select, #outfit button { font: inherit; color: inherit; border-radius: 4px; border: 1px solid #cec9bf; background: #fffefa; padding: 3px 6px; cursor: pointer; }
+      #outfit select { width: 100%; min-width: 0; }
+      #outfit button { min-width: 28px; }
+      #outfit :disabled { opacity: .45; cursor: default; }
+      #outfit button:enabled:hover, #outfit select:enabled:hover { border-color: #39574a; }
+      #outfit .drape-buttons { display: flex; gap: 6px; }
+      #outfit .drape-buttons button { padding: 6px 14px; }
+      #outfit #cloth-tools { gap: 3px; flex-wrap: wrap; }
+      #outfit #cloth-tools button { flex: 1; padding: 7px 3px; font-size: 13px; }
+      #cloth-tools kbd { display: block; font: 11px monospace; opacity: .78; margin-top: 3px; }
+      #outfit #cloth-tools button[aria-pressed="true"] { background: #39574a; color: white; border-color: #39574a; }
+      #cut-count { font-size: 12px; }
+      #outfit .cloth-tools { align-items: center; }
+      #outfit .cloth-tools[hidden] { display: none; }
+      #layers :is(#button-front-row, #collar-row)[hidden] { display: none; }
+      #layers :is(#button-front-row, #collar-row):not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 6px 0 6px 70px; flex-wrap: wrap; }
+      :is(#button-front-row, #collar-row) input { margin: 0; }
+      :is(#button-front-row, #collar-row) small { color: #62695f; }
+      #outfit #pin-tools { flex-wrap: wrap; }
+      #outfit #pin-tools button { padding: 6px 8px; }
+      #outfit .cloth-tools label { display: flex; flex: 1; align-items: center; gap: 8px; margin: 0; }
+      #cloth-hint { margin: 0 0 10px; color: #39574a; }
+      #outfit #run { background: #39574a; color: white; flex: 1; }
+      .drape-buttons { margin: 8px 0; }
+      #readout { font: 12px ui-monospace, monospace; white-space: pre; }
+      #guesses { padding-left: 18px; }
+      #fit-marks { padding: 0; border: 0; border-radius: 10px; background: #faf8f4; color: #294437; max-width: 96vw; max-height: 96vh; }
+      #fit-marks::backdrop { background: #192f29a6; }
+      .mark-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 10px; }
+      .mark-tools strong { margin-right: auto; }
+      .mark-tools button { padding: 6px 10px; }
+      .mark-tools [data-save] { background: #39574a; color: white; }
+      #fit-marks canvas { display: block; max-width: 96vw; max-height: calc(96vh - 58px); margin: auto; cursor: crosshair; touch-action: none; }
+      #stage {
+        flex: 1; min-width: 0; height: 100%; position: relative; overflow: clip;
+        background:
+          radial-gradient(ellipse at 45% 35%, #fff8e957, transparent 72%),
+          linear-gradient(#919e9b, #aab2aa 60%, #a3aaa1 76%, #c2bcaf 94%, #b6afa2);
+      }
+      #view { position: relative; }
+      #drape > iframe { flex: 1; min-width: 0; border: 0; border-left: 1px solid #e4e0da; }
+      #figure-name { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 9px; border-radius: 5px; background: #faf8f4e6; pointer-events: none; }
+      #quick-note { color: #70553c; margin: 3px 0 7px; }
+      #view { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+      #ruler-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      #ruler-line text { paint-order: stroke; stroke: #faf8f4dc; stroke-width: 2.5px; stroke-linejoin: round; }
+      .drape-ruler { display: inline !important; margin-left: 8px !important; }
+      #ruler-readout { font: 12px ui-monospace, monospace; white-space: pre; margin: 0 0 8px; }
+      .drape-side { flex: none; }
+      #startup {
+        position: fixed; inset: 0; z-index: 1; display: grid; place-content: center;
+        text-align: center; gap: 12px; color: #294437; background: #faf8f4;
+        font: 16px system-ui, sans-serif;
+      }
+      #startup strong { font: 32px Georgia, serif; }
+      #startup .loading-bar {
+        width: min(56vw, 220px); height: 6px; margin: 4px auto 0;
+        overflow: hidden; border-radius: 6px; background: #d8e0d8;
+      }
+      #startup .loading-bar::before {
+        content: ""; display: block; width: 40%; height: 100%;
+        border-radius: inherit; background: #39574a;
+        animation: loading-sweep 850ms ease-in-out infinite alternate;
+      }
+      @keyframes loading-sweep {
+        from { transform: translateX(0); }
+        to { transform: translateX(150%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #startup .loading-bar::before { animation: none; transform: translateX(75%); }
+      }
+      #startup a { color: inherit; }
+      #startup small {
+        width: min(80vw, 300px); min-height: 3em; margin: 0 auto;
+        line-height: 1.5; color: #575f57; text-wrap: balance;
+      }
+      #startup-times { margin: 10px 0; color: #5b625c; font-size: 13px; }
+      #startup-times summary { cursor: pointer; }
+      #startup-times div { display: flex; justify-content: space-between; padding: 4px 0; }
+      #startup-times span { font-variant-numeric: tabular-nums; }
+      #startup-times .longest { color: #294437; font-weight: 600; }
+    </style>
+    <script type="module" crossorigin src="./assets/drape-BX9AUaG3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/drape-CGg-1twT.css">
+  </head>
+  <body>
+    <div id="startup" role="status">
+      <strong>Drape</strong>
+      <span>1 of 4 · Loading viewer</span>
+      <div class="loading-bar" aria-hidden="true"></div>
+      <small>Opening the pattern library and 3D viewer. The first visit can take longer over Wi-Fi.</small>
+    </div>
+    <div id="drape"></div>
+    <script>
+      // Paint before the module downloads and keep the cover through the
+      // synchronous mesh and shader setup, including on a cold phone.
+      const startup = document.getElementById('startup');
+      function failed() {
+        startup.innerHTML = '<strong>Drape</strong><span>Couldn’t load the viewer.</span><a href="">Try again</a>';
+      }
+      window.addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) failed();
+      }, true);
+      startup.addEventListener('startup-failed', failed);
+    </script>
+  </body>
+</html>
+<style> .sleeve-preview .drape-side,.sleeve-preview #drape-tools { display:none!important } .sleeve-preview #stage { width:100%; flex:1 } </style>
