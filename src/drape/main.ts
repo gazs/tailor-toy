@@ -196,6 +196,7 @@ root.innerHTML = `
       </div>
       <div id="outfit-note" hidden>Run dresses the figure in order. Tucked shirts settle again after the trousers. Compare figures is available with one garment.</div>
       <div class="drape-buttons"><button id="run">Run</button> <button id="reset">Reset</button> <button id="mark-fit" title="Circle fitting issues on a snapshot">Mark fit</button></div>
+      <div id="fit-quality" role="status"></div>
       <div class="drape-buttons" id="cloth-tools" role="group" aria-label="Cloth tools">
         <button data-tool="orbit" aria-pressed="true" aria-keyshortcuts="O">Orbit <kbd>O</kbd></button>
         <button data-tool="drag" aria-pressed="false" aria-keyshortcuts="D">Drag <kbd>D</kbd></button>
@@ -515,7 +516,7 @@ function weightControl(layer: Layer, i: number) {
     input.setAttribute('aria-valuetext', value.textContent);
   }
   display();
-  input.oninput = display;
+  input.oninput = () => { cancelRefinement(); display(); };
   input.onchange = () => {
     if (input.value === defaultWeight(layer).toFixed(2)) delete layer.weight;
     else layer.weight = input.valueAsNumber;
@@ -538,6 +539,7 @@ function renderLayers() {
   const multi = outfit.length > 1;
   if (!multi) outfit[0]!.visible = true;
   adjustBox.disabled = !controls.settle || compareBox.checked || multi;
+  refineBox.disabled = adjustBox.disabled || !refineFit;
   adjustNote.hidden = adjustBox.disabled || !adjustBox.checked;
   compareBox.disabled = multi;
   compareBox.parentElement!.title = multi ? 'Comparison is available for a single garment' : '';
@@ -738,6 +740,7 @@ function slider(k: keyof Controls, label: string, min: number, max: number, step
     out.textContent = String(controls.bend);
   });
   input.oninput = () => {
+    cancelRefinement();
     (controls[k] as number) = Number(input.value);
     out.textContent = input.value;
   };
@@ -796,7 +799,16 @@ const settleRow = Object.assign(document.createElement('label'), { title: 'Appro
 settleRow.append(settleBox, ' Fast preview');
 const poseNote = document.createElement('small');
 poseNote.textContent = 'Run with Fast preview off to save a full fit. Preview reuses matching fits. Reset skips reuse.';
-clothBox.append(settleRow, poseNote);
+const refineBox = Object.assign(document.createElement('input'), { type: 'checkbox', id: 'auto-refine' });
+const refineRow = document.createElement('label');
+refineRow.append(refineBox, ' Refine preview automatically');
+const refineNote = document.createElement('small');
+refineNote.textContent = 'After two seconds at rest, run a fresh full fit in the background. Editing cancels it. Single garments without cuts or pins only.';
+refineBox.onchange = () => {
+  if (refineBox.checked) scheduleRefinement();
+  else cancelRefinement();
+};
+clothBox.append(settleRow, poseNote, refineRow, refineNote);
 
 const adjustBox = Object.assign(document.createElement('input'), { type: 'checkbox', id: 'adjust-cloth', checked: true });
 const adjustRow = document.createElement('label');
@@ -1011,7 +1023,50 @@ let activeLoop: number | undefined;
 // Only fresh, unmanipulated full solves can publish a baseline.
 let baseline: Promise<string | undefined> | undefined;
 let restorePreview: (() => Promise<boolean>) | undefined;
-let fromBaseline = false;
+type FullResult = 'Saved full fit' | 'Refined full fit';
+let fullResult: FullResult | undefined;
+let refiningStatus = '';
+let refineFit: ((signal: AbortSignal) => Promise<void>) | undefined;
+let refinement: AbortController | undefined;
+const quality = document.getElementById('fit-quality')!;
+function updateQuality() {
+  const status = running ? (pendingTuck?.dropping ? 'Settling tuck' : 'Draping')
+    : !settled ? (drape?.time ? 'Paused' : 'Ready')
+    : fullResult ?? (refiningStatus || (controls.settle ? 'Preview' : 'Full fit'));
+  document.querySelector('#drape-caption span')!.textContent = status;
+  quality.textContent = status;
+}
+
+function cancelRefinement() {
+  refinement?.abort();
+  refinement = undefined;
+  refiningStatus = '';
+  updateQuality();
+}
+
+function scheduleRefinement() {
+  const refine = refineFit;
+  if (!refineBox.checked || !refine || !settled || fullResult || grips.length || cuts.length ||
+      pendingFit || beforeDrag || drape?.fitting.previewing || refinement) return;
+  const job = new AbortController();
+  refinement = job;
+  const timer = window.setTimeout(async () => {
+    refiningStatus = 'Refining · preview shown';
+    updateQuality();
+    try {
+      await refine(job.signal);
+    } catch (error) {
+      if (!job.signal.aborted) {
+        refiningStatus = 'Preview · refinement stopped';
+        console.warn('Background fitting stopped', error);
+        updateQuality();
+      }
+    } finally {
+      if (refinement === job) refinement = undefined;
+    }
+  }, 2000);
+  job.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+}
 let lastLay: PleatLay | undefined;
 const outfitForm = formForHim();
 let sharedTrouserForm = false;
@@ -1077,7 +1132,7 @@ function displayCut(next: DrapeMesh) {
 
 function previewFit(next?: WaistcoatFit) {
   if (!fitting || !drape) return;
-  if (next) baseline = undefined;
+  if (next) { cancelRefinement(); baseline = undefined; }
   if (next && !beforeDrag && settled && positions && !drape.fitting.previewing) beforeDrag = positions;
   pendingFit = next;
   if (!next) {
@@ -1171,9 +1226,11 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   }
   ruler = [];
   lastOverlay = undefined;
+  cancelRefinement();
+  refineFit = undefined;
   const mine = ++generation;
   baseline = restorePreview = undefined;
-  fromBaseline = false;
+  fullResult = undefined;
   if (!resume) {
     cuts.length = 0;
     dropGrip(true);
@@ -1324,96 +1381,102 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     : facing?.shellFaces ?? topcollar?.shellFaces;
   clothUV = layout.uv;
   if (!embedded) renderPieces();
-  const initial = resume || wedge || trial || stage || length || sewnDart || releasedOriginal || custom ? undefined : sharedTrouserForm ? cut?.outfit ?? cut?.single : cut?.single;
-  // Dressing landmarks use intact seam runs, even after a partial release.
-  // Only surviving stitches go into the live solver and render strips.
-  const intact = resume && cuts.length ? { ...mesh, seams: cuts[0]!.mesh.seams } : mesh;
-  const { start, pins, pleatOf } = initial ?? dress(garment.family, intact, garment.form, garment.waist, useLocalLap(garment));
-  listGuesses(garment.figures);
-  const cloth = currentCloth();
-  const startM = Float32Array.from(start, (v) => v * IN);
-  const coat = hasCoatSleeves(mesh);
-  const underlayers = worn.map((item, i) => {
-    if (coat && item.garment.family === 'trousers') return { ...item.shell, bridgeLegs: true };
-    return coat || worn.slice(i + 1).some(outer => outer.coat) ? item.fitUnderCoat() : item.shell;
-  });
-  const sleeved = underlayers.slice().reverse().find(shell => shell.sleeve);
-  if (sleeved) threadSleeves(shellOf(startM), sleeved);
-  if (!holdingFit) positions = resume?.positions ?? startM;
-  const panelOfFace = (t: number) => mesh.panels[mesh.panelOf[mesh.faces[3 * t]!]!]!;
-  const faceLayers = canvasLayers(garment, mesh);
   interlining = garment.canvas ? canvasView(mesh, garment) : undefined;
   const available = !!interlining || !!garment.form.unpadded || worn.some(layer => layer.structure);
   document.getElementById('structure')!.hidden = !available;
   if (!available && structureBox.checked) setStructure(false);
-  // Narrow reinforcement in the turn-ups and alongside the vent opening.
-  const bottoms = mesh.panels.map((_, panel) => Math.min(...Array.from(mesh.panelOf.keys()).filter(v => mesh.panelOf[v] === panel).map(v => mesh.rest[2*v+1]!)));
-  const ventEdges = mesh.vents?.flatMap(v => [v.edge, v.underlap]) ?? [];
-  const edgeDistance = (v: number, edge: number[]) => {
-    let best = Infinity;
-    for (let i = 1; i < edge.length; i++) {
-      const a = edge[i-1]!, b = edge[i]!;
-      const dx = mesh.rest[2*b]! - mesh.rest[2*a]!, dy = mesh.rest[2*b+1]! - mesh.rest[2*a+1]!;
-      const t = Math.max(0, Math.min(1, ((mesh.rest[2*v]! - mesh.rest[2*a]!) * dx + (mesh.rest[2*v+1]! - mesh.rest[2*a+1]!) * dy) / (dx*dx + dy*dy || 1)));
-      best = Math.min(best, Math.hypot(mesh.rest[2*v]! - mesh.rest[2*a]! - t*dx, mesh.rest[2*v+1]! - mesh.rest[2*a+1]! - t*dy));
-    }
-    return best;
-  };
-  const hemReinforced = (t: number) => {
-    if (!garment.canvas) return false;
-    const vs = [mesh.faces[3*t]!, mesh.faces[3*t+1]!, mesh.faces[3*t+2]!];
-    const panel = mesh.panelOf[vs[0]!]!, label = mesh.panels[panel]!;
-    if (/collar/.test(label)) return false;
-    const y = vs.reduce((sum, v) => sum + mesh.rest[2*v+1]!, 0) / 3;
-    return y - bottoms[panel]! < (/sleeve/.test(label) ? 1.5 : 1.75) ||
-      ventEdges.some(edge => mesh.panelOf[edge[0]!] === panel && vs.some(v => edgeDistance(v, edge) < 1));
-  };
-  const faceStiffness = Float32Array.from(faceLayers, (_, t) => (panelOfFace(t).startsWith('waistband') ? controls.band : 1));
-  // Include faces touching the roll line, so there is no unsupported strip along the hinge.
-  const f3 = (t: number) => [mesh.faces[3 * t]!, mesh.faces[3 * t + 1]!, mesh.faces[3 * t + 2]!];
-  const reinforced = (t: number) => /collar|cuff/.test(panelOfFace(t));
-  const stiff = (t: number) => reinforced(t) || f3(t).every((v) => jacket.faced?.[v]);
-  const faceBending = Float32Array.from(faceLayers, (l, t) => {
-    if (stiff(t)) return shirt ? controls.interfacing : controls.lapel;
-    if (hemReinforced(t)) return 3;
-    // Allow the three plies to slide as the pleat opens. The fold
-    // angles themselves have their own stiffness.
-    if (shirt && pleatOf && f3(t).some(v => pleatOf[v])) return 6;
-    return l === 0 ? 1 : controls.canvas * (l === 2 ? CHEST_PIECE : 1);
-  });
-  const fastening = mesh.seams.filter((s) => s.join === 'fastening');
-  const setup = {
-    sharedTrouserForm,
-    ...(figureInput && { figureInput }),
-    underlayers,
-    rest: Float64Array.from(mesh.rest, (v) => v * IN),
-    start: resume?.positions ?? startM,
-    alreadyDressed: !!resume,
-    faces: mesh.faces,
-    panelOf: mesh.panelOf,
-    ...(canCrop && !trial?.pitch && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
-      .filter(s => s.join === 'armhole' && unmirrored(s.a) === 'forepart' && unmirrored(s.b) === 'topsleeve')
-      .flatMap(s => s.pairs.flat())) }),
-    seamBending: seamBending(mesh.seams, canCrop ? controls.backSeam : 0, canCrop && hasSleeves && crownPress.value === 'sleeve'),
-    stitches: mesh.seams.filter((s) => s.join !== 'fastening').flatMap((s) => s.pairs),
-    ties: buttonFront.checked ? fastening.flatMap((s) => s.pairs) : [],
-    pins,
-    creaseEdges: mesh.creaseEdges,
-    faceStiffness,
-    ...jacket,
-    // Reinforce the stand with the fall when turning the collar. Leave
-    // the cutTopcollar mask and the canvas on the chest unchanged.
-    ...(canCrop && jacket.faced && { faced: jacket.faced.map((f, v) =>
-      unmirrored(mesh.panels[mesh.panelOf[v]!]!) === 'collar' ? 1 : f) }),
-    ...(garment.family === 'torso' && { support: torsoSupport(mesh, garment.form, start) }),
-    ...(facingFaces && { facingFaces }),
-    ...(shirt && { fused: true, sleevePress: sleevePress(mesh),
-      facingFaces: Uint8Array.from(faceLayers, (_, t) => Number(reinforced(t))) }),
-    ...(pleatOf && { pleatOf }),
-  };
-  const physical = { ...setup, foldEdges: collarUp.checked ? [] : mesh.foldEdges, faceBending };
-  function createWorker(start = physical.start, alreadyDressed = physical.alreadyDressed) {
-    return newtonInWorker(girthScale, key, { ...physical, start, alreadyDressed, quick: quickBox.checked, settle: controls.settle }, cloth, NEWTON_SCHEDULE, (p) => {
+  listGuesses(garment.figures);
+  // Live figure and pattern edits change dressing landmarks and rest coordinates.
+  // Rebuild from the current cut for a fresh solve, never from preview positions.
+  function preparePhysicalSetup() {
+    const initial = resume || wedge || trial || stage || length || sewnDart || releasedOriginal || custom ? undefined : sharedTrouserForm ? cut?.outfit ?? cut?.single : cut?.single;
+    // Dressing landmarks use intact seam runs, even after a partial release.
+    // Only surviving stitches go into the live solver and render strips.
+    const intact = resume && cuts.length ? { ...mesh, seams: cuts[0]!.mesh.seams } : mesh;
+    const { start, pins, pleatOf } = initial ?? dress(garment.family, intact, garment.form, garment.waist, useLocalLap(garment));
+    const startM = Float32Array.from(start, (v) => v * IN);
+    const coat = hasCoatSleeves(mesh);
+    const underlayers = worn.map((item, i) => {
+      if (coat && item.garment.family === 'trousers') return { ...item.shell, bridgeLegs: true };
+      return coat || worn.slice(i + 1).some(outer => outer.coat) ? item.fitUnderCoat() : item.shell;
+    });
+    const sleeved = underlayers.slice().reverse().find(shell => shell.sleeve);
+    if (sleeved) threadSleeves(shellOf(startM), sleeved);
+    const panelOfFace = (t: number) => mesh.panels[mesh.panelOf[mesh.faces[3 * t]!]!]!;
+    const faceLayers = canvasLayers(garment, mesh);
+    // Narrow reinforcement in the turn-ups and alongside the vent opening.
+    const bottoms = mesh.panels.map((_, panel) => Math.min(...Array.from(mesh.panelOf.keys()).filter(v => mesh.panelOf[v] === panel).map(v => mesh.rest[2*v+1]!)));
+    const ventEdges = mesh.vents?.flatMap(v => [v.edge, v.underlap]) ?? [];
+    const edgeDistance = (v: number, edge: number[]) => {
+      let best = Infinity;
+      for (let i = 1; i < edge.length; i++) {
+        const a = edge[i-1]!, b = edge[i]!;
+        const dx = mesh.rest[2*b]! - mesh.rest[2*a]!, dy = mesh.rest[2*b+1]! - mesh.rest[2*a+1]!;
+        const t = Math.max(0, Math.min(1, ((mesh.rest[2*v]! - mesh.rest[2*a]!) * dx + (mesh.rest[2*v+1]! - mesh.rest[2*a+1]!) * dy) / (dx*dx + dy*dy || 1)));
+        best = Math.min(best, Math.hypot(mesh.rest[2*v]! - mesh.rest[2*a]! - t*dx, mesh.rest[2*v+1]! - mesh.rest[2*a+1]! - t*dy));
+      }
+      return best;
+    };
+    const hemReinforced = (t: number) => {
+      if (!garment.canvas) return false;
+      const vs = [mesh.faces[3*t]!, mesh.faces[3*t+1]!, mesh.faces[3*t+2]!];
+      const panel = mesh.panelOf[vs[0]!]!, label = mesh.panels[panel]!;
+      if (/collar/.test(label)) return false;
+      const y = vs.reduce((sum, v) => sum + mesh.rest[2*v+1]!, 0) / 3;
+      return y - bottoms[panel]! < (/sleeve/.test(label) ? 1.5 : 1.75) ||
+        ventEdges.some(edge => mesh.panelOf[edge[0]!] === panel && vs.some(v => edgeDistance(v, edge) < 1));
+    };
+    const faceStiffness = Float32Array.from(faceLayers, (_, t) => (panelOfFace(t).startsWith('waistband') ? controls.band : 1));
+    // Include faces touching the roll line, so there is no unsupported strip along the hinge.
+    const f3 = (t: number) => [mesh.faces[3 * t]!, mesh.faces[3 * t + 1]!, mesh.faces[3 * t + 2]!];
+    const reinforced = (t: number) => /collar|cuff/.test(panelOfFace(t));
+    const stiff = (t: number) => reinforced(t) || f3(t).every((v) => jacket.faced?.[v]);
+    const faceBending = Float32Array.from(faceLayers, (l, t) => {
+      if (stiff(t)) return shirt ? controls.interfacing : controls.lapel;
+      if (hemReinforced(t)) return 3;
+      // Allow the three plies to slide as the pleat opens. The fold
+      // angles themselves have their own stiffness.
+      if (shirt && pleatOf && f3(t).some(v => pleatOf[v])) return 6;
+      return l === 0 ? 1 : controls.canvas * (l === 2 ? CHEST_PIECE : 1);
+    });
+    const fastening = mesh.seams.filter((s) => s.join === 'fastening');
+    const setup = {
+      sharedTrouserForm,
+      ...(figureInput && { figureInput }),
+      underlayers,
+      rest: Float64Array.from(mesh.rest, (v) => v * IN),
+      start: resume?.positions ?? startM,
+      alreadyDressed: !!resume,
+      faces: mesh.faces,
+      panelOf: mesh.panelOf,
+      ...(canCrop && !trial?.pitch && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
+        .filter(s => s.join === 'armhole' && unmirrored(s.a) === 'forepart' && unmirrored(s.b) === 'topsleeve')
+        .flatMap(s => s.pairs.flat())) }),
+      seamBending: seamBending(mesh.seams, canCrop ? controls.backSeam : 0, canCrop && hasSleeves && crownPress.value === 'sleeve'),
+      stitches: mesh.seams.filter((s) => s.join !== 'fastening').flatMap((s) => s.pairs),
+      ties: buttonFront.checked ? fastening.flatMap((s) => s.pairs) : [],
+      pins,
+      creaseEdges: mesh.creaseEdges,
+      faceStiffness,
+      ...jacket,
+      // Reinforce the stand with the fall when turning the collar. Leave
+      // the cutTopcollar mask and the canvas on the chest unchanged.
+      ...(canCrop && jacket.faced && { faced: jacket.faced.map((f, v) =>
+        unmirrored(mesh.panels[mesh.panelOf[v]!]!) === 'collar' ? 1 : f) }),
+      ...(garment.family === 'torso' && { support: torsoSupport(mesh, garment.form, start) }),
+      ...(facingFaces && { facingFaces }),
+      ...(shirt && { fused: true, sleevePress: sleevePress(mesh),
+        facingFaces: Uint8Array.from(faceLayers, (_, t) => Number(reinforced(t))) }),
+      ...(pleatOf && { pleatOf }),
+    };
+    return { ...setup, foldEdges: collarUp.checked ? [] : mesh.foldEdges, faceBending };
+  }
+  const physical = preparePhysicalSetup();
+  const startM = physical.start;
+  const cloth = currentCloth();
+  if (!holdingFit) positions = startM;
+  function createWorker(input: typeof physical, material: Cloth) {
+    return newtonInWorker(girthScale, key, { ...input, quick: quickBox.checked, settle: controls.settle }, material, NEWTON_SCHEDULE, (p) => {
       if (mine !== generation || holdingFit) return;
       positions = p;
       scheduleDraw();
@@ -1426,7 +1489,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     topcollar?.match(pose);
     readout.textContent = report(pose, 0);
   }
-  drape = createWorker();
+  drape = createWorker(physical, cloth);
   if (resume) {
     dressFromPose(resume.positions);
     if (drawNow) draw();
@@ -1434,28 +1497,54 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   }
   if (!embedded && !reference && !compareBox.checked && !quickBox.checked && outfit.length === 1 &&
       !sleevePreview && !sleeveCompare) {
-    const id = poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: NEWTON_SCHEDULE,
-      collarUp: collarUp.checked, panels: mesh.panels, seams: mesh.seams, braces: mesh.braces, folds: mesh.folds, sides: mesh.foldSides,
-      waist: garment.waist, form: viewerData[key]!.form });
-    if (!controls.settle) baseline = id;
-    else restorePreview = async () => {
-      const hash = await id;
-      const pose = hash && await loadPose(hash, startM.length);
-      if (!pose || mine !== generation || !running || !drape || grips.length || pendingFit || pendingFigure) return false;
-      drape.destroy();
-      drape = createWorker(pose, true);
+    const identify = (physical: ReturnType<typeof preparePhysicalSetup>, cloth: Cloth) =>
+      poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: NEWTON_SCHEDULE,
+        collarUp: collarUp.checked, panels: mesh.panels, seams: mesh.seams, braces: mesh.braces, folds: mesh.folds, sides: mesh.foldSides,
+        waist: garment.waist, form: viewerData[key]!.form });
+    const id = identify(physical, cloth);
+    function showFull(pose: Float32Array, input: typeof physical, material: Cloth, message: FullResult) {
+      const next = createWorker({ ...input, start: pose, alreadyDressed: true }, material);
+      drape?.destroy();
+      drape = next;
       positions = pose;
       holdingFit = running = false;
-      fromBaseline = settled = true;
+      settled = true;
+      fullResult = message;
+      refiningStatus = '';
       dressFromPose(pose);
+      drawingCache = undefined;
       if (fitting) fitPanel.result(fitting.clearance(pose, garment.form), false);
-      nameTag.textContent = figureName() + ' · Saved full fit';
-      readout.textContent += '\nSaved full fit · ready for preview adjustments';
+      nameTag.textContent = figureName() + ' · ' + message;
+      readout.textContent += '\n' + message + ' · ready for preview adjustments';
       updateRunButton();
       draw();
       finish?.();
-      return true;
-    };
+    }
+    if (!controls.settle) baseline = id;
+    else {
+      restorePreview = async () => {
+        const hash = await id;
+        const pose = hash && await loadPose(hash, startM.length);
+        if (!pose || mine !== generation || !running || !drape || grips.length || pendingFit || pendingFigure) return false;
+        showFull(pose, physical, cloth, 'Saved full fit');
+        return true;
+      };
+      refineFit = async signal => {
+        const input = preparePhysicalSetup();
+        const material = currentCloth();
+        const hash = await identify(input, material);
+        if (signal.aborted) return;
+        const saved = hash && await loadPose(hash, input.start.length);
+        if (signal.aborted) return;
+        if (saved) return showFull(saved, input, material, 'Saved full fit');
+        const worker = newtonInWorker(girthScale, key, { ...input, settle: false }, material, NEWTON_SCHEDULE);
+        const pose = await solveFull(worker, input.start, signal);
+        if (signal.aborted) return;
+        showFull(pose, input, material, 'Refined full fit');
+        if (hash) void savePose(hash, pose);
+      };
+      refineBox.disabled = false;
+    }
   }
   // A pleat is already laid when the band or cuff is attached. Press
   // it from the first step so sewing cannot pull the return back out.
@@ -1499,35 +1588,36 @@ function letGoOfNeck(): void {
  * they start, the stitches drag them over the shoulder with the front and through it.
  */
 let foldsTurned = false;
-function turnTheFolds(p: Float32Array): Float32Array {
-  foldsTurned = true;
-  if (mesh.foldEdges.length === 0 || drape?.turn === undefined) return p;
+function turnTheFolds(p: Float32Array, worker: WorkerDrape): Float32Array {
+  if (mesh.foldEdges.length === 0 || worker.turn === undefined) return p;
   // Still activate facing stiffness and cloth contact at the end of sewing.
   if (collarUp.checked) {
-    drape.turn(p);
+    worker.turn(p);
     return p;
   }
   const P = Float64Array.from(p, (v) => v / IN);
   turnFolds(mesh, garment.form, P, garment.key === 'mtoc-lounge-jacket');
   const turned = Float32Array.from(P, (v) => v * IN);
-  drape.turn(turned);
+  worker.turn(turned);
   return turned;
 }
 
 function updateRunButton() {
   runButton.textContent = running || peerRunning ? 'Pause' : outfit.length > 1 ? 'Run outfit' : 'Run';
   document.querySelector('#drape-caption strong')!.textContent = drapeName(key);
-  document.querySelector('#drape-caption span')!.textContent = running ? (pendingTuck?.dropping ? 'Settling tuck' : 'Draping') : settled ? (fromBaseline ? 'Saved full fit' : 'Settled') : drape?.time ? 'Paused' : 'Ready';
+  updateQuality();
   mobileRun.textContent = running || peerRunning ? 'Pause' : 'Run';
   if (!embedded) renderLayers();
 }
 
 function run(start: boolean) {
   if (start === running) return;
+  if (start) cancelRefinement();
   running = start;
   nameTag.textContent = figureName() + (running ? ' · Running' : ' · Paused');
   if (running && activeLoop !== generation) {
-    fromBaseline = settled = false;
+    fullResult = undefined;
+    settled = false;
     if (fitting) fitPanel.measuring();
     const mine = activeLoop = generation;
     void loop(mine).finally(() => { if (activeLoop === mine) activeLoop = undefined; });
@@ -1611,8 +1701,8 @@ let bandPinned = false;
  * until the front buttons stand as far above the form's waist as above the draft's waist line.
  * A held point and not a strap: it pulls every way, where a strap only pulls up.
  */
-function pinBraces(P: Float32Array): void {
-  if (drape === null || garment.waist === undefined) return;
+function pinBraces(P: Float32Array, drape: WorkerDrape): void {
+  if (garment.waist === undefined) return;
   const front = mesh.braces.filter((v) => mesh.panels[mesh.panelOf[v]!]!.startsWith('topside'));
   const lift = front.reduce((s, v) => s + (garment.form.levels.waist.y + mesh.rest[2 * v + 1]! - garment.waist!) * IN - P[3 * v + 1]!, 0) / front.length;
   const targets = new Float32Array(3 * mesh.braces.length);
@@ -1638,9 +1728,13 @@ function pinBand(P: Float32Array): void {
     drape.pin(tuckGuide.vertices, tuckGuide.targets, BAND_PIN);
     return;
   }
-  if (mesh.braces.length > 0) return pinBraces(P);
+  if (drape) pinWaist(P, drape);
+}
+
+function pinWaist(P: Float32Array, drape: WorkerDrape) {
+  if (mesh.braces.length > 0) return pinBraces(P, drape);
   const seam = mesh.seams.filter((s) => s.join === 'waistband').flatMap((s) => s.pairs.map(([a]) => a));
-  if (seam.length === 0 || drape === null) return;
+  if (seam.length === 0) return;
   const lower = seam.reduce((sum, v) => sum + P[3 * v + 1]!, 0) / seam.length;
   const lift = (garment.form.levels.waist.y - bandSeamBelowWaist()) * IN - lower;
   const band: number[] = [];
@@ -1688,6 +1782,48 @@ if (sleevePreview) {
   });
 }
 function sleeveStatus(text: string) { if (sleevePreview || sleeveCompare) window.parent.postMessage({type:'sleeve-status', text}, location.origin); }
+
+// Independent dressing state: none of the intermediate poses may touch the
+// displayed garment. Mirror the single-garment stages of the interactive loop.
+async function solveFull(worker: WorkerDrape, start: Float32Array, signal: AbortSignal) {
+  const stop = () => worker.destroy();
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    const pleated = Object.keys(mesh.pleats).length > 0;
+    if (pleated) worker.turn?.(start, mesh.foldSides);
+    let neck = garment.family === 'torso' ? neckPoints(mesh, garment.form) : undefined;
+    if (neck) worker.pin(neck.vertices, Float32Array.from(neck.targets, v => v * IN), NECK_PIN);
+    let sewn = false;
+    let last: Float32Array | undefined;
+    let still = 0;
+    // Bound unattended work when a loose edge keeps fluttering.
+    for (let step = 0; step < 300; step++) {
+      let p = await worker.stepAndPositions();
+      signal.throwIfAborted();
+      if (!p.every(Number.isFinite)) throw new Error('Invalid full fit');
+      if (!sewn && worker.time >= NEWTON_SCHEDULE.sew) {
+        if (!pleated) p = turnTheFolds(p, worker);
+        if (key === 'muller-basic-shirt') {
+          liftShirtCollar(mesh, garment.form, p);
+          worker.turn?.(p);
+        }
+        pinWaist(p, worker);
+        sewn = true;
+      }
+      if (neck && worker.time >= NEWTON_SCHEDULE.sew + NEWTON_SCHEDULE.release) {
+        worker.pin(neck.vertices, new Float32Array(3 * neck.vertices.length), 0);
+        neck = undefined;
+      }
+      still = worker.time > dressedAt && last && largestMove(last, p).by < SETTLED_MOVE ? still + 1 : 0;
+      if (still >= SETTLED_STEPS) return p;
+      last = p;
+    }
+    throw new Error('Full fit did not settle in 300 steps');
+  } finally {
+    signal.removeEventListener('abort', stop);
+    worker.destroy();
+  }
+}
 
 async function loop(mine: number): Promise<void> {
   const restore = restorePreview;
@@ -1750,7 +1886,10 @@ async function loop(mine: number): Promise<void> {
     }
     if (mine !== generation) return;
     if (adjustmentPending) continue;
-    if (!foldsTurned && drape.time >= NEWTON_SCHEDULE.sew) p = turnTheFolds(p);
+    if (!foldsTurned && drape.time >= NEWTON_SCHEDULE.sew) {
+      p = turnTheFolds(p, drape);
+      foldsTurned = true;
+    }
     if (!holdingFit) positions = p;
     if (!bandPinned && drape.time >= NEWTON_SCHEDULE.sew) {
       if (key === 'muller-basic-shirt') {
@@ -1867,6 +2006,7 @@ async function loop(mine: number): Promise<void> {
       running = false;
       nameTag.textContent = figureName() + ' · Settled';
       updateRunButton();
+      scheduleRefinement();
       finish?.();
       readout.textContent += `\nsettled: no point moved ${formatInches(SETTLED_MOVE / IN, 128)} in ${SETTLED_STEPS} steps`;
     }
@@ -2865,6 +3005,9 @@ function gripDown(ev: PointerEvent) {
     };
     firstPick = undefined;
     baseline = undefined;
+    cancelRefinement();
+    refineFit = undefined;
+    refineBox.disabled = true;
     grips.push(grip);
     if (!grip.pending && !temporary) wakeGrip();
   }

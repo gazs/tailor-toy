@@ -29,12 +29,34 @@ try {
   await wait('largest move');
   await apply('37');
   await wait('Saved full fit');
-  await page.locator('label').filter({ hasText: 'Shear, N/m' }).locator('input').evaluate(el => {
+  const quality = state => page.waitForFunction(
+    state => document.querySelector('#fit-quality').textContent.startsWith(state), state, { timeout: 180000 });
+  const shear = () => page.locator('label').filter({ hasText: 'Shear, N/m' }).locator('input').evaluate(el => {
     el.stepUp();
     el.dispatchEvent(new Event('input'));
     el.dispatchEvent(new Event('change'));
   });
+  assert.equal(await page.isChecked('#auto-refine'), false);
+  await click('#auto-refine');
+  await shear();
   await wait('Adjusted in place');
+  await quality('Refining');
+  console.log('Refining the first edit');
+  const preview = await page.locator('#readout').textContent();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('#readout').textContent(), preview);
+  await shear();
+  assert.equal(await page.locator('#fit-quality').textContent(), 'Draping');
+  await quality('Refining');
+  console.log('Refining the second edit');
+  await quality('Refined full fit');
+  await wait('Refined full fit');
+  await page.reload();
+  await ready();
+  await shear();
+  await shear();
+  await apply('37');
+  await wait('Saved full fit');
   await page.reload();
   await ready();
   await apply('37');
@@ -43,7 +65,7 @@ try {
   await click('#run');
   await wait('largest move');
   assert.deepEqual(errors, []);
-  console.log('Full fit, personal figure matching, preview adjustment, reload and fresh reset passed.');
+  console.log('Full fit, personal figure matching, preview adjustment, background cancellation, refinement, reload and fresh reset passed.');
 } finally {
   await browser.close();
 }

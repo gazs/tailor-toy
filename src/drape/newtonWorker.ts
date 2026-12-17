@@ -47,7 +47,7 @@ scope.onmessage = ({ data: m }) => {
       (x, y, z) => form.distance({ x: x / IN, y: y / IN, z: z / IN }) * IN,
       m.setup.underlayers ?? [],
     );
-    drape = createNewtonDrape({ ...m.setup, distance }, m.cloth, m.schedule, undefined, m.setup.quick ? undefined : (X) => {
+    drape = createNewtonDrape({ ...m.setup, distance }, m.cloth, m.schedule, undefined, m.frames === false || m.setup.quick ? undefined : (X) => {
       // During an adjustment the viewer draws each completed step.
       const now = performance.now();
       if (adjusting || now - lastFrame < 50) return;

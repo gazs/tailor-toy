@@ -1429,7 +1429,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
 
 /** What `newtonInWorker` posts to `newtonWorker.ts`, in order. */
 export type ToWorker =
-  | { type: 'init'; key: string; girthScale: number; setup: Omit<NewtonSetup, 'distance'>; cloth: Cloth; schedule: Schedule }
+  | { type: 'init'; frames?: boolean; key: string; girthScale: number; setup: Omit<NewtonSetup, 'distance'>; cloth: Cloth; schedule: Schedule }
   | { type: 'adjustFigure'; input: import('./customFigure').FigureInput }
   | { type: 'adjustPattern'; rest: Float64Array }
   | { type: 'adjustCloth'; material: Material }
@@ -1453,7 +1453,7 @@ let spareWorker: Worker | undefined;
  * worker builds the form from the draft's `key` at the requested girth.
  * `onFrame` receives intermediate positions during longer Newton steps.
  */
-export function newtonInWorker(girthScale: number, key: string, setup: Omit<NewtonSetup, 'distance'>, cloth: Cloth, schedule: Schedule, onFrame: (P: Float32Array) => void): WorkerDrape {
+export function newtonInWorker(girthScale: number, key: string, setup: Omit<NewtonSetup, 'distance'>, cloth: Cloth, schedule: Schedule, onFrame?: (P: Float32Array) => void): WorkerDrape {
   const url = new URL('./newtonWorker.ts', import.meta.url);
   const worker = spareWorker ?? new Worker(url, { type: 'module' });
   spareWorker = undefined;
@@ -1490,7 +1490,7 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
   }
   worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
     if (data.type === 'ready') { pending--; return; }
-    if (data.type === 'frame') return onFrame(data.positions);
+    if (data.type === 'frame') return onFrame?.(data.positions);
     time = data.time;
     diagnostics = data.diagnostics;
     waiting.shift()?.resolve(data.positions);
@@ -1501,7 +1501,7 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
     for (const w of waiting.splice(0)) w.reject(failure);
   };
   let fitting: PatternFitting | undefined;
-  post({ type: 'init', key, girthScale, setup, cloth, schedule });
+  post({ type: 'init', frames: !!onFrame, key, girthScale, setup, cloth, schedule });
   return {
     get time() {
       return time;
