@@ -18,6 +18,7 @@ import { figurePanel } from './figurePanel';
 import { hasAlteration, type WaistcoatFit } from '../draft/muller/waistcoatAlteration';
 import { waistcoatFit } from './waistcoatFit';
 import { waistcoatPanel } from './waistcoatPanel';
+import { poseKey, loadPose, savePose } from './poseCache';
 import { startViewer } from './startup';
 import { draftPrint } from './draftPrint';
 import { FABRICS } from './fabrics';
@@ -784,20 +785,24 @@ slider('threads', 'Warp and weft, N/m', 0, 10000, 100, clothBox);
 slider('bend', 'Bending rigidity, N·m', 0.0000001, 0.00005, 0.0000001, clothBox);
 const settleBox = Object.assign(document.createElement('input'), { type: 'checkbox', checked: controls.settle });
 settleBox.onchange = () => {
+  const previewSaved = settled && !controls.settle && settleBox.checked;
   controls.settle = settleBox.checked;
   const keepFit = !!fitting && !quickBox.checked && (settled || holdingFit);
   if (!controls.settle) quickBox.checked = false;
   reset(undefined, true, keepFit);
+  if (previewSaved && restorePreview !== undefined) { run(true); updateRunButton(); }
 };
 const settleRow = Object.assign(document.createElement('label'), { title: 'Approximates bending stiffness and stops iterations early after sewing. Uncheck to use the full solver when checking fit.' });
 settleRow.append(settleBox, ' Fast preview');
-clothBox.append(settleRow);
+const poseNote = document.createElement('small');
+poseNote.textContent = 'Run with Fast preview off to save a full fit. Preview reuses matching fits. Reset skips reuse.';
+clothBox.append(settleRow, poseNote);
 
-const adjustBox = Object.assign(document.createElement('input'), { type: 'checkbox', id: 'adjust-cloth' });
+const adjustBox = Object.assign(document.createElement('input'), { type: 'checkbox', id: 'adjust-cloth', checked: true });
 const adjustRow = document.createElement('label');
 adjustRow.append(adjustBox, ' Adjust settled cloth in place');
 const adjustNote = document.createElement('div');
-adjustNote.hidden = true;
+adjustNote.hidden = !adjustBox.checked;
 adjustNote.textContent = 'Weight and cloth sliders automatically resume a settled preview. Folds can settle differently. Use Reset then Run to check the fit from scratch.';
 adjustBox.onchange = () => {
   adjustNote.hidden = !adjustBox.checked;
@@ -1003,6 +1008,10 @@ let adjustingPattern = false;
 // Fresh checks keep the last sewn pose on screen until the new solve settles.
 let holdingFit = false;
 let activeLoop: number | undefined;
+// Only fresh, unmanipulated full solves can publish a baseline.
+let baseline: Promise<string | undefined> | undefined;
+let restorePreview: (() => Promise<boolean>) | undefined;
+let fromBaseline = false;
 let lastLay: PleatLay | undefined;
 const outfitForm = formForHim();
 let sharedTrouserForm = false;
@@ -1068,6 +1077,7 @@ function displayCut(next: DrapeMesh) {
 
 function previewFit(next?: WaistcoatFit) {
   if (!fitting || !drape) return;
+  if (next) baseline = undefined;
   if (next && !beforeDrag && settled && positions && !drape.fitting.previewing) beforeDrag = positions;
   pendingFit = next;
   if (!next) {
@@ -1162,6 +1172,8 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   ruler = [];
   lastOverlay = undefined;
   const mine = ++generation;
+  baseline = restorePreview = undefined;
+  fromBaseline = false;
   if (!resume) {
     cuts.length = 0;
     dropGrip(true);
@@ -1399,22 +1411,51 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       facingFaces: Uint8Array.from(faceLayers, (_, t) => Number(reinforced(t))) }),
     ...(pleatOf && { pleatOf }),
   };
-  {
-    drape = newtonInWorker(girthScale, key, { ...setup, foldEdges: collarUp.checked ? [] : mesh.foldEdges, faceBending, quick: quickBox.checked, settle: controls.settle }, cloth, NEWTON_SCHEDULE, (p) => {
+  const physical = { ...setup, foldEdges: collarUp.checked ? [] : mesh.foldEdges, faceBending };
+  function createWorker(start = physical.start, alreadyDressed = physical.alreadyDressed) {
+    return newtonInWorker(girthScale, key, { ...physical, start, alreadyDressed, quick: quickBox.checked, settle: controls.settle }, cloth, NEWTON_SCHEDULE, (p) => {
       if (mine !== generation || holdingFit) return;
       positions = p;
       scheduleDraw();
     });
   }
-  if (resume) {
-    const pose = resume.positions;
-    drape.turn?.(pose, mesh.foldSides);
+  function dressFromPose(pose: Float32Array) {
+    drape!.turn?.(pose, mesh.foldSides);
     foldsTurned = neckLetGo = dressed = true;
     pinBand(pose);
     topcollar?.match(pose);
     readout.textContent = report(pose, 0);
+  }
+  drape = createWorker();
+  if (resume) {
+    dressFromPose(resume.positions);
     if (drawNow) draw();
     return;
+  }
+  if (!embedded && !reference && !compareBox.checked && !quickBox.checked && outfit.length === 1 &&
+      !sleevePreview && !sleeveCompare) {
+    const id = poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: NEWTON_SCHEDULE,
+      collarUp: collarUp.checked, panels: mesh.panels, seams: mesh.seams, braces: mesh.braces, folds: mesh.folds, sides: mesh.foldSides,
+      waist: garment.waist, form: viewerData[key]!.form });
+    if (!controls.settle) baseline = id;
+    else restorePreview = async () => {
+      const hash = await id;
+      const pose = hash && await loadPose(hash, startM.length);
+      if (!pose || mine !== generation || !running || !drape || grips.length || pendingFit || pendingFigure) return false;
+      drape.destroy();
+      drape = createWorker(pose, true);
+      positions = pose;
+      holdingFit = running = false;
+      fromBaseline = settled = true;
+      dressFromPose(pose);
+      if (fitting) fitPanel.result(fitting.clearance(pose, garment.form), false);
+      nameTag.textContent = figureName() + ' · Saved full fit';
+      readout.textContent += '\nSaved full fit · ready for preview adjustments';
+      updateRunButton();
+      draw();
+      finish?.();
+      return true;
+    };
   }
   // A pleat is already laid when the band or cuff is attached. Press
   // it from the first step so sewing cannot pull the return back out.
@@ -1476,7 +1517,7 @@ function turnTheFolds(p: Float32Array): Float32Array {
 function updateRunButton() {
   runButton.textContent = running || peerRunning ? 'Pause' : outfit.length > 1 ? 'Run outfit' : 'Run';
   document.querySelector('#drape-caption strong')!.textContent = drapeName(key);
-  document.querySelector('#drape-caption span')!.textContent = running ? (pendingTuck?.dropping ? 'Settling tuck' : 'Draping') : settled ? 'Settled' : drape?.time ? 'Paused' : 'Ready';
+  document.querySelector('#drape-caption span')!.textContent = running ? (pendingTuck?.dropping ? 'Settling tuck' : 'Draping') : settled ? (fromBaseline ? 'Saved full fit' : 'Settled') : drape?.time ? 'Paused' : 'Ready';
   mobileRun.textContent = running || peerRunning ? 'Pause' : 'Run';
   if (!embedded) renderLayers();
 }
@@ -1486,7 +1527,7 @@ function run(start: boolean) {
   running = start;
   nameTag.textContent = figureName() + (running ? ' · Running' : ' · Paused');
   if (running && activeLoop !== generation) {
-    settled = false;
+    fromBaseline = settled = false;
     if (fitting) fitPanel.measuring();
     const mine = activeLoop = generation;
     void loop(mine).finally(() => { if (activeLoop === mine) activeLoop = undefined; });
@@ -1520,6 +1561,7 @@ const editor = figurePanel(document.getElementById('figure-editor')!, (input, fi
   appliedFigure = figureInput = input;
   garment = { ...garment, form: dressFigure(figure.form, viewerData[key]!.form) };
   lastOverlay = undefined;
+  baseline = undefined;
   pendingFigure = input;
   liveFigure = true;
   settled = false;
@@ -1559,6 +1601,7 @@ runButton.onclick = () => {
 document.getElementById('reset')!.onclick = () => {
   worn.length = 0;
   reset();
+  restorePreview = undefined;
 };
 
 let bandPinned = false;
@@ -1647,6 +1690,9 @@ if (sleevePreview) {
 function sleeveStatus(text: string) { if (sleevePreview || sleeveCompare) window.parent.postMessage({type:'sleeve-status', text}, location.origin); }
 
 async function loop(mine: number): Promise<void> {
+  const restore = restorePreview;
+  restorePreview = undefined;
+  if (restore && await restore()) return;
   let last: Float32Array | null = null;
   let still = 0;
   let adjustmentSteps = 0;
@@ -1796,8 +1842,19 @@ async function loop(mine: number): Promise<void> {
     // user is still holding the cloth. Keep it ready for the next movement.
     if (still >= SETTLED_STEPS && !pendingFit && !pendingFigure && (!drag || drag.grip.pending)) {
       if (holdingFit) positions = p;
+      const save = !grips.length && !adjusting && !liveFigure ? baseline : undefined;
       holdingFit = adjustingPattern = adjusting = false;
       settled = true;
+      baseline = undefined;
+      if (save && p.every(Number.isFinite)) {
+        void save.then(async hash => {
+          if (!hash) return;
+          const persisted = await savePose(hash, p);
+          if (mine === generation && settled && positions === p) {
+            readout.textContent += persisted ? '\nFull fit saved locally' : '\nFull fit saved for this tab';
+          }
+        });
+      }
       sleeveStatus('Settled · drag a handle to update');
       if (!previewMesh && bookStandard && !embedded) {
         window.requestIdleCallback?.(() => { previewMesh ??= sampleForm(outfitForm); });
@@ -2608,6 +2665,7 @@ function gripUI() {
 }
 
 function wakeGrip() {
+  baseline = undefined;
   gripChanged = true;
   if (!running) { run(true); updateRunButton(); }
 }
@@ -2806,6 +2864,7 @@ function gripDown(ev: PointerEvent) {
       pending: !temporary && batch.checked,
     };
     firstPick = undefined;
+    baseline = undefined;
     grips.push(grip);
     if (!grip.pending && !temporary) wakeGrip();
   }

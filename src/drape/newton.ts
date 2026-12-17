@@ -1478,7 +1478,8 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
     if (m.type !== 'positions' && m.type !== 'stepAndPositions') pending++;
     worker.postMessage(m);
   };
-  let time = 0;
+  // A restored pose is editable before the worker returns its first frame.
+  let time = setup.alreadyDressed ? schedule.sew + 2 * schedule.release : 0;
   let diagnostics: ReturnType<Drape['diagnostics']> = { maxSpeed: 0, vtPairs: 0, eePairs: 0 };
   const waiting: { resolve(p: Float32Array): void; reject(e: Error): void }[] = [];
   function requestPositions(type: 'positions' | 'stepAndPositions'): Promise<Float32Array> {
