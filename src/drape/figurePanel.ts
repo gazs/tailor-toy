@@ -1,5 +1,5 @@
 import { CM_PER_IN } from '../units';
-import { backFitPosture, customFigure, figureFields, figureValues, mtocStance, type FigureKey, type FigureInput } from './customFigure';
+import { backFitPosture, customFigure, figureFields, figureTitle, figureValues, mtocStance, type FigureKey, type FigureInput } from './customFigure';
 import { shoulderMeasures, type ShoulderMeasure } from './shoulderMeasures';
 import './figurePanel.css';
 
@@ -69,7 +69,7 @@ export function figurePanel(
   const source = box.querySelector('.chart-source')!;
   let standard: FigureInput['chart'];
   let chart: FigureInput['chart'];
-  const standardTitle = () => (standard === 'mtoc' ? 'MTOC · 36″' : 'Standard');
+  const standardTitle = () => figureTitle(standard);
   let active: ReturnType<typeof customFigure> | undefined;
   function measurements() {
     if (!active) return;
@@ -93,7 +93,9 @@ export function figurePanel(
     return input;
   };
   function refresh(defaults = figureValues(read())) {
-    source.textContent = chart === 'mtoc' ? 'MTOC Vol. I, p. 33' : 'the CPG Revised Table';
+    source.textContent = chart === 'women' ? 'MTOC Vol. II, p. 145 (women’s proportions)'
+      : chart === 'corpulent' ? 'CPG p. 12 and Diagram 2'
+      : chart === 'mtoc' ? 'MTOC Vol. I, p. 33' : 'the CPG Revised Table';
     for (const k of keys) {
       const el = field(k),
         [, min, max] = figureFields[k];

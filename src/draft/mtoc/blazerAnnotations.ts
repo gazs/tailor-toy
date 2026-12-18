@@ -20,7 +20,7 @@ import type { Annotation } from '../../model/types';
 import type { Point } from '../../geom/types';
 import { dartMouth } from '../pieces';
 import { patchRun } from '../pockets';
-import { figureIn } from '../figures';
+import { figureIn, type SeamTuning } from '../figures';
 import { BLAZER_JACKET_FIGURES } from './blazerSeams';
 import {
   pocketMouth,
@@ -117,21 +117,21 @@ function darts(p: BlazerPoints): FoldSpec<BlazerPointId>[] {
  * side pockets"* — is not drafted, for the reason the hacking's ticket pocket is not:
  * *"it is usual"* is not a construction, and Diagram 20 draws none.
  */
-function pocket(p: BlazerPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: BlazerPoints, t?: SeamTuning): readonly (readonly [Point, Point])[] {
   return patchRun(pocketMouth(p), {
-    depth: figureIn(BLAZER_JACKET_FIGURES, 'patchDepth', undefined),
-    backKick: figureIn(BLAZER_JACKET_FIGURES, 'patchBackKick', undefined),
-    cornerRound: figureIn(BLAZER_JACKET_FIGURES, 'patchCornerRound', undefined),
+    depth: figureIn(BLAZER_JACKET_FIGURES, 'patchDepth', t),
+    backKick: figureIn(BLAZER_JACKET_FIGURES, 'patchBackKick', t),
+    cornerRound: figureIn(BLAZER_JACKET_FIGURES, 'patchCornerRound', t),
   });
 }
 
-export function draftBlazerAnnotations(points: BlazerPoints): Annotation[] {
+export function draftBlazerAnnotations(points: BlazerPoints, t?: SeamTuning): Annotation[] {
   return buildAnnotations(points, {
     labelled: BLAZER_LABELLED,
     guides: BLAZER_GUIDES,
     sweeps: BLAZER_SWEEPS,
     folds: darts(points),
-    markings: pocket(points),
+    markings: pocket(points, t),
     notches: [['NP', '24']],
     notchLength: 0.25,
     // *"…is made to button three."* The page gives the buttons no figures at all and the

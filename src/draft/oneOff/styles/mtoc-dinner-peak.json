@@ -1,6 +1,7 @@
 {
   "name": "peak lapel, Diagram 21's",
   "family": "mtoc-lounge",
+  "replacedFigures": ["gorgeHollow", "gorgeRun", "gorgeDrop", "lapelTopDrop", "lapelPointOut", "erectVee"],
   "figures": [
     { "key": "peakRun", "label": "Peak run from 24", "value": 5.79, "min": 3, "max": 8, "step": 0.05, "unit": "in", "basis": "read",
       "why": "The dinner jacket's own, read off Diagram 21: the lapel point stands this far in front of 24. Carried onto another front it is a borrowing, and the tailor's to move." },
@@ -10,7 +11,7 @@
       "why": "Diagram 21's gorge bows this much off the 24 to L chord, toward 23 — the dinner jacket's traced figure, worth about the width of the ink." }
   ],
   "points": {
-    "drop": ["LN", "NP"],
+    "drop": ["LN", "NP", "H"],
     "replace": [
       { "id": "40", "part": "forepart", "reading": "The dinner jacket's longer gorge: 40 is ⅙ working scale PLUS ½in below 24, where the lounge takes ⅙ less ¾.", "at": "workingScale / 6 + ½ down from 24" },
       { "id": "LP", "part": "forepart", "reading": "The peak: a free offset from 24, Diagram 21's peakRun in front and peakDrop below. Above the notch, which is what makes it a peak.", "at": "peakDrop down from (peakRun right from 24)" }

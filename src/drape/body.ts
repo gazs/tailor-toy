@@ -290,6 +290,7 @@ const HIP_Y = (() => {
 
 /** His chest and natural waist (nape to waist), inches: what a trouser form takes off the table otherwise. */
 export const HIS_FIGURE = {
+  height: man.stature / CM_PER_IN,
   chest: hisGirth(HIS.chest) / CM_PER_IN,
   naturalWaist: (HIS.nape - HIS.waist) / CM_PER_IN,
 };
@@ -319,6 +320,17 @@ export const CLOTHES_UNDER_TROUSER_TAPES: SeamFigure = {
   key: 'clothesUnderTrouserTapes', label: 'clothes under the trouser tapes', value: 0.5, min: 0, max: 1.5, step: 0.125, unit: 'in', basis: 'guessed',
   why: 'A braces top is measured over the trousers (First Course). Shirt and trouser cloth, about 2mm: 2π × 2mm is ½in of girth, on the waist and the seat.',
 };
+
+export const KNEE_FRACTION = man.joints['l-knee'][1]! / CROTCH.y;
+
+/** The garter sits just below the knee. Allow a half inch over the bare leg. */
+export function hisPlusFourMeasures(rise: number, tuning?: SeamTuning) {
+  const { waist, seat, sideseam, leg } = hisEnglishTrouserMeasures(rise, 0, 0, 0, tuning);
+  const girth = interpolateRows(LEG, man.joints['l-knee'][1]! - CM_PER_IN).girth;
+  // Measure to the knee joint with ½in for making up. The garter wraps below it.
+  const forkToSmall = leg * (1 - KNEE_FRACTION) + 0.5;
+  return { waist, seat, sideseam, leg, forkToSmall, small: Math.round(girth / CM_PER_IN * 8) / 8 + 0.5 };
+}
 
 /**
  * The English trouser measures taken off him, inches. The waist and seat at his natural waist
@@ -588,7 +600,8 @@ export function hisMullerTapes(bandWidth: number, sole: number): { tapes: Tape[]
 
 // Only the settings are needed to reconstruct a garment's form in the
 // standalone viewer and solver worker. The distance functions stay local.
-export type FormSettings = 'plain' | { pads: number; chart?: 'mtoc' } | { measures: MullerMeasures; bandOver: number };
+export type DraftFigure = 'women' | 'corpulent';
+export type FormSettings = 'plain' | DraftFigure | { pads: number; chart?: 'mtoc' } | { measures: MullerMeasures; bandOver: number };
 
 /** The form that is simply him: every height and girth his own, nothing stretched. */
 export function formForHim(): Form {

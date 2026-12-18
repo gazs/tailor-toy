@@ -61,17 +61,17 @@
 
 import type { Point } from '../../geom/types';
 import { deriveJacket, type JacketDerived, type JacketMeasures } from '../jacketMeasures';
-import { along, at, left, right, up } from '../bookGeometry';
+import { along, at, down, left, right, up } from '../bookGeometry';
 import { resolvePoints, variantDefs } from '../engine';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { NOTCH_FROM_LAPEL_EDGE, lapelEdgeBelly } from '../lapel';
 import { HACKING_JACKET_FIGURES } from './hackingJacketSeams';
-import { FRONT_DART_WIDTH, JACKET_POINTS, POCKET_FLAP, POCKET_MOUTH, type JacketPointId } from './loungeJacket';
+import { FRONT_DART_WIDTH, underArmWidth, JACKET_POINTS, POCKET_FLAP, POCKET_MOUTH, type JacketPointId } from './loungeJacket';
 import type { FlapFigures } from '../pockets';
 import type { DraftCtx as GenericDraftCtx, DraftPoints as GenericDraftPoints, PointDef as GenericPointDef } from '../engine';
 
 /**
- * The lounge's ids less the two that exist only for its own single-breasted front —
+ * The lounge's ids less the three that exist only for its own single-breasted front —
  * FW, the front edge at the waist, FR, where its cutaway starts rounding, and RD, where
  * its traced front edge rejoins the hem. The hacking's 41 *is* at the waist, so FW would
  * be 41 twice; and its bottom and front are **one** traced run from F round to 41, so
@@ -506,6 +506,13 @@ export const HACKING_POINTS: readonly PointDef[] = variantDefs<
         resolve: (c) => at(c.p('23').x - 0.55, c.p('2').y),
       },
       {
+        id: '40',
+        part: 'forepart',
+        book: '40 from 24 is ⅙ scale less ¾".',
+        reading: 'On the vertical below 24, using the working scale as in the lounge. Diagram 19 moves H to ¾in behind this point.',
+        resolve: (c) => down(c.p('24'), c.d.workingScale / 6 - 0.75),
+      },
+      {
         id: 'H',
         part: 'forepart',
         book: '40 from 24 is ⅙ scale less ¾"; H from 40 is ¾". Connect H and 24; place angle of square at H and draw a guide line for shaping the gorge.',
@@ -598,7 +605,7 @@ export function underArmDart(p: HackingPoints): { tipUp: Point; tipDown: Point; 
     tipUp: at(x, p['1'].y - UNDER_ARM_DART_BELOW_CHEST),
     tipDown: at(x, onMouth(p, x)),
     belly: p['38'],
-    width: Math.abs(p['30'].x - p['E'].x),
+    width: underArmWidth(p['30'].x - p['E'].x),
   };
 }
 

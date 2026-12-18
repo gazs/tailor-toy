@@ -9,6 +9,8 @@
  * The viewer can stop early for a preview. The full solve keeps all hinge couplings.
  */
 
+import { HALF_CLOTH } from './clothThickness';
+import { crownWindows, type SeamBend } from './seamBending';
 import { collarContact, type Contact } from './collarContact';
 import { PatternFitting } from './patternFitting';
 import type { SewingCache } from './sewingCache';
@@ -25,6 +27,10 @@ export interface NewtonSetup extends DrapeSetup {
   /** Force a backend for comparisons. By default use WASM when available. */
   readonly factorBackend?: 'typescript' | 'wasm';
   readonly sharedTrouserForm?: boolean;
+  /** Press fraction per crease edge, from ordinary cloth to a full crease. */
+  readonly creaseStrength?: Float32Array;
+  /** Front and rear brace ends linked by one shoulder web. */
+  readonly bracePairs?: readonly (readonly [number, number])[];
   readonly figureInput?: import('./customFigure').FigureInput;
   readonly underlayers?: import('./layers').Shell[];
   /** The form's signed distance at (x, y, z), metres, negative inside. */
@@ -33,7 +39,15 @@ export interface NewtonSetup extends DrapeSetup {
   readonly settle?: boolean;
   /** Also sample form contact between vertices in faces touching these stitches. */
   readonly formEdgeSeeds?: readonly number[];
-  readonly seamBending?: readonly import('./seamBending').SeamBend[];
+  /** Compressed interlining between cloth and padded stand, metres per vertex. */
+  readonly formLoft?: Float32Array;
+  /** Symmetric increment to the inverse relaxed stretch in paper axes, xx, xy, yy per face. */
+  readonly inverseTakeUp?: Float32Array;
+  /** Relaxed tape length divided by paper length, indexed by body panel. */
+  readonly stayScale?: readonly number[];
+  /** Ordered body-side stitch vertices. */
+  readonly stayedEdges?: readonly (readonly number[])[];
+  readonly seamBending?: readonly SeamBend[];
   /** Temporary dressing guides. Depths in metres, NaN off the torso. */
   readonly support?: {
     readonly ventTacks?: readonly (readonly [number, number])[];
@@ -48,21 +62,34 @@ export interface NewtonSetup extends DrapeSetup {
   readonly pleatOf?: Uint8Array;
   /** Inner front, its lapel, outer front, its lapel, from 1 to 4. Zero elsewhere. */
   readonly frontLayer?: Uint8Array;
-  /** Negative stand, positive fall. Magnitude 2 for a centre-seamed collar, 1 otherwise. Zero on the roll and elsewhere. */
+  /** Negative stand, positive fall. Magnitude 2 near the nape of a centre-seamed collar, 1 elsewhere. Zero on the roll and elsewhere. */
   readonly collarLayer?: Int8Array;
-  /** Both lips of the shoulder seams beneath the lounge collar. */
+  /** Both lips of the neck seam, guided only while dressing. */
+  readonly neckline?: readonly number[];
+  /** Elastic limit on opening the shaped stand. Span in metres, spring in N/m. */
+  readonly collarSet?: readonly { a: number; b: number; span: number; stiffness: number; diagonal?: boolean }[];
+  readonly collarStrips?: readonly { vertices: readonly number[]; width: number; fold: boolean }[];
+  /** Both lips of the shoulder seams beneath the turned collar. */
   readonly collarShoulders?: readonly number[];
+  /** Keep the free fall above the shoulder as the separate gorge closes. */
+  readonly collarOverShoulders?: boolean;
   /** Vertices reinforced by the facing when the lapel or collar turns. */
   readonly faced?: Uint8Array;
   /** Reference surface for pad-stitched hinge angles, independent of stretch. */
-  readonly lapelShape?: Float64Array;
+  readonly paddedShape?: Float64Array;
   /** Local target bend in radians. Zero outside a lapel. */
   readonly rollAngle?: Float32Array;
+  /** Unpressed break-line vertices use ordinary panel bending. */
+  readonly freeRoll?: Uint8Array;
   /** A second ply cut and pad-stitched to these triangles. */
   /** Fused before sewing, so the reinforcement resists wrinkles from the first step. */
   readonly fused?: boolean;
   readonly sleevePress?: Float32Array;
   readonly facingFaces?: Uint8Array;
+  /** Extra cloth layers, weighted by the fraction of each triangle covered. */
+  readonly extraPlies?: Float32Array;
+  /** Canvas mass per unit cut area, kg/m² per triangle. */
+  readonly interliningDensity?: Float32Array;
 }
 
 /**
@@ -102,8 +129,6 @@ const PREVIEW_COMPRESSION = 1e-5;
  */
 const PREVIEW_DROP = 1e-6;
 const PREVIEW_SECOND_DROP = 1e-5;
-/** Half a worsted's thickness, metres: where the cloth's middle rests off the form (as `solver.ts`). */
-const HALF_CLOTH = 0.0003;
 /** The form's push, N/m³: times a vertex's area, the spring holding it out of the form. */
 const FORM_STIFFNESS = 1e7;
 /** Cloth on the form. */
@@ -114,6 +139,9 @@ const FRICTION_SPEED = 0.01;
 const PIN_STIFFNESS = 20;
 /** Temporary smoothing pressure per metre of lift, N/m³. */
 const CHEST_SUPPORT = 40000;
+// A single row of stitches carries the smoothing load on the neck.
+// Estimated relative to the pressure distributed across the chest.
+const NECK_SUPPORT_RATIO = 40;
 // Temporary, softer than the form. Calibrated against underarm crossings
 // during the initial long sewing step on the two-piece lounge sleeve.
 const SLEEVE_DIVIDER = 0.08 * FORM_STIFFNESS;
@@ -251,11 +279,18 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const dinv = new Float64Array(4 * F); // Dm⁻¹ row-major: [d00, d01, d10, d11], f_c = (x1−x0)·d0c + (x2−x0)·d1c
   const weight = new Float64Array(F);
   const area = new Float64Array(n);
-  const facingArea = setup.facingFaces && new Float64Array(n);
+  const extraArea = (setup.facingFaces || setup.extraPlies) && new Float64Array(n);
   const mass = new Float64Array(n);
+  const interliningMass = setup.interliningDensity && new Float64Array(n);
+  function updateMass(density: number) {
+    for (let v = 0; v < n; v++) {
+      mass[v] = (area[v]! + (extraArea?.[v] ?? 0)) * density + (interliningMass?.[v] ?? 0);
+    }
+  }
   function updateFaces() {
     area.fill(0);
-    facingArea?.fill(0);
+    extraArea?.fill(0);
+    interliningMass?.fill(0);
     for (let f = 0; f < F; f += 1) {
       const [a, b, c] = [faces[3 * f]!, faces[3 * f + 1]!, faces[3 * f + 2]!];
       const [ux, uy] = [rest[2 * b]! - rest[2 * a]!, rest[2 * b + 1]! - rest[2 * a + 1]!];
@@ -265,7 +300,16 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // and cloth rotation R, (R D)⁻¹ = D⁻¹ Rᵀ. Keep the paper coordinates
       // for fitting and pressing. Translation and bar matching drop out.
       const rotation = setup.grainRotation?.[setup.panelOf[a]!];
-      if (rotation && rotation[1] !== 0) {
+      const take = setup.inverseTakeUp;
+      if (take && (take[3*f] || take[3*f+2])) {
+        // Dm⁻¹ (I + take) Rᵀ. The physical area below still uses the cut.
+        const xx = 1 + take[3*f]!, xy = take[3*f+1]!, yy = 1 + take[3*f+2]!;
+        const [c0, s0] = rotation ?? [1, 0];
+        const a0 = xx*c0 - xy*s0, a1 = xx*s0 + xy*c0;
+        const b0 = xy*c0 - yy*s0, b1 = xy*s0 + yy*c0;
+        dinv.set([(vy*a0 - vx*b0)/det, (vy*a1 - vx*b1)/det,
+          (ux*b0 - uy*a0)/det, (ux*b1 - uy*a1)/det], 4*f);
+      } else if (rotation && rotation[1] !== 0) {
         const [cos, sin] = rotation;
         dinv.set([(vy * cos + vx * sin) / det, (vy * sin - vx * cos) / det,
           (-uy * cos - ux * sin) / det, (ux * cos - uy * sin) / det], 4 * f);
@@ -275,12 +319,15 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       const A = Math.abs(det) / 2;
       // With coincident stitch nodes the two membrane energies add.
       // Contact sees one exterior. Bending already includes the facing.
-      const faced = setup.facingFaces?.[f];
-      weight[f] = A * (setup.faceStiffness?.[f] ?? 1) * (faced ? 2 : 1);
-      if (faced && facingArea) for (const v of [a, b, c]) facingArea[v] = facingArea[v]! + A / 3;
-      for (const v of [a, b, c]) area[v] = area[v]! + A / 3;
+      const extra = (setup.facingFaces?.[f] ? 1 : 0) + (setup.extraPlies?.[f] ?? 0);
+      weight[f] = A * (setup.faceStiffness?.[f] ?? 1) * (1 + extra);
+      if (extra && extraArea) for (const v of [a, b, c]) extraArea[v] = extraArea[v]! + extra * A / 3;
+      for (const v of [a, b, c]) {
+        area[v]! += A / 3;
+        if (interliningMass) interliningMass[v]! += setup.interliningDensity![f]! * A / 3;
+      }
     }
-    for (let v = 0; v < n; v++) mass[v] = (area[v]! + (facingArea?.[v] ?? 0)) * cloth.density;
+    updateMass(cloth.density);
   }
   updateFaces();
 
@@ -332,8 +379,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     Math.abs((rest[2 * b]! - rest[2 * a]!) * (rest[2 * c + 1]! - rest[2 * a + 1]!) - (rest[2 * c]! - rest[2 * a]!) * (rest[2 * b + 1]! - rest[2 * a + 1]!)) / 2;
   const hingeWeight = new Float64Array(H);
   const hingeRest = new Float64Array(H);
-  const crease = new Set(setup.creaseEdges.map(([a, b]) => edgeKey(a, b)));
-  const fold = new Set((setup.foldEdges ?? []).map(([a, b]) => edgeKey(a, b)));
+  const crease = new Map(setup.creaseEdges.map(([a, b], i) => [edgeKey(a, b), setup.creaseStrength?.[i] ?? 1]));
+  const fold = new Set((setup.foldEdges ?? [])
+    .filter(([a, b]) => !setup.freeRoll?.[a] && !setup.freeRoll?.[b])
+    .map(([a, b]) => edgeKey(a, b)));
   const X = Float64Array.from(setup.start);
   const foldHinges: number[] = [];
   const facedHinges: [number, number][] = [];
@@ -377,11 +426,13 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     if (!setup.fused && bending !== 1 && !fold.has(key) && !crease.has(key) && setup.faced?.[x2] && setup.faced[x3]) {
       facedHinges.push([h, bending]);
     } else reinforce(h, bending);
-    if (!crease.has(key)) continue;
-    // Pressed flat, on the side it already bends to where it starts.
+    const press = crease.get(key);
+    if (!press) continue;
+    // Release both the rest angle and the extra stiffness. A softened
+    // hinge with the full fold angle would still pinch the upper thigh.
     const sign = Math.sign(dihedral(X, x0, x1, x2, x3, null)) || 1;
-    hingeRest[h] = (sign * FOLD_ANGLE * Math.PI) / 180;
-    reinforce(h, cloth.creaseStiffness);
+    hingeRest[h] = (sign * FOLD_ANGLE * Math.PI) / 180 * press;
+    reinforce(h, 1 + press * (cloth.creaseStiffness - 1));
   }
 
   const stitches = Uint32Array.from(setup.stitches.flat());
@@ -403,12 +454,14 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     if (depth !== undefined && Number.isFinite(depth)) pinTarget[3 * v + 2] = depth;
   }
   const pinStiffness = new Float64Array(n);
+  const freeLength = new Float64Array(n);
 
   // In preview only stiff hinges need an explicit coupling between the opposite
   // vertices. The other five pairs already belong to the two faces.
   const coupled = new Uint8Array(H);
   const basting = setup.support?.ventBasting ?? [];
-  const links = [...stitches, ...ties];
+  const links = [...stitches, ...ties, ...(setup.bracePairs ?? []).flat()];
+  for (const { a, b } of setup.collarSet ?? []) links.push(a, b);
   for (const [a, b] of basting) links.push(a, b);
   for (let h = 0; h < H; h += 1) {
     const key = edgeKey(hinges[4 * h + 2]!, hinges[4 * h + 3]!);
@@ -425,8 +478,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   // Each allowance follows its own uninterrupted stitch run. Only the
   // outer pair of a triple needs a new link on a contiguous boundary.
   const strips: { a: number; b: number; c: number; width: number }[] = [];
-  for (const { pairs, stripWidth, stripLip } of setup.seamBending ?? []) {
-    if (!stripWidth) continue;
+  function addStrip({ pairs, stripWidth, stripLip }: Pick<SeamBend, 'pairs' | 'stripWidth' | 'stripLip'>) {
+    if (!stripWidth) return;
     for (const lip of [0, 1] as const) {
       if (stripLip !== undefined && stripLip !== lip) continue;
       for (let i = 1; i + 1 < pairs.length; i++) {
@@ -437,9 +490,28 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       }
     }
   }
+  setup.seamBending?.forEach(addStrip);
+  // Let the collar clear the lapels before engaging its canvas.
+  const beforeTurn = strips.length;
+  for (const { vertices, width, fold: onFold } of setup.collarStrips ?? []) {
+    // Fold edges are internal to the panel, so they never appear in
+    // the boundary map. Require consecutive edges of the same kind.
+    const edges = onFold ? fold : edgeFace;
+    for (let i = 1; i + 1 < vertices.length; i++) {
+      const a = vertices[i - 1]!, b = vertices[i]!, c = vertices[i + 1]!;
+      if (a === c || !edges.has(edgeKey(a, b)) || !edges.has(edgeKey(b, c))) continue;
+      links.push(a, c);
+      strips.push({ a, b, c, width });
+    }
+  }
+  const curves = crownWindows(setup.seamBending ?? [], (a, b) => edgeFace.has(edgeKey(a, b)));
+  for (const { ids } of curves) links.push(ids[0]!, ids[2]!, ids[0]!, ids[3]!, ids[1]!, ids[3]!);
   const edges = Uint32Array.from(links);
   const lease = cache?.acquire(n, faces, edges, H, setup.factorBackend, setup.settle);
   const matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend, setup.settle);
+  for (const { ids, slots } of curves) {
+    for (let i = 1; i < 4; i++) for (let j = 0; j < i; j++) slots.push(matrix.slot(ids[i]!, ids[j]!));
+  }
   let released = false;
   // Lower triangle of vertex pairs in assembly order. Skip the absent
   // opposite pair (row 1, column 0) for plain hinges.
@@ -476,7 +548,35 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const faceSlots = lowerPairs(faces, 3);
   const hingeSlots = lowerPairs(hinges, 4);
   const bastingSlots = basting.map(([a, b]) => matrix.slot(a, b));
+  const stays: { a: number; b: number; length: number; aa: number; ab: number; bb: number }[] = [];
+  const stayed = new Set<string>();
+  for (const run of setup.stayedEdges ?? []) {
+    for (let i = 1; i < run.length; i++) {
+      const a = run[i - 1]!, b = run[i]!, key = edgeKey(a, b);
+      if (!edgeFace.has(key) || stayed.has(key)) continue;
+      stayed.add(key);
+      const length = restLength(a, b) * (setup.stayScale?.[setup.panelOf[a]!] ?? 1);
+      stays.push({ a, b, length, aa: matrix.slot(a, a), ab: matrix.slot(a, b), bb: matrix.slot(b, b) });
+    }
+  }
+  const tangent = new Float64Array(3);
+  const strapEnds = new Set(setup.bracePairs?.flat());
+  const straps = setup.bracePairs?.map(([a,b]) => ({ a, b, aa:matrix.slot(a,a), ab:matrix.slot(a,b), bb:matrix.slot(b,b) }));
+  const strapGradient = new Float64Array(6);
+  function stretch(p: Float64Array, v: number, offset: number) {
+    for (let j=0; j<3; j++) strapGradient[offset+j] = p[3*v+j]! - pinTarget[3*v+j]!;
+    const length = Math.hypot(strapGradient[offset]!,strapGradient[offset+1]!,strapGradient[offset+2]!);
+    if (length) for (let j=0; j<3; j++) strapGradient[offset+j]! /= length;
+    return length - freeLength[v]!;
+  }
   const stitchSlots = Int32Array.from({ length: S }, (_, q) => matrix.slot(stitches[2 * q]!, stitches[2 * q + 1]!));
+  const collarSet = setup.collarSet?.map(s => ({ ...s, slot: matrix.slot(s.a, s.b) }));
+  // A long stand loads the back neck through the diagonals. Limit
+  // compression there without changing clearance or adding attraction.
+  const loadedNeck = collarSet?.some(s => s.diagonal) ? new Set(setup.neckline) : undefined;
+  function formStiffness(v: number) {
+    return (turned && loadedNeck?.has(v) ? 8 : 1) * FORM_STIFFNESS * area[v]!;
+  }
   const tieSlots = Int32Array.from({ length: B }, (_, q) => matrix.slot(ties[2 * q]!, ties[2 * q + 1]!));
 
   // Cloth near itself by construction is not contact: each vertex's two rings over faces and
@@ -495,7 +595,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   /** This step's contacts: vertex, triangle's three, their weights on the plane, and its normal toward the vertex. */
   const contacts: Contact[] = [];
   const collarEdges = setup.collarShoulders && setup.collarLayer
-    ? collarContact(faces, setup.collarLayer, setup.collarShoulders, CONTACT_GAP)
+    ? collarContact(faces, setup.collarLayer, setup.collarShoulders, CONTACT_GAP, setup.collarOverShoulders ? setup.frontLayer : undefined)
     : undefined;
   // The lounge stand and fall both carry reinforcement. The kernel uses
   // this thickness for collar and pleat stacks only; pleats keep theirs.
@@ -548,6 +648,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     out[i + 2] = (distance(x, y, z + e) - distance(x, y, z - e)) / (2 * e);
   }
 
+  // Store effective distance so projection, friction, deferred probes and
+  // both energy backends all see the same contact surface.
+  function clothDistance(v: number, x: number, y: number, z: number) {
+    return distance(x, y, z) - (setup.formLoft?.[v] ?? 0);
+  }
+
   function probe(P: Float64Array, withNormal: boolean, project = false): void {
     if (P === X && samplesAtX === 'complete') return;
     const reuse = P === X && samplesAtX === 'distances';
@@ -555,7 +661,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     for (let v = 0; v < n; v += 1) {
       const i = 3 * v;
       const x = P[i]!, y = P[i + 1]!, z = P[i + 2]!;
-      const d = reuse ? dist[v]! : distance(x, y, z);
+      const d = reuse ? dist[v]! : clothDistance(v, x, y, z);
       dist[v] = d;
       if (withNormal && d < HALF_CLOTH) formGradient(i, x, y, z);
       // A full trial can hit a new part of the form absent from the
@@ -569,7 +675,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       P[i] = x - r * gx;
       P[i + 1] = y - r * gy;
       P[i + 2] = z - r * gz;
-      dist[v] = distance(P[i]!, P[i + 1]!, P[i + 2]!);
+      dist[v] = clothDistance(v, P[i]!, P[i + 1]!, P[i + 2]!);
     }
   }
 
@@ -603,7 +709,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // first. A deferred vertex contributes zero penalty to the lower bound.
       for (let v = 0; v < n; v++) {
         const i = 3 * v;
-        dist[v] = dist[v]! < HALF_CLOTH ? distance(P[i]!, P[i + 1]!, P[i + 2]!) : Infinity;
+        dist[v] = dist[v]! < HALF_CLOTH ? clothDistance(v, P[i]!, P[i + 1]!, P[i + 2]!) : Infinity;
       }
     } else probe(P, derivatives, project);
     let E = vertexEnergy(P, ph, derivatives, assemble);
@@ -636,7 +742,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       for (let v = 0; v < n; v++) {
         if (dist[v] !== Infinity) continue;
         const i = 3 * v;
-        dist[v] = distance(P[i]!, P[i + 1]!, P[i + 2]!);
+        dist[v] = clothDistance(v, P[i]!, P[i + 1]!, P[i + 2]!);
         if (dist[v]! < HALF_CLOTH) newContact = true;
       }
       if (newContact) {
@@ -655,6 +761,43 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
 
   function vertexEnergy(P: Float64Array, ph: Phase, derivatives: boolean, assemble: boolean): number {
     let E = 0;
+    // Smooth the sewn neckline onto the form while the shoulders load.
+    // Work along the local normal so the seam can slide around the neck.
+    // Leave 2 mm for the seam and release with the temporary chest guide.
+    // A line-search trial may defer the ordinary contact distance above.
+    if (turned && ph.guide && setup.neckline) for (const v of setup.neckline) {
+      const i = 3 * v, x = P[i]!, y = P[i+1]!, z = P[i+2]!;
+      const lift = clothDistance(v, x, y, z) - 0.002;
+      if (lift <= 0) continue;
+      const k = ph.guide * NECK_SUPPORT_RATIO * area[v]!;
+      E += 0.5 * k * lift * lift;
+      if (!derivatives) continue;
+      formGradient(i, x, y, z);
+      for (let a = 0; a < 3; a++) {
+        grad[i+a] = grad[i+a]! + k * lift * normal[i+a]!;
+        if (assemble) for (let b = 0; b <= a; b++) matrix.addDiagonal(v, a, b, k * normal[i+a]! * normal[i+b]!);
+      }
+    }
+    // Split the rigidity between a gripping shoulder and free slip.
+    // With slip, a change at either end changes the length of the whole
+    // run. Its fixed contact arc cancels between fitted and current lengths.
+    if (straps) for (const {a,b,aa,ab,bb} of straps) {
+      if (!freeLength[a] || !freeLength[b]) continue;
+      const extension = stretch(P,a,0) + stretch(P,b,3);
+      if (extension <= 0) continue;
+      const k = .25 * pinStiffness[a]!;
+      E += .5 * k * extension * extension;
+      if (!derivatives) continue;
+      for (let j=0; j<3; j++) {
+        grad[3*a+j]! += k * extension * strapGradient[j]!;
+        grad[3*b+j]! += k * extension * strapGradient[3+j]!;
+      }
+      if (assemble) {
+        matrix.addOuter(aa,strapGradient,0,0,k);
+        matrix.addOuter(ab,strapGradient,0,3,k);
+        matrix.addOuter(bb,strapGradient,3,3,k);
+      }
+    }
     const ih2 = 1 / (ph.h * ph.h);
     for (let v = 0; v < n; v += 1) {
       const m = mass[v]!;
@@ -672,7 +815,25 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
           }
         }
       }
-      const kPin = pinStiffness[v]! + (sewPin[v] ? ph.pin : 0);
+      const span = freeLength[v]!;
+      const kPin = span ? 0 : pinStiffness[v]! + (sewPin[v] ? ph.pin : 0);
+      if (span) {
+        // Elastic brace end. The transverse stiffness comes only from
+        // tension. Include the exact tangent so a taut strap can swing.
+        for (let j = 0; j < 3; j++) tangent[j] = P[3*v+j]! - pinTarget[3*v+j]!;
+        const length = Math.hypot(tangent[0]!, tangent[1]!, tangent[2]!);
+        if (length > span) {
+          const k = pinStiffness[v]! * (strapEnds.has(v) ? .5 : 1), transverse = k * (length - span) / length;
+          E += 0.5 * k * (length - span) ** 2;
+          if (derivatives) for (let a = 0; a < 3; a++) {
+            grad[3*v+a]! += transverse * tangent[a]!;
+            if (assemble) for (let b = 0; b <= a; b++) {
+              matrix.addDiagonal(v, a, b, (a === b ? transverse : 0) +
+                (k - transverse) * tangent[a]! * tangent[b]! / (length * length));
+            }
+          }
+        }
+      }
       if (assemble) matrix.addIdentity(v, m * ih2 + kPin);
       for (let k = 0; k < 3; k += 1) {
         const i = 3 * v + k;
@@ -690,7 +851,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // The form.
       const gap = dist[v]! - HALF_CLOTH;
       if (gap < 0) {
-        const k = FORM_STIFFNESS * area[v]!;
+        const k = formStiffness(v);
         E += 0.5 * k * gap * gap;
         if (derivatives) {
           for (let a = 0; a < 3; a += 1) {
@@ -737,16 +898,62 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       const i = 3 * v;
       const gap = P[i]! - divider.limit[v]!;
       if (sign * gap >= 0) continue;
-      const k = SLEEVE_DIVIDER * area[v]!;
+      const k = (stays.length ? 4 : 1) * SLEEVE_DIVIDER * area[v]!;
       E += 0.5 * k * gap * gap;
       if (derivatives) {
         grad[i] = grad[i]! + k * gap;
         if (assemble) matrix.addDiagonal(v, 0, 0, k);
       }
     }
+    // Stay tape resists length changes along the edge only. Its Gauss–Newton
+    // term leaves the edge free to rotate and follow the shoulder.
+    for (const { a, b, length: l, aa, ab, bb } of stays) {
+      const k = 1500 / l; // trial axial rigidity EA in newtons
+      for (let j = 0; j < 3; j++) tangent[j] = P[3 * a + j]! - P[3 * b + j]!;
+      const length = Math.hypot(tangent[0]!, tangent[1]!, tangent[2]!);
+      const extension = length - l;
+      E += 0.5 * k * extension * extension;
+      if (!derivatives || !length) continue;
+      for (let j = 0; j < 3; j++) {
+        tangent[j]! /= length;
+        const g = k * extension * tangent[j]!;
+        grad[3 * a + j]! += g;
+        grad[3 * b + j]! -= g;
+      }
+      if (assemble) {
+        matrix.addOuter(aa, tangent, 0, 0, k);
+        matrix.addOuter(ab, tangent, 0, 0, -k);
+        matrix.addOuter(bb, tangent, 0, 0, k);
+      }
+    }
+    // Two successive differences of unit tangents, with the stitched
+    // spacing set by the stayed armhole. Use a 1 inch smoothing length.
+    for (const { ids, body, slots } of curves) {
+      const l = restLength(...body[0]!), m = restLength(...body[1]!), r = restLength(...body[2]!);
+      if (Math.min(l, m, r) < 1e-9) continue;
+      const f = 2 / (l+m), g = 2 / (m+r);
+      const w = [f/l, -f/l - (f+g)/m, (f+g)/m + g/r, -g/r];
+      // Two quarter-inch allowances. The multiplier is fitted to the
+      // drape, separate from the ordinary bending rigidity of the roll.
+      const k = cloth.bend * 0.0127 * 300 * 0.0254 ** 2 / m;
+      if (assemble) {
+        let s = 0;
+        for (let u = 1; u < 4; u++) for (let v = 0; v < u; v++) {
+          matrix.addSpring(ids[u]!, ids[v]!, slots[s++]!, -k*w[u]!*w[v]!);
+        }
+      }
+      for (let j = 0; j < 3; j++) {
+        let d = 0;
+        for (let i = 0; i < 4; i++) d += P[3*ids[i]! + j]! * w[i]!;
+        E += 0.5*k*d*d;
+        if (derivatives) for (let i = 0; i < 4; i++) grad[3*ids[i]! + j]! += k*d*w[i]!;
+      }
+    }
     // Integrate squared change of tangent along a nearly inextensible
     // strip. Use current paper lengths so pattern edits also update curvature.
-    for (const { a, b, c, width, ab, bc, ac } of allowances) {
+    const activeStrips = turned ? allowances.length : beforeTurn;
+    for (let strip = 0; strip < activeStrips; strip++) {
+      const { a, b, c, width, ab, bc, ac } = allowances[strip]!;
       const l = restLength(a, b), r = restLength(b, c);
       if (l < 1e-9 || r < 1e-9) continue;
       const k = cloth.bend * width * 2 / (l + r);
@@ -773,7 +980,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     for (const { a, b, aa, ab, bb } of formEdges) {
       const u = 3 * a, v = 3 * b;
       const x = (P[u]! + P[v]!) / 2, y = (P[u + 1]! + P[v + 1]!) / 2, z = (P[u + 2]! + P[v + 2]!) / 2;
-      const gap = distance(x, y, z) - HALF_CLOTH;
+      const loft = setup.formLoft ? (setup.formLoft[a]! + setup.formLoft[b]!) / 2 : 0;
+      const gap = distance(x, y, z) - HALF_CLOTH - loft;
       if (gap >= 0) continue;
       const k = FORM_STIFFNESS * (area[a]! + area[b]!) / 4;
       E += 0.5 * k * gap * gap;
@@ -788,6 +996,23 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         matrix.addOuter(aa, edgeGradient, 0, 0, k / 4);
         matrix.addOuter(ab, edgeGradient, 0, 0, k / 4);
         matrix.addOuter(bb, edgeGradient, 0, 0, k / 4);
+      }
+    }
+    // The shaped stand resists opening. Apply equal and opposite loads
+    // to the cloth, with no attachment to the form or prescribed height.
+    // As for button ties, bound the tangent stiffness by the axial one.
+    if (turned && collarSet) for (const { a, b, span, stiffness, slot } of collarSet) {
+      for (let j = 0; j < 3; j++) tangent[j] = P[3*a+j]! - P[3*b+j]!;
+      const length = Math.hypot(tangent[0]!, tangent[1]!, tangent[2]!);
+      if (length <= span) continue;
+      const tension = stiffness * (length - span);
+      E += 0.5 * tension * (length - span);
+      if (!derivatives) continue;
+      if (assemble) matrix.addSpring(a, b, slot, stiffness);
+      for (let j = 0; j < 3; j++) {
+        const g = tension * tangent[j]! / length;
+        grad[3*a+j]! += g;
+        grad[3*b+j]! -= g;
       }
     }
     // Stitches.
@@ -1182,7 +1407,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     const preview = setup.settle && steps * h >= sew;
     const ph: Phase = {
       h,
-      divide: !!setup.support?.divider && steps * h < sew,
+      // The stayed scye can pull the undersleeve through the body
+      // as gravity comes on. Keep the temporary guide through loading,
+      // then let go before judging the drape.
+      divide: !!setup.support?.divider && steps * h < sew + (stays.length ? 1.5 * release : 0),
       guide: setup.support ? CHEST_SUPPORT * (1 - smooth(sew + release, sew + 2 * release, t)) : 0,
       g: GRAVITY * smooth(sew, sew + release, t),
       stitch: S || B ? cloth.stitch * smooth(0, 0.5, t) : 0,
@@ -1241,7 +1469,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     probe(X, true);
     for (let v = 0; v < n; v += 1) {
       const gap = dist[v]! - HALF_CLOTH;
-      lagForce[v] = gap < 0 ? -FORM_STIFFNESS * area[v]! * gap : 0;
+      lagForce[v] = gap < 0 ? -formStiffness(v) * gap : 0;
       if (gap < 0) {
         const length = Math.hypot(normal[3 * v]!, normal[3 * v + 1]!, normal[3 * v + 2]!);
         lagForce[v] = lagForce[v]! * length;
@@ -1362,16 +1590,17 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         hingesChanged = true;
       }
       if (density !== cloth.density) {
-        for (let v = 0; v < n; v++) mass[v] = (area[v]! + (facingArea?.[v] ?? 0)) * density;
+        updateMass(density);
       }
       cloth = { ...cloth, density, mu, lm, threads, bend };
       resumePreview();
     },
-    pin(vertices, targets, stiffness) {
+    pin(vertices, targets, stiffness, slackLengths) {
       stationary = false;
       vertices.forEach((v, k) => {
         // Moving a pin target changes only the right-hand side.
-        if (sewPin[v] || pinStiffness[v] !== stiffness) factorPhase = undefined;
+        if (sewPin[v] || pinStiffness[v] !== stiffness || freeLength[v] || slackLengths) factorPhase = undefined;
+        freeLength[v] = slackLengths?.[k] ?? 0;
         sewPin[v] = 0;
         pinStiffness[v] = stiffness;
         for (let c = 0; c < 3; c += 1) pinTarget[3 * v + c] = targets[3 * k + c]!;
@@ -1404,12 +1633,13 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         reinforce(h, FOLD_STIFFNESS);
       }
       foldHinges.length = 0;
-      // A pad-stitched facing supports the roll once turned.
+      // The stand can be reinforced too, but only the fall is padded.
+      const onPadding = (v: number) => setup.faced?.[v] && (setup.collarLayer?.[v] ?? 0) >= 0;
       for (const [h, bending] of facedHinges) {
         reinforce(h, bending);
         const [a, b, c, d] = [hinges[4 * h]!, hinges[4 * h + 1]!, hinges[4 * h + 2]!, hinges[4 * h + 3]!];
-        if (setup.lapelShape && setup.rollAngle?.[a] && setup.rollAngle[b] && setup.rollAngle[c] && setup.rollAngle[d]) {
-          hingeRest[h] = dihedral(setup.lapelShape, a, b, c, d, null);
+        if (setup.paddedShape && onPadding(a) && onPadding(b) && onPadding(c) && onPadding(d)) {
+          hingeRest[h] = dihedral(setup.paddedShape, a, b, c, d, null);
         }
       }
       facedHinges.length = 0;
@@ -1434,7 +1664,7 @@ export type ToWorker =
   | { type: 'adjustPattern'; rest: Float64Array }
   | { type: 'adjustCloth'; material: Material }
   | { type: 'step' }
-  | { type: 'pin'; vertices: readonly number[]; targets: Float32Array; stiffness: number }
+  | { type: 'pin'; vertices: readonly number[]; targets: Float32Array; stiffness: number; slackLengths?: Float32Array }
   | { type: 'turn'; positions: Float32Array; sides?: Int8Array }
   | { type: 'positions' | 'stepAndPositions' };
 /** Each command gets a positions result or a ready acknowledgement after any frames. */
@@ -1517,7 +1747,7 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
     },
     adjustFigure: (input) => post({ type: 'adjustFigure', input }),
     adjustCloth: (material) => post({ type: 'adjustCloth', material }),
-    pin: (vertices, targets, stiffness) => post({ type: 'pin', vertices, targets, stiffness }),
+    pin: (vertices, targets, stiffness, slackLengths) => post({ type: 'pin', vertices, targets, stiffness, ...(slackLengths && { slackLengths }) }),
     turn: (positions, sides) => post({ type: 'turn', positions, ...(sides === undefined ? {} : { sides }) }),
     positions: () => requestPositions('positions'),
     stepAndPositions: () => requestPositions('stepAndPositions'),

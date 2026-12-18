@@ -73,7 +73,7 @@ scope.onmessage = ({ data: m }) => {
     drape!.step();
   } else if (m.type === 'pin') {
     sewing.change(m);
-    drape!.pin(m.vertices, m.targets, m.stiffness);
+    drape!.pin(m.vertices, m.targets, m.stiffness, m.slackLengths);
   } else if (m.type === 'turn') {
     sewing.change(m);
     drape!.turn!(m.positions, m.sides);

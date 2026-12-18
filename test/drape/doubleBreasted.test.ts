@@ -9,12 +9,13 @@ describe.each([
   ['mtoc-db-dinner-jacket', 1],
   ['mtoc-shawl-dinner-jacket', 1],
   ['mtoc-reefer-jacket', 1],
+  ['tc-db-reefer-jacket', 1],
   ['mtoc-db-overcoat', 2],
 ] as const)('%s', (key, working) => {
   it('canvasses both chests and gives each lapel a rounded roll opening towards the gorge', () => {
     const g = drapeGarment(key);
     const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-    const { lapelShape, rollAngle } = jacketLayers(m);
+    const { paddedShape, rollAngle } = jacketLayers(m);
     expect(g.canvas?.piece).toBe('forepart');
     for (const { on, side, across } of foldSides(m)) {
       const panel = m.panelOf[on[0]!]!;
@@ -27,8 +28,8 @@ describe.each([
       expect(first).toBeGreaterThan(last);
       expect(first).toBeLessThan(Math.PI);
       expect(last).toBeGreaterThan(Math.PI / 2);
-      expect(on.every((v) => Math.abs(lapelShape![3 * v + 2]!) < 1e-6)).toBe(true);
-      expect(side.some((v) => Math.abs(across(v)) > 1 && lapelShape![3 * v + 2]! < 0)).toBe(true);
+      expect(on.every((v) => Math.abs(paddedShape![3 * v + 2]!) < 1e-6)).toBe(true);
+      expect(side.some((v) => Math.abs(across(v)) > 1 && paddedShape![3 * v + 2]! < 0)).toBe(true);
       const coverage = new Set<number>();
       m.panelOf.forEach((piece, v) => {
         if (piece !== panel || rollAngle![v]) return;
@@ -46,7 +47,7 @@ describe.each([
     expect(pairs).toHaveLength(working + 1);
     const { start } = dress(g.family, mesh, g.form, g.waist);
     const { frontLayer, faced } = jacketLayers(mesh);
-    const [eye, button] = pairs[working - 1]!;
+    const [eye, button] = pairs[0]!;
     const [inside, innerEye] = pairs[working]!;
     expect(mesh.rest[2 * eye]).toBeCloseTo(-mesh.rest[2 * innerEye]!);
     expect(mesh.rest[2 * button]).toBeCloseTo(-mesh.rest[2 * inside]!);
@@ -65,6 +66,20 @@ describe.each([
       expect(faced![a] && faced![b]).toBe(1);
     }
   });
+});
+
+it('keeps the 1938 reefer armhole open alongside its two waist darts', () => {
+  const g = drapeGarment('tc-db-reefer-jacket');
+  for (const label of ['forepart', 'forepart mirrored']) {
+    const panel = g.plan.panels.find(p => p.label === label)!;
+    expect(panel.darts).toHaveLength(2);
+    const armhole = g.plan.seams.filter(s => s.join === 'armhole' && s.a === label);
+    expect(armhole).toHaveLength(2);
+    for (const seam of armhole) {
+      expect(seam.pairs.every(([i]) => panel.darts.every(d => i < d.from || i > d.to))).toBe(true);
+    }
+  }
+  expect(g.buttonMarks?.filter(mark => mark.buttonhole)).toHaveLength(1);
 });
 
 it('restores front order after an outer triangle crosses the underlap', async () => {

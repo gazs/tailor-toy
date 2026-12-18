@@ -2,6 +2,84 @@ import { describe, expect, it } from 'vitest';
 import { createNewtonDrape, dihedral } from '../../src/drape/newton';
 
 describe('newton drape', () => {
+  it('resists opening the stand without anchoring it or prising a narrower collar apart', async () => {
+    async function spread(width: number) {
+      const start = Float32Array.of(.1, 0, 0, .1, .01, 0, .1, 0, .01,
+        .1 + width, 0, 0, .1 + width, .01, 0, .1 + width, 0, .01);
+      const drape = createNewtonDrape({
+        start, rest: Float64Array.of(0, 0, .01, 0, 0, .01, 0, 0, .01, 0, 0, .01),
+        faces: Uint32Array.of(0, 1, 2, 3, 4, 5), panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1),
+        stitches: [], pins: [], creaseEdges: [], distance: () => 1,
+        collarSet: [0, 1, 2].map(a => ({ a, b: a + 3, span: .12, stiffness: 100 })),
+      }, { density: .3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
+      { sew: .2, release: .4 }, .2);
+      try {
+        drape.turn!(start);
+        drape.step();
+        const p = await drape.positions();
+        expect(p[0]! + p[9]!).toBeCloseTo(.2 + width, 5);
+        return p[9]! - p[0]!;
+      } finally {
+        drape.destroy();
+      }
+    }
+    expect(await spread(.15)).toBeCloseTo(.12, 4);
+    expect(await spread(.10)).toBeCloseTo(.10, 5);
+  });
+
+  it('seats the turned neckline along the form normal then releases it under load', async () => {
+    const start = Float32Array.of(.02, 0, 0, .02, .02, 0, .02, 0, .02);
+    const drape = createNewtonDrape({
+      rest: Float64Array.of(0, 0, .02, 0, 0, .02), start,
+      faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
+      stitches: [], pins: [], creaseEdges: [], distance: x => x,
+      neckline: [0, 1, 2],
+      support: { depth: new Float32Array(3).fill(NaN), chest: new Float32Array(3).fill(NaN) },
+    }, { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
+    { sew: .2, release: .4 }, .2);
+    try {
+      // A weak outward spring stands in for the pull from the lapel.
+      drape.pin([0, 1, 2], start.slice(), 1);
+      drape.step();
+      expect((await drape.positions())[0]).toBeCloseTo(.02, 5);
+      drape.turn!(start.slice());
+      drape.step();
+      expect((await drape.positions())[0]).toBeLessThan(.006);
+      for (let i = 0; i < 5; i++) drape.step();
+      expect((await drape.positions())[0]).toBeCloseTo(.02, 4);
+    } finally {
+      drape.destroy();
+    }
+  });
+
+  it('takes up the extra sleeve length on the sleeve when the body edge is stayed', async () => {
+    async function sew(stayedEdges: number[][], stayScale?: number[]) {
+      // A 24 mm cap sewn to a 20 mm armhole, free to move in space.
+      const drape = createNewtonDrape({
+        rest: Float64Array.of(0, 0, .02, 0, 0, .02, 0, 0, .024, 0, 0, -.02),
+        start: Float32Array.of(0, 0, 0, .02, 0, 0, 0, .02, 0, 0, 0, 0, .024, 0, 0, 0, -.02, 0),
+        faces: Uint32Array.of(0, 1, 2, 3, 5, 4), panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1),
+        stitches: [[0, 3], [1, 4]], stayedEdges, ...(stayScale && { stayScale }), pins: [], creaseEdges: [], distance: () => 1,
+      }, { density: 0.3, mu: 30, lm: 6000, threads: 2000, bend: 2e-6, creaseStiffness: 1, stitch: 20000 },
+      { sew: 1, release: 0.2 }, 0.1);
+      try {
+        for (let i = 0; i < 8; i++) drape.step();
+        const p = await drape.positions();
+        return [0, 9].map(i => Math.hypot(...[0, 1, 2].map(j => p[i+j]! - p[i+j+3]!)) * 1000);
+      } finally {
+        drape.destroy();
+      }
+    }
+    const plain = await sew([]);
+    const stayed = await sew([[0, 1]]);
+    const drawn = await sew([[0, 1]], [0.975]);
+    expect(Math.abs(drawn[0]! - 19.5)).toBeLessThan(0.1);
+    expect(plain[0]).toBeGreaterThan(20.1);
+    expect(Math.abs(stayed[0]! - 20)).toBeLessThan(0.05);
+    // Finite stitch compliance leaves a small gap between the two lips.
+    expect(24 - stayed[1]!).toBeGreaterThan(0.9 * (24 - 20));
+  });
+
   it.each(['wasm', 'typescript'] as const)('uses each panel’s grain for thread stretch (%s)', async factorBackend => {
     const paper = Float64Array.of(0, 0, 0.03, 0, 0, 0.02);
     const start = Float32Array.of(0, 0, 0, 0.033, 0, 0, 0.005, 0.019, 0);
@@ -183,4 +261,27 @@ describe('newton drape', () => {
       expect(P[3 * v + 1]! - 1).toBeGreaterThan(0.0003);
     }
   });
+});
+
+it.each(['wasm', 'typescript'] as const)('applies local loft like an offset contact plane (%s)', async factorBackend => {
+  async function press(offset: number, formLoft?: Float32Array) {
+    const drape = createNewtonDrape({
+      factorBackend, rest: Float64Array.of(0, 0, 0.03, 0, 0, 0.02),
+      start: Float32Array.of(0, 0, 0.001, 0.03, 0, 0.001, 0, 0.02, 0.001),
+      faces: Uint32Array.of(0, 1, 2), panelOf: Uint16Array.of(0, 0, 0),
+      stitches: [], pins: [], creaseEdges: [], formEdgeSeeds: [0, 1, 2],
+      ...(formLoft && { formLoft }), distance: (_, __, z) => z - offset,
+    }, { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
+    { sew: 1, release: 0.2 }, 0.001);
+    try {
+      drape.step();
+      return (await drape.positions()).slice();
+    } finally {
+      drape.destroy();
+    }
+  }
+  const loft = new Float32Array(3).fill(0.003);
+  const padded = await press(0, loft);
+  expect(padded[2]).toBeGreaterThan((await press(0))[2]!);
+  expect(padded).toEqual(await press(loft[0]!));
 });

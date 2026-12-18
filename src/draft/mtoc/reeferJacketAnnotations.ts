@@ -103,7 +103,7 @@ function folds(p: ReeferPoints): FoldSpec<ReeferPointId>[] {
  * is usual in this type of jacket"*) is **not** drawn: the plate does not draw it either,
  * and it carries no figure anywhere on the page.
  */
-function pocket(p: ReeferPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: ReeferPoints): readonly (readonly [Point, Point])[] {
   return jettedRun(pocketMouth(p as unknown as JacketPoints), JETS);
 }
 

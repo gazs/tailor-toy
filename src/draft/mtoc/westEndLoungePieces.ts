@@ -119,7 +119,7 @@ export function draftWestEndPieces(
     'back hem': asPath(backHem(p), p['15']),
     'centre back seam': asPath(centreBackSeam(p), p['BSB']),
     'forepart shoulder': asPath(forepartShoulder(p), p['NP']),
-    'front scye': asPath(frontScye(p), p['20']),
+    'front scye': asPath(frontScye(p, t), p['20']),
     'forepart step': forepartStep(p),
     'forepart side seam': asPath(forepartSideSeam(p, t), p['13']),
     'forepart hem': asPath(forepartHem(p), p['23']),

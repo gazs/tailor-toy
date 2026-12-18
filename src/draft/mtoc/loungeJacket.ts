@@ -120,8 +120,8 @@ export type JacketPointId =
   | '21' | '22' | '23' | '24' | '25' | '26' | '27' | '28' | '29' | '30'
   | '31' | '32' | '33' | '34' | '35' | '36' | '37' | '38' | '39' | '40' | '41'
   | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'H' | 'M' | 'N'
-  // Nine ids this repo mints. Four are on the style half of the forepart front — the
-  // book draws them and gives a figure for two, but names none. Three carry the "step"
+  // Eleven ids this repo mints. Seven are on the style half of the forepart front — the
+  // book draws them and gives a figure for two, but names none. SB shapes the scye. Three carry the "step"
   // and the balance mark, which the book describes in words and never letters.
   | 'FW' | 'FR' | 'LB' | 'LN' | 'LP' | 'NP' | 'RD' | 'SB' | 'SE' | 'SS' | 'BM';
 
@@ -496,6 +496,11 @@ export function pocketMouthY(p: JacketPoints, x: number): number {
   return p['37'].y + (x - p['37'].x) * hemSlope(p);
 }
 
+/** Diagram 15, p. 97. Keep the excess for the side seam at 33. */
+export function underArmWidth(surplusAtE: number): number {
+  return Math.min(Math.abs(surplusAtE), 0.75);
+}
+
 /**
  * The under-arm dart: *"Shape the under-arm dart from 20 to the pocket mouth, and take
  * out, a little above the waist line at 38, the amount shown between E and 30."*
@@ -507,15 +512,14 @@ export function pocketMouthY(p: JacketPoints, x: number): number {
  *
  * Its width is `E`→`30`, which is what is left of the front waist after the side seam
  * and the front dart have had theirs — and the book caps it: *"This dart should never be
- * suppressed more than ¾″."* `loungeJacketPieces.ts` enforces the cap, because the note
- * that follows says what to do instead.
+ * suppressed more than ¾″."* The note on p. 97 transfers the excess to B–33.
  */
 export function underArmDart(p: JacketPoints): { tipUp: Point; tipDown: Point; belly: Point; width: number } {
   return {
     tipUp: p['20'],
     tipDown: at(p['20'].x, pocketMouthY(p, p['20'].x)),
     belly: p['38'],
-    width: Math.abs(p['30'].x - p['E'].x),
+    width: underArmWidth(p['30'].x - p['E'].x),
   };
 }
 
@@ -684,7 +688,7 @@ export const JACKET_POINTS: readonly PointDef[] = [
     part: 'back',
     book: '12 from 1 is the x-back measure plus one seam (the centre back seam is sewn in the mark).',
     reading:
-      'The **across-back**, on the chest line. The parenthesis is the whole point, and the book spells the argument out: the x-back is measured on the body, the centre back seam takes a ¼in turning out of the drafted back, so the pattern has to be one seam wider than the body for the finished back to measure the body. 8in on Diagram 15\'s figures (a 7¾in x-back); Diagram 15 draws it 7.79in, a sixth of an inch small as that plate reads across this whole line.',
+      'The **across-back**, on the chest line. The parenthesis is the whole point, and the book spells the argument out: the x-back is measured on the body, the centre back is sewn in the mark, so the single ¼in turning belongs at the scye. 8in on Diagram 15\'s figures (a 7¾in x-back); Diagram 15 draws it 7.79in, about a fifth of an inch small as that plate reads across this whole line.',
     resolve: (c) => right(c.p('1'), c.m.xBack + JACKET_SEAM_ALLOWANCE),
   },
   {
@@ -809,7 +813,7 @@ export const JACKET_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: '22 from 1 is ½ chest measure plus 2¾".',
     reading:
-      'The **centre line** — the front closure — on the chest line, 20¾in from 1. Note *"½ chest **measure**"*, not either scale: this is the one instruction in the draft that names the body measure rather than a scale, and at 36in the three all read 18in. The 2¾in is the whole of the coat\'s chest ease on the half. Drawn 20.75in, exactly.',
+      'The **centre line** — the front closure — on the chest line, 20¾in from 1. Note *"½ chest **measure**"*, not either scale: this is the one instruction in the draft that names the body measure rather than a scale, and at 36in the three all read 18in. The 2¾in includes two ¼in side seam turnings, leaving 2¼in ease on the half. Drawn 20.75in, exactly.',
     resolve: (c) => right(c.p('1'), c.m.chest / 2 + 2.75),
   },
   {
@@ -925,14 +929,14 @@ export const JACKET_POINTS: readonly PointDef[] = [
     id: '30',
     part: 'forepart',
     book: 'Square down from 22 to 30 and 31; this line is referred to as the centre line.',
-    reading: 'The **centre line** at the waist. The front edge is marked 1½in out from here, and the under-arm dart takes out what is left between E and here.',
+    reading: 'The **centre line** at the waist. Square down from 22. Measure the front overlap separately for each style.',
     resolve: (c) => at(c.p('22').x, c.p('2').y),
   },
   {
     id: '31',
     part: 'forepart',
     book: 'Square down from 22 to 30 and 31; this line is referred to as the centre line.',
-    reading: 'The centre line at the bottom line. 35 is 1in below it, and the hem is drawn from there back to F.',
+    reading: 'The centre line at the bottom line. The hem construction starts from the style’s own point 35.',
     resolve: (c) => at(c.p('22').x, c.p('4').y),
   },
   {
@@ -948,7 +952,7 @@ export const JACKET_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: 'E from 32 is ⅔ of the distance between 30 and 32.',
     reading:
-      'Two-thirds of the surplus, measured forward from 32 — so **⅓ of it is left between E and 30** and that third is what the under-arm dart takes out. The fraction is a blot in both scans; the arithmetic settles it. On Diagram 15\'s figures ⅔ leaves 0.583in at 30–E, which sits under the book\'s own cap of ¾in in the note *"When the amount between 30 and E is more than ¾″…"*, and puts 33 at 1.167in from B — Diagram 15 draws 1.16in.',
+      'Two-thirds of the surplus, measured forward from 32 — so **⅓ of it is left between E and 30** before applying the ¾in dart limit at 33. The fraction is a blot in both scans; the arithmetic settles it. On Diagram 15\'s figures ⅔ leaves 0.583in at 30–E, which sits under the book\'s own cap of ¾in in the note *"When the amount between 30 and E is more than ¾″…"*, and puts 33 at 1.167in from B — Diagram 15 draws 1.16in.',
     resolve: (c) => right(c.p('32'), ((c.p('30').x - c.p('32').x) * 2) / 3),
   },
   {
@@ -956,8 +960,12 @@ export const JACKET_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: '33 from B is the same as from 32 to E.',
     reading:
-      'The **forepart\'s side seam at the waist**, that same two-thirds out in front of B. So the surplus is split in one act: two-thirds of it opens the side seam and one-third becomes the under-arm dart. The gap B→33 is cloth that is not there — the two pieces are drafted overlapping on shared construction lines, and this is where they come apart.',
-    resolve: (c) => right(c.p('B'), dist(c.p('32'), c.p('E'))),
+      'The **forepart\'s side seam at the waist**, 32→E in front of B, plus any excess over ¾in at E→30. The note on p. 97 transfers that excess to the side seam. The gap B→33 is cloth that is not there — the two pieces are drafted overlapping on shared construction lines, and this is where they come apart.',
+    resolve: (c) => {
+      const remainder = c.p('30').x - c.p('E').x;
+      const excess = Math.max(0, remainder - underArmWidth(remainder));
+      return right(c.p('B'), dist(c.p('32'), c.p('E')) + excess);
+    },
   },
   {
     id: '34',
@@ -1029,7 +1037,7 @@ export const JACKET_POINTS: readonly PointDef[] = [
   {
     id: '40',
     part: 'forepart',
-    book: '40 from 24 is ⅙ working scale less ¾". H from 40 is ½".',
+    book: '40 from 24 is ⅙ working scale less ¾".',
     reading:
       'Down 23\'s vertical from 24 — 2¼in on the book\'s figures. **Working** scale. Drawn 2.11in below 24, on the same vertical. A construction point: the gorge is guided by the line H–24 and the square at H, and 40 only places H.',
     resolve: (c) => down(c.p('24'), c.d.workingScale / 6 - 0.75),
@@ -1055,7 +1063,7 @@ export const JACKET_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: 'Draw a line from 41 to N, which is the amount of the collar-stand from 24—in this case 1⅛".',
     reading:
-      'The head of the **crease line**, one collar-stand in front of 24, **level with it**. The direction is the plate\'s and the tailor\'s together: the drawing puts N\'s dot 1.22in forward of 24\'s and 0.06in above it, where the shoulder line produced would have risen about 20°. The 1⅛in is the book\'s figure and wins over the drawn 1.22in; because 41 and N shift together the crease line comes out at −0.406 dx/dy on the book\'s figures against about −0.40 drawn.',
+      'The head of the **crease line**, one collar-stand in front of 24, **level with it**. The direction is the plate\'s and the tailor\'s together: the drawing puts N\'s dot 1.22in forward of 24\'s and 0.06in above it, where the shoulder line produced would have risen about 20°. The 1⅛in is the book\'s figure and wins over the drawn 1.22in. The position of 41 sets the slope of the crease for each style.',
     resolve: (c) => right(c.p('24'), COLLAR_STAND),
   },
   {

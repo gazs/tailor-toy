@@ -117,7 +117,7 @@ const RANGES: Record<string, string> = {
   'mtoc-dinner-jacket': '30–50 ok',
   'mtoc-hacking-jacket': '30–50 ok',
   'mtoc-lounge-jacket': '30–50 ok',
-  'mtoc-morning-coat': '30 throws at SF, 32–36 ok, 38–50 throws at 26',
+  'mtoc-morning-coat': '30–50 ok',
   'mtoc-plain-top-trousers': '33–50 ok, 52 refused',
   'mtoc-pleated-top-trousers': '33–50 ok, 52 refused',
   'mtoc-plus-fours-trousers': '33–44 ok, 46–48 throws at 28, 50 throws at 13, 52 refused',

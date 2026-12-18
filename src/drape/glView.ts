@@ -4,6 +4,8 @@
  * the page's own: turned about the vertical, tipped, zoomed and panned. Inches throughout.
  */
 
+import { CLOTH_INCHES } from './clothThickness';
+import { LINING_RGB } from './fabrics';
 import type { RoomEye } from './fittingRoom';
 import type { DrapeMesh } from './mesh';
 
@@ -19,12 +21,14 @@ export interface Camera {
 }
 
 export interface Surface {
+  readonly sockTop?: number;
+  readonly buckles?: Surface | undefined;
   /** Per-vertex specular gloss, zero for matte surfaces. */
   readonly gloss?: Float32Array;
-  /** 1 for felt undercollar, 2 for the sleeve lining. */
+  /** Negative for inner lining, 1 for felt undercollar, 2 for a lining back. */
   readonly tailoring?: Float32Array;
   readonly buttonholes?: { pattern: Float32Array; centres: Float32Array } | undefined;
-  /** Per vertex, 0 for shell, 1 and 2 for the lapels, 3 for the topcollar. */
+  /** Per vertex, 0 for shell, 1 and 2 for the lapels, 3 for the topcollar, 4 for permanent turn-ups. */
   readonly facingId?: Float32Array;
   /** Distance in inches from the trouser side seam, for the dinner suit braid. */
   readonly outseam?: Float32Array | undefined;
@@ -36,6 +40,8 @@ export interface Surface {
   readonly extraFaces?: Uint32Array;
   /** Each vertex's place on the pattern, x,y inches, y up the draft: where a fabric's stripes fall. */
   readonly flat?: Float32Array;
+  readonly flaps?: Surface | undefined;
+  readonly pockets?: { atlas: HTMLCanvasElement; uv: Float32Array } | undefined;
   readonly draftAtlas?: HTMLCanvasElement | undefined;
   /** 1 at each vertex of a piece drawn the other way out (`onTheCloth.ts#insideOut`). */
   readonly insideOut?: Uint8Array;
@@ -50,11 +56,13 @@ export interface Surface {
 export interface Fabric {
   readonly colour: string;
   readonly button?: 'covered' | 'horn' | 'metal';
-  readonly finish?: 'barathea' | 'flannel' | 'draft';
-  readonly lines?: { readonly colour: string; readonly every: number; readonly width: number; readonly across?: boolean };
+  readonly finish?: 'tweed' | 'barathea' | 'flannel' | 'draft';
+  readonly lines?: { readonly colour: string; readonly every: number; readonly width: number; readonly across?: boolean; readonly centre?: { readonly colour: string; readonly width: number } };
 }
 
 const VERTEX = `#version 300 es
+uniform int plyVertices;
+uniform float halfPly;
 in vec3 position;
 in vec3 normal;
 in vec3 colour;
@@ -63,6 +71,8 @@ out float vTailoring;
 in float gloss;
 out float vGloss;
 in vec2 draft;
+in vec3 pocket;
+out vec3 vPocket;
 in vec3 pattern;
 out vec3 vPattern;
 in float turned;
@@ -111,6 +121,14 @@ void main() {
       if (abs(denominator) > 0.1) shadedNormal -= gradient * dot(gripDelta[i], shadedNormal) / denominator;
     }
   }
+  if (halfPly > 0.0 && dot(shadedNormal, shadedNormal) > 0.0) {
+    vec3 unitNormal = normalize(shadedNormal);
+    // A subpixel ply follows the nearer face. Ease through edge-on
+    // normals so a rotating silhouette doesn't jump between skins.
+    float side = plyVertices == 0 ? clamp(toView(unitNormal).z * 8.0, -1.0, 1.0)
+                                 : (gl_VertexID < plyVertices ? 1.0 : -1.0);
+    point += side * halfPly * unitNormal;
+  }
   vec3 v = toView(point - vec3(0.0, frame.y, 0.0));
   gl_Position = vec4(frame.z * (v.x * frame.x + pan.x), frame.w * (v.y * frame.x - pan.y), -v.z / 200.0, 1.0);
   vec3 axis = vec3(pane.z, 0.0, pane.w);
@@ -136,6 +154,7 @@ void main() {
   vGloss = gloss;
   vTailoring = tailoring;
   vFlat = draft;
+  vPocket = pocket;
   vPattern = pattern;
   vTurned = turned;
   vLip = lip;
@@ -143,6 +162,7 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
+uniform bool cutEdge;
 flat in float vFacing;
 in float vTailoring;
 in float vOutseam;
@@ -161,6 +181,8 @@ uniform vec4 footprint;
 uniform vec4 mirrorEye;
 in vec3 vNormal;
 uniform bool barathea;
+uniform bool tweed;
+uniform float sockTop;
 uniform vec4 button; // colour and finish, zero for cloth
 uniform bool recordLayers;
 uniform float pixelsPerInch;
@@ -171,6 +193,7 @@ uniform vec2 weave;  // yarns per inch and contrast, zero on untextured surfaces
 in vec3 vColour;
 in float vGloss;
 in vec2 vFlat;
+in vec3 vPocket;
 in vec3 vPattern;
 uniform int holeCount;
 uniform vec2 holes[3];
@@ -178,14 +201,15 @@ in float vTurned;
 in vec4 vLip;
 uniform float inner;
 uniform vec3 lineColour;
+uniform vec4 lineCentre; // RGB and width in inches, zero for a single-colour stripe
 uniform vec3 lines;  // every, width, inches (every 0: none); across, 0 or 1
 out vec4 outColour;
 /** How much of this pixel a line of the weave covers, across one coordinate of the pattern. */
-float covered(float u) {
+float covered(float u, float width) {
   float d = abs(fract(u / lines.x + 0.5) - 0.5) * lines.x;
   float w = max(fwidth(u), 1e-4);
   // Lines finer than a pixel fade to their share of the cloth rather than flicker.
-  return clamp((0.5 * lines.y - d) / w + 0.5, 0.0, 1.0) * min(1.0, lines.y / w);
+  return clamp((0.5 * width - d) / w + 0.5, 0.0, 1.0) * min(1.0, width / w);
 }
 float woolTone(vec2 cell) {
   vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -230,7 +254,7 @@ float edgeLight() {
     float t = (float(i) + 0.5) / 16.0;
     vec2 offset = dir * (0.8 + radius * t);
     vec3 sampleLayer = textureLod(layers, (gl_FragCoord.xy + offset) / size, 0.0).rgb;
-    float id = round(sampleLayer.r * 3.0);
+    float id = round(sampleLayer.r * 4.0);
     if (id == vFacing) continue;
     float dz = (gl_FragCoord.z - sampleLayer.g - sampleLayer.b / 255.0) * 400.0;
     if (id > 0.0 && dz > -0.015) {
@@ -307,19 +331,43 @@ void main() {
   if (recordLayers) {
     // Store the visible piece and depth with two bytes of precision.
     float z = gl_FragCoord.z * 255.0;
-    outColour = vec4(vFacing / 3.0, floor(z) / 255.0, fract(z), 1.0);
+    outColour = vec4(vFacing / 4.0, floor(z) / 255.0, fract(z), 1.0);
     return;
   }
   vec3 base = printed ? texture(draftSheet, vFlat).rgb : vColour;
   if (lines.x > 0.0 && vTailoring < 0.5) {
-    float c = covered(vFlat.x);
-    if (lines.z > 0.5) c = max(c, covered(vFlat.y));
+    float c = covered(vFlat.x, lines.y);
+    if (lines.z > 0.5) c = max(c, covered(vFlat.y, lines.y));
     base = mix(base, lineColour, c);
+    if (lineCentre.w > 0.0) base += (lineCentre.rgb - lineColour) * covered(vFlat.x, lineCentre.w);
+  }
+  if (sockTop > 0.0 && vHeight < sockTop && dot(vFlat,vFlat) > 0.1) {
+    // Shooting hose, with a folded ribbed top and two contrasting welts.
+    float down = sockTop - vHeight;
+    float a = atan(vFlat.y, vFlat.x);
+    float wale = a * 44.0;
+    float aa = max(fwidth(down), 0.006);
+    float rib = cos(wale) * (1.0 - smoothstep(0.8, 3.0, fwidth(wale)));
+    float cuff = 1.0 - smoothstep(4.95-aa, 4.95+aa, down);
+    float claret = 1.0 - smoothstep(0.115-aa, 0.115+aa, abs(down-4.4));
+    float gold = 1.0 - smoothstep(0.045-aa, 0.045+aa, abs(abs(down-4.4)-0.23));
+    base = mix(vec3(0.265,0.284,0.18), vec3(0.36,0.386,0.245), cuff);
+    base = mix(base, vec3(0.41,0.122,0.105), claret);
+    base = mix(base, vec3(0.78,0.59,0.32), gold);
+    base *= 1.0 + (0.13 + 0.13*cuff)*rib - 0.3*exp(-14.0*abs(down-5.0));
+  }
+  if (cutEdge) {
+    // Light the narrow cut independently of the broad cloth faces.
+    vec3 edgeNormal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
+    float light = max(0.0, dot(edgeNormal, normalize(vec3(-0.4, 0.6, 0.7))));
+    outColour = vec4(base * (0.34 + 0.52 * light), 1.0);
+    return;
   }
   bool inside = gl_FrontFacing != (vTurned > 0.5);
-  // The undercollar is plain felt; lining is visible only on the inside.
+  vec3 lining = vec3(${LINING_RGB.join(', ')});
   if (vTailoring > 0.5 && vTailoring < 1.5) base = vec3(0.25, 0.035, 0.075);
-  if (inside && vTailoring < 0.0) base = mix(base, vec3(0.23, 0.21, 0.23), -vTailoring);
+  if (inside && vTailoring < 0.0) base = mix(base, lining, -vTailoring);
+  if (vTailoring >= 1.5) base = lining;
   vec3 n = normalize(vNormal);
   if (n.z < 0.0) n = -n;
   vec3 light = normalize(vec3(-0.4, 0.6, 0.7));
@@ -350,7 +398,15 @@ void main() {
   float side = gl_FrontFacing != (vTurned > 0.5) ? inner : 1.0;
   // The rounded edge catches a sliver of light. The layer underneath
   // loses ambient light in the fold, fading with actual 3D separation.
-  float strength = min(vLip.w, 1.0);
+  float strength = clamp(vLip.w, 0.0, 1.0);
+  if (vLip.w < -0.5) {
+    // Rolled cloth edge and a narrow row of matching thread just inside.
+    float edge = min(vLip.x, min(vLip.y, vLip.z));
+    float pixel = clamp(fwidth(edge), 0.001, 0.1);
+    side *= 0.36 + 0.64 * smoothstep(0.0, 0.075 + pixel, edge);
+    float thread = 1.0 - smoothstep(0.006, 0.016 + 0.5*pixel, abs(edge - 0.115));
+    side *= 1.0 + thread * (0.12 + 0.17*cos(50.0*(vFlat.x + vFlat.y))) * (1.0 - smoothstep(0.035,0.1,pixel));
+  }
   float d = length(vLip.xyz) / max(strength, 0.01);
   float px = clamp(fwidth(d), 0.001, 0.12);
   float roll = 1.0 - smoothstep(0.0, 0.085 + px, d);
@@ -374,9 +430,21 @@ void main() {
   }
   if (weave.x > 0.0 && vTailoring < 0.5) {
     // Use the same cut coordinates for the weave and the coloured yarns.
-    lit *= 1.0 + twill(vFlat * weave.x);
+    vec2 yarn = vFlat * weave.x;
+    if (tweed) {
+      // Reverse the twill every twelve ends. Keep the mottling in cloth
+      // coordinates so the wool follows the moving pleats.
+      float chevron = abs(mod(yarn.x, 24.0) - 12.0);
+      float fleck = woolTone(floor(yarn * 0.35));
+      float focus = 1.0 - smoothstep(1.0, 4.0, max(fwidth(yarn.x), fwidth(yarn.y)));
+      lit *= 1.0 + twill(vec2(chevron, yarn.y));
+      lit += focus * (vec3(0.085,0.073,0.04) * fleck +
+        vec3(0.055,-0.018,-0.03) * woolTone(floor(yarn / 6.0)));
+    } else {
+      lit *= 1.0 + twill(yarn);
+    }
   }
-  if (barathea && vTailoring < 0.5) {
+  if ((barathea && vTailoring < 0.5) || vTailoring >= 1.5) {
     // A broken rib in the wool, filtered out once the weave is subpixel.
     vec2 ribUV = vFlat * vec2(32.0, 24.0);
     vec2 footprint = fwidth(ribUV);
@@ -397,7 +465,12 @@ void main() {
     // in screen space so the braid stays visible at full-figure scale.
     float aa = max(0.5 * fwidth(vOutseam), 0.001);
     float braid = 1.0 - smoothstep(0.25 - aa, 0.25 + aa, vOutseam);
-    lit = mix(wool, silk, max(braid, min(vFacing, 1.0)));
+    lit = vTailoring >= 1.5 ? silk : mix(wool, silk, max(braid, vFacing == 4.0 ? 0.0 : min(vFacing, 1.0)));
+  }
+  if (!inside && abs(vPocket.z) > 0.99) {
+    vec2 uv = clamp(vPocket.xy, 0.0, 1.0);
+    uv.x = 0.5 * (uv.x + (vPocket.z < 0.0 ? 1.0 : 0.0));
+    lit *= texture(draftSheet, uv).r * (255.0 / 128.0);
   }
   // The eye sits at the button shank. The slit runs inward from
   // the front edge, with a raised lip of closely spaced purl stitches.
@@ -556,6 +629,32 @@ export function vertexNormals(P: Float32Array, faces: Uint32Array, N = new Float
   return N;
 }
 
+/** Join the two skins only along panel boundaries. Seam strips and turned
+ * rims are overlays and do not define the panel topology. */
+export function clothEdges(faces: Uint32Array, size: number): Uint32Array {
+  const boundary = new Map<number, number>();
+  for (let i = 0; i < faces.length; i++) {
+    const a = faces[i]!, b = faces[i % 3 === 2 ? i - 2 : i + 1]!;
+    const key = Math.min(a, b) * size + Math.max(a, b);
+    if (!boundary.delete(key)) boundary.set(key, i);
+  }
+  const edges = new Uint32Array(6 * boundary.size);
+  let j = 0;
+  for (const i of boundary.values()) {
+    const a = faces[i]!, b = faces[i % 3 === 2 ? i - 2 : i + 1]!;
+    edges.set([a, a + size, b, b, a + size, b + size], j);
+    j += 6;
+  }
+  return edges;
+}
+
+/** The direct view is orthographic. Mirrors use perspective, so the
+ * projected width of a ply can vary across a single piece. */
+export function clothDetail(fabric: Fabric | undefined, thickness: number, pixelsPerInch: number, mirrors: boolean) {
+  if (!fabric || fabric.button || fabric.finish === 'draft' || thickness <= 0) return 'flat';
+  return mirrors || thickness * pixelsPerInch >= 1 ? 'solid' : 'single';
+}
+
 export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const gl = canvas.getContext('webgl2', { antialias: true, stencil: true });
   if (gl === null) throw new Error('This browser has no WebGL2.');
@@ -572,6 +671,9 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'program');
   const uniform = (name: string) => gl.getUniformLocation(program, name);
+  const uHalfPly = uniform('halfPly');
+  const uPlyVertices = uniform('plyVertices');
+  const uCutEdge = uniform('cutEdge');
   const uGlass = uniform('glass');
   const uGripCount = uniform('gripCount');
   const uGripCentre = uniform('gripCentre[0]');
@@ -602,6 +704,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const uDraftSheet = uniform('draftSheet');
   const uWeave = uniform('weave');
   const uBarathea = uniform('barathea');
+  const uTweed = uniform('tweed'), uSockTop = uniform('sockTop');
   const uButton = uniform('button');
   const uHoles = uniform('holes[0]');
   const uHoleCount = uniform('holeCount');
@@ -612,12 +715,13 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const depth = gl.createRenderbuffer();
   const target = gl.createFramebuffer();
   let mapWidth = 0, mapHeight = 0;
+  const uLineCentre = uniform('lineCentre');
   const [uTurn, uFrame, uPan, uInner, uLineColour, uLines] = [uniform('turn'), uniform('frame'), uniform('pan'), uniform('inner'), uniform('lineColour'), uniform('lines')];
 
   /** One surface's buffers, refilled on `set`. */
   const mesh = () => {
     const vao = gl.createVertexArray()!;
-    const buffers = (['position', 'normal', 'colour', 'draft', 'turned', 'lip', 'facingId', 'outseam', 'pattern', 'gloss', 'tailoring'] as const).map((name) => {
+    const buffers = (['position', 'normal', 'colour', 'draft', 'turned', 'lip', 'facingId', 'outseam', 'pattern', 'gloss', 'tailoring', 'pocket'] as const).map((name) => {
       const buffer = gl.createBuffer()!;
       const at = gl.getAttribLocation(program, name);
       gl.bindVertexArray(vao);
@@ -628,20 +732,29 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
     const index = gl.createBuffer()!;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bindVertexArray(null);
-    let count = 0;
+    let count = 0, edgeCount = 0, plyVertices = 0;
     let previous: Surface | undefined;
+    let detail: ReturnType<typeof clothDetail> = 'flat';
     let print: WebGLTexture | null = null;
     let normals = new Float32Array(0);
     return {
-      set(s: Surface) {
-        if (s.draftAtlas !== previous?.draftAtlas) {
+      set(s: Surface, next: ReturnType<typeof clothDetail> = 'flat') {
+        if (previous === s && detail === next) return;
+        detail = next;
+        const cloth = detail === 'solid';
+        const size = cloth ? s.positions.length / 3 : 0;
+        const resized = size !== plyVertices;
+        plyVertices = size;
+        const atlas = s.draftAtlas ?? s.pockets?.atlas;
+        if (atlas !== (previous?.draftAtlas ?? previous?.pockets?.atlas)) {
           if (print) gl.deleteTexture(print);
           print = null;
-          if (s.draftAtlas) {
+          if (atlas) {
             print = gl.createTexture();
             gl.activeTexture(gl.TEXTURE3);
             gl.bindTexture(gl.TEXTURE_2D, print);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.draftAtlas);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+            if (s.pockets) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
             gl.generateMipmap(gl.TEXTURE_2D);
             gl.activeTexture(gl.TEXTURE0);
           }
@@ -650,13 +763,13 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         vertexNormals(s.positions, s.faces, normals);
         // Only positions, normals and pleat offsets change during deformation.
         // Static arrays are replaced on edits to the pattern, visibility or material.
-        const data = [s.positions, normals, s.colours, s.flat, s.insideOut, s.lip, s.facingId, s.outseam, s.buttonholes?.pattern, s.gloss, s.tailoring];
+        const data = [s.positions, normals, s.colours, s.flat, s.insideOut, s.lip, s.facingId, s.outseam, s.buttonholes?.pattern, s.gloss, s.tailoring, s.pockets?.uv];
         gl.bindVertexArray(vao);
         buffers.forEach((slot, k) => {
           const { buffer, at, name } = slot;
           const values = data[k];
           const dynamic = name === 'position' || name === 'normal' || name === 'lip';
-          if (!dynamic && previous && values === slot.source) return;
+          if (!resized && !dynamic && previous && values === slot.source) return;
           slot.source = values;
           if (values === undefined) {
             gl.disableVertexAttribArray(at);
@@ -666,22 +779,29 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           const floats = values instanceof Uint8Array ? Float32Array.from(values) : values;
           gl.enableVertexAttribArray(at);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-          if (dynamic && slot.bytes === floats.byteLength && slot.bytes > 0) {
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, floats);
-          } else {
-            gl.bufferData(gl.ARRAY_BUFFER, floats, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-            slot.bytes = floats.byteLength;
+          // Both skins share attributes and winding (the shader uses
+          // gl_FrontFacing to distinguish lining from the face cloth).
+          const bytes = floats.byteLength * (cloth ? 2 : 1);
+          if (slot.bytes !== bytes || !slot.bytes) {
+            gl.bufferData(gl.ARRAY_BUFFER, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+            slot.bytes = bytes;
           }
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, floats);
+          if (cloth) gl.bufferSubData(gl.ARRAY_BUFFER, floats.byteLength, floats);
         });
-        if (previous?.faces !== s.faces || previous.extraFaces !== s.extraFaces) {
-          let all = s.faces;
-          if (s.extraFaces?.length) {
-            all = new Uint32Array(s.faces.length + s.extraFaces.length);
-            all.set(s.faces);
-            all.set(s.extraFaces, s.faces.length);
+        if (resized || previous?.faces !== s.faces || previous.extraFaces !== s.extraFaces) {
+          const single = s.faces.length + (s.extraFaces?.length ?? 0);
+          const edges = cloth ? clothEdges(s.faces, size) : undefined;
+          edgeCount = edges?.length ?? 0;
+          count = single * (cloth ? 2 : 1);
+          const all = new Uint32Array(count + edgeCount);
+          all.set(s.faces);
+          if (s.extraFaces) all.set(s.extraFaces, s.faces.length);
+          if (edges) {
+            for (let i = 0; i < single; i++) all[single + i] = all[i]! + size;
+            all.set(edges, count);
           }
           gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all, gl.STATIC_DRAW);
-          count = all.length;
         }
         gl.bindVertexArray(null);
         previous = s;
@@ -692,9 +812,10 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         if (print) gl.deleteTexture(print);
         gl.deleteVertexArray(vao);
       },
-      draw() {
+      draw(thickness = CLOTH_INCHES) {
         if (count === 0) return;
-        gl.uniform1i(uPrinted, print ? 1 : 0);
+        gl.uniform1f(uHalfPly, detail === 'flat' ? 0 : thickness / 2);
+        gl.uniform1i(uPrinted, previous?.draftAtlas ? 1 : 0);
         if (print) {
           gl.uniform1i(uDraftSheet, 3);
           gl.activeTexture(gl.TEXTURE3);
@@ -702,13 +823,19 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.bindVertexArray(vao);
+        gl.uniform1i(uPlyVertices, plyVertices);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        if (edgeCount) {
+          gl.uniform1i(uCutEdge, 1);
+          gl.drawElements(gl.TRIANGLES, edgeCount, gl.UNSIGNED_INT, count * 4);
+          gl.uniform1i(uCutEdge, 0);
+        }
       },
     };
   };
   const form = mesh();
   let figure: Surface | null = null;
-  const clothes: { surface: Surface; fabric: Fabric | undefined; gpu: ReturnType<typeof mesh> }[] = [];
+  const clothes: { surface: Surface; fabric: Fabric | undefined; thickness: number; gpu: ReturnType<typeof mesh> }[] = [];
   let formVisible = true;
   let formFade: [number, number, number] = [0, 0, 0];
   let gripPreview: { surfaces: readonly Surface[]; centres: Float32Array; deltas: Float32Array } | undefined;
@@ -732,13 +859,11 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
     },
     fadeForm: (fade: [number, number, number]) => { formFade = fade; },
     setGripPreview: (preview: typeof gripPreview) => { gripPreview = preview; },
-    setClothes(layers: { surface: Surface; fabric: Fabric | undefined }[]) {
+    setClothes(layers: { surface: Surface; fabric: Fabric | undefined; thickness?: number }[]) {
       while (clothes.length > layers.length) clothes.pop()!.gpu.dispose();
-      layers.forEach(({ surface, fabric }, i) => {
-        const previous = clothes[i];
-        const gpu = previous?.gpu ?? mesh();
-        if (previous?.surface !== surface) gpu.set(surface);
-        clothes[i] = { surface, fabric, gpu };
+      layers.forEach(({ surface, fabric, thickness = CLOTH_INCHES }, i) => {
+        const gpu = clothes[i]?.gpu ?? mesh();
+        clothes[i] = { surface, fabric, thickness, gpu };
       });
     },
     /** Where the frontmost surface under a point of the canvas (CSS pixels) is, inches; null if none. */
@@ -784,6 +909,11 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
       gl.uniform4f(uTurn, Math.cos(camera.azimuth), Math.sin(camera.azimuth), Math.cos(camera.elevation), Math.sin(camera.elevation));
       gl.uniform4f(uFrame, camera.scale, camera.midY, 2 / w, 2 / h);
       gl.uniform2f(uPan, camera.panX, camera.panY);
+      // Resolve detail once for both the visibility and colour passes.
+      // Zoom and display density can change without a new simulation pose.
+      for (const { gpu, surface, fabric, thickness } of clothes) {
+        gpu.set(surface, clothDetail(fabric, thickness, camera.scale * dpr, !!eye));
+      }
       const relief = clothes.some(({ surface, fabric }) => fabric && surface.facingId);
       if (relief) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -804,7 +934,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.uniform1i(uRecord, 1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        for (const { gpu, fabric, surface } of clothes) if (!fabric?.button) { useGrip(surface); gpu.draw(); }
+        for (const { gpu, fabric, surface, thickness } of clothes) if (!fabric?.button) { useGrip(surface); gpu.draw(thickness); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.bindTexture(gl.TEXTURE_2D, layerMap);
         gl.uniform1i(uRecord, 0);
@@ -819,12 +949,17 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         gl.uniform1i(uHoleCount, 0);
         gl.uniform3f(uFormFade, ...formFade);
         useGrip();
+        gl.uniform1i(uTweed, 0);
+        gl.uniform1f(uSockTop, figure?.sockTop ?? 0);
         if (formVisible) form.draw();
+        gl.uniform1f(uSockTop, 0);
         gl.uniform3f(uFormFade, 0, 0, 0);
-        for (const { gpu, fabric, surface } of clothes) {
+        for (const { gpu, fabric, surface, thickness } of clothes) {
           gl.uniform3f(uLines, 0, 0, 0);
           gl.uniform2f(uWeave, 0, 0);
-          if (fabric?.finish === 'flannel') gl.uniform2f(uWeave, 42, 0.48);
+          gl.uniform1i(uTweed, fabric?.finish === 'tweed' ? 1 : 0);
+          if (fabric?.finish === 'tweed') gl.uniform2f(uWeave, 24, 1.65);
+          else if (fabric?.finish === 'flannel') gl.uniform2f(uWeave, 42, 0.48);
           else if (fabric && !surface.draftAtlas && fabric.finish !== 'barathea') gl.uniform2f(uWeave, 56, 1);
           gl.uniform1i(uBarathea, fabric?.finish === 'barathea' ? 1 : 0);
           const centres = surface.buttonholes?.centres;
@@ -836,11 +971,13 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           gl.uniform1f(uInner, 0.6);
           const l = fabric?.lines;
           if (l !== undefined) {
+            if (l.centre) gl.uniform4f(uLineCentre, ...rgb(l.centre.colour), l.centre.width);
+            else gl.uniform4f(uLineCentre, 0, 0, 0, 0);
             gl.uniform3f(uLineColour, ...rgb(l.colour));
             gl.uniform3f(uLines, l.every, l.width, l.across === true ? 1 : 0);
           }
           useGrip(surface);
-          gpu.draw();
+          gpu.draw(thickness);
         }
         useGrip();
       };

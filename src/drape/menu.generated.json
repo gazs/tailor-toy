@@ -7,8 +7,16 @@
     "name": "Pleated Trousers",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"
   },
+  "cpg-corpulent-trousers": {
+    "name": "Corpulent Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
   "cpg18-normal-trousers": {
     "name": "Normal Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 18th"
+  },
+  "cpg18-corpulent-trousers": {
+    "name": "Corpulent Trousers",
     "book": "Cutter's Practical Guide, Pocket Ed., 18th"
   },
   "cpg18-pleated-trousers": {
@@ -17,6 +25,10 @@
   },
   "cpg19-normal-trousers": {
     "name": "Normal Trousers, Plain Tops & Bottoms",
+    "book": "Cutter's Practical Guide, Pocket Ed., 19th"
+  },
+  "cpg19-corpulent-trousers": {
+    "name": "Corpulent Trousers, Plain Tops, P.T.U.",
     "book": "Cutter's Practical Guide, Pocket Ed., 19th"
   },
   "cpg19-pleated-trousers": {
@@ -31,6 +43,14 @@
     "name": "Pleated-Top Trousers",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
   },
+  "mtoc-west-end-trousers": {
+    "name": "West End Trousers",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "mtoc-plus-fours-trousers": {
+    "name": "Plus Fours",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
   "first-course-plain-top-trousers": {
     "name": "Plain Tops and Bottoms",
     "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
@@ -38,6 +58,14 @@
   "first-course-pleated-trousers": {
     "name": "Pleated Tops and Waistband",
     "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "first-course-plus-fours-trousers": {
+    "name": "Plus Fours",
+    "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "vincent-fly-front-trousers": {
+    "name": "Fly-Front Trousers",
+    "book": "A Beginner's First Course in Cutting, Part I (W. D. F. Vincent and J. T. Iley)"
   },
   "mtoc-single-breasted-waistcoat": {
     "name": "Single-Breasted Waistcoat",
@@ -71,13 +99,33 @@
     "name": "Single-Breasted Blazer",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
   },
+  "mtoc-morning-coat": {
+    "name": "Morning Coat",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
   "mtoc-west-end-sb-lounge": {
     "name": "S.B. Lounge Jacket (West End)",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
   },
+  "cpg18-sb-jacket": {
+    "name": "S.B. Jacket, Button Three",
+    "book": "Cutter's Practical Guide, Pocket Ed., 18th"
+  },
   "mtoc-db-overcoat": {
     "name": "D.B. Semi-Fitting Overcoat",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
+  "first-course-single-breasted-waistcoat": {
+    "name": "Single-Breasted Waistcoat (First Course)",
+    "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "first-course-lounge-jacket": {
+    "name": "Lounge Jacket (First Course)",
+    "book": "A First Course in Gentlemen's Garment Cutting (A. A. Whife)"
+  },
+  "vincent-lounge-jacket": {
+    "name": "S.B. Lounge (Vincent & Iley)",
+    "book": "A Beginner's First Course in Cutting, Part I (W. D. F. Vincent and J. T. Iley)"
   },
   "muller-one-pleat-trousers": {
     "name": "One-Pleat Trousers",
@@ -103,6 +151,10 @@
     "name": "Basic Waistcoat Block (Müller)",
     "book": "M. Müller & Sohn, Fundamentals Menswear"
   },
+  "muller-basic-jacket": {
+    "name": "Basic Suit Jacket Block (Müller)",
+    "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
   "muller-two-button-jacket": {
     "name": "S.B. Jacket with 2 Buttons (Müller)",
     "book": "M. Müller & Sohn, Fundamentals Menswear"
@@ -114,5 +166,33 @@
   "muller-three-button-jacket": {
     "name": "S.B. Jacket with 3 Buttons (Müller)",
     "book": "M. Müller & Sohn, Fundamentals Menswear"
+  },
+  "tc-db-reefer-jacket": {
+    "name": "D.B. Reefer (Tailor & Cutter, 1938)",
+    "book": "The Tailor & Cutter and Outfitting News, 15 April 1938"
+  },
+  "lab-lounge-jacket": {
+    "name": "Lounge Jacket (LAB)",
+    "book": "The London Academy of Bespoke — course notes"
+  },
+  "lab-front-sleeve": {
+    "name": "Front Sleeve (LAB)",
+    "book": "The London Academy of Bespoke — course notes"
+  },
+  "srjm-jacket": {
+    "name": "Jacket (SRJM, Lee Marsh)",
+    "book": "Savile Row Jacket Masterclass — Lee Marsh, course handout"
+  },
+  "mtoc2-sb-panel-jacket": {
+    "name": "S.B. Panel Jacket, ladies' (MTOC Vol. II)",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. II"
+  },
+  "mtoc2-no1-dress-jacket": {
+    "name": "No. 1 Dress Jacket, patrol pattern (MTOC Vol. II)",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. II"
+  },
+  "vincent-single-breasted-waistcoat": {
+    "name": "Single-Breasted Vest (Vincent and Iley)",
+    "book": "A Beginner's First Course in Cutting, Part I (W. D. F. Vincent and J. T. Iley)"
   }
 }

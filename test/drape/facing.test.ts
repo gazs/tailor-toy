@@ -7,7 +7,7 @@ import { drapeGarment } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
 import { clothLayout } from '../../src/drape/onTheCloth';
 
-it.each(['mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
+it.each(['mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
   '%s cuts each facing along the curved edge and matches the front at chest level',
   (key) => {
     const g = drapeGarment(key);
@@ -54,6 +54,12 @@ it.each(['mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-
     expect(drawn.extraFaces).toHaveLength(6 * f.rim.length);
     expect(drawn.insideOut!.subarray(n).every((v) => v === 1)).toBe(true);
     expect(drawn.positions[3 * n + 2]).toBeCloseTo(0.6 / 25.4, 5);
+
+    const interlining = new Float32Array(f.source.length);
+    interlining[0] = 0.4 / 25.4;
+    const backed = withFacing(shell, { ...f, interlining }, [1, 1, 1], true);
+    expect(backed.positions[3 * n + 2]).toBeCloseTo(1 / 25.4, 5);
+    expect(backed.positions[3 * n + 5]).toBe(drawn.positions[3 * n + 5]);
 
     // Reuse the rim and indices as the facing moves on a curved shell.
     const bent = positions.map((v, i) => i % 3 === 2 ? Math.sin(positions[i - 2]!) : v);

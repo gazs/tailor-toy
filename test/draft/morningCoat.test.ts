@@ -31,6 +31,9 @@ import {
   waistSeamLengths,
 } from '../../src/draft/mtoc/morningCoatPieces';
 import { morningCoatBreaks } from '../../src/draft/mtoc/morningCoatJoins';
+import { SIZE_CHARTS, suggestFromChart } from '../../src/draft/sizeCharts';
+import { sample } from '../../src/draft/plateTrace';
+import { cross, sub } from '../../src/geom/vec';
 import { lapelMeasures } from '../../src/draft/lapel';
 
 const m = MORNING_COAT_EXAMPLE_MEASURES;
@@ -264,4 +267,19 @@ describe('the module', () => {
     expect(MORNING_COAT_MODULE.validate?.(short) ?? []).not.toEqual([]);
     expect(MORNING_COAT_MODULE.validate?.(m) ?? []).toEqual([]);
   });
+});
+
+it('keeps the half-inch hollow in one continuous turn across the MTOC chart', () => {
+  const chart = SIZE_CHARTS.find(c => c.key === 'mtoc')!;
+  for (const chest of chart.rows.chest!) {
+    const values = suggestFromChart(chart, 'chest', chest, 'in', Object.keys(m))!.values;
+    const { points, edges } = draftMorningCoatPieces({ ...m, ...values, chest });
+    const scye = edges['front scye']!;
+    const q = sample(scye.segments, scye.start);
+    expect(Math.min(...q.map(v => Math.hypot(v.x - points.SH.x, v.y - points.SH.y)))).toBeLessThan(1e-8);
+    const chord = sub(points['26'], points['25']);
+    expect(Math.abs(cross(chord, sub(points.SH, points['25']))) / Math.hypot(chord.x, chord.y)).toBeCloseTo(0.5, 6);
+    const turns = q.slice(2).map((end, i) => cross(sub(q[i + 1]!, q[i]!), sub(end, q[i + 1]!)));
+    expect(Math.max(...turns), String(chest)).toBeLessThanOrEqual(1e-9);
+  }
 });

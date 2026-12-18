@@ -12,7 +12,7 @@ it('covers the draft list and shares repeated forms', () => {
   expect(surfaces['muller-dart-trousers']).toBe(surfaces['muller-no-dart-trousers']);
 });
 
-it.each(['outfit', 'muller-dart-trousers', 'mtoc-lounge-jacket'])('matches the live surface for %s', async key => {
+it.each(['outfit', 'muller-dart-trousers', 'mtoc-lounge-jacket', 'mtoc2-sb-panel-jacket', 'cpg-corpulent-trousers'])('matches the live surface for %s', async key => {
   await preloadForm(key);
   const cached = precomputedForm(key)!;
   const live = sampleForm(key === 'outfit' ? formForHim() : drapeForm(key));

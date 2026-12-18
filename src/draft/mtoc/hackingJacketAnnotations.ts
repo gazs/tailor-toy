@@ -118,7 +118,7 @@ function folds(p: HackingPoints): FoldSpec<HackingPointId>[] {
  * ticket pocket is placed on the right forepart—about 1½″ above the side pocket"* — is
  * not drawn: Diagram 19 does not draw one, and "in some cases" is not a construction.
  */
-function pocket(p: HackingPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: HackingPoints): readonly (readonly [Point, Point])[] {
   return flapRun(pocketMouth(p), POCKET_FLAP_SLANTED);
 }
 

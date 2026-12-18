@@ -41,7 +41,7 @@
  */
 
 import type { Point } from '../../geom/types';
-import { derive, type Derived, type Measures } from '../measures';
+import { CPG_CORPULENT_BODY, derive, type Derived, type Measures } from '../measures';
 import {
   along,
   at,
@@ -83,10 +83,7 @@ export type PointDef = GenericPointDef<CorpulentTrouserPointId, Measures, Corpul
 
 /** The book's worked example for this draft — its own, distinct from the other two. */
 export const CORPULENT_EXAMPLE_MEASURES: Measures = {
-  waist: 48,
-  seat: 48,
-  sideseam: 43,
-  leg: 30,
+  ...CPG_CORPULENT_BODY,
   knee: 24,
   bottom: 20,
 };

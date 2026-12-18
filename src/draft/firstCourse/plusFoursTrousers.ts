@@ -122,6 +122,7 @@ export const BAND_WIDTH = 1.5;
 
 /** The band's drafted depth: "2 from 0 and 3 from 1 are each 2in." — as on the pleated trousers, band plus two seams. */
 export const BAND_DEPTH = 2;
+export const BAND_EXTENSION = 4;
 
 /**
  * The front pleat, B from A. **A CHOICE from a stated range**, at 1¼in.
@@ -330,7 +331,7 @@ export const FC_PLUS_FOURS_POINTS: readonly PointDef[] = [
     book: 'Square down from 1 to 8 and 9.',
     reading:
       'Down the leg centre by **half the leg** — the **small**, where the garter buckles. The chapter promises the figure ("location of the small position is effected during the drafting") and never gives it; `bookRules.ts#smallBelowFork` sets out the **three** answers this book gives elsewhere — ½ leg, ½ leg + ¼ and ½ leg + ½, spread half an inch — and why half the leg is taken. **A guess, and the most load-bearing one in the draft**: everything below the waist hangs off this line. It is *not* a seam allowance question: the quarter separates two statements about the body, not a body from a draft, and the Jodhpurs chapter\'s own worked figure prints the tape reading (15in on a 29½ leg). No trouser counterpart — the trousers\' knee line is 2in higher and is not where anything fastens.',
-    resolve: (c) => down(c.p('1'), smallBelowFork(c.m.leg)),
+    resolve: (c) => down(c.p('1'), c.m.forkToSmall ?? smallBelowFork(c.m.leg)),
   },
   {
     id: '9',
@@ -338,7 +339,7 @@ export const FC_PLUS_FOURS_POINTS: readonly PointDef[] = [
     book: 'The distance between 8 and 9 will be determined by the amount of overlap wanted. In this case it is 9½in. — a good average for moderate style plus-fours of this size.',
     reading:
       'Down the leg centre again by `OVERLAP`: the **bottom line**, which is not the end of the leg but the end of the *drape*. The cloth below the small falls over the garter, so 8→9 is a style figure and the leg measure has nothing to do with it. No trouser counterpart at all.',
-    resolve: (c) => down(c.p('8'), OVERLAP),
+    resolve: (c) => down(c.p('8'), c.m.overlap ?? OVERLAP),
   },
   {
     id: '10',
@@ -570,14 +571,14 @@ export const FC_PLUS_FOURS_POINTS: readonly PointDef[] = [
     book: 'For the extension, 4 from 1 and 5 from 3 are each 4in.',
     reading:
       'Four inches beyond 1 on the near edge: the **extension**, which the pleated trousers mention as an option ("an extension may be made anything from 2in. to 5in. in length") and this draft builds in. It goes across the button-catch and fastens with a clasp.',
-    resolve: (c) => right(c.p('wb1'), 4),
+    resolve: (c) => right(c.p('wb1'), BAND_EXTENSION),
   },
   {
     id: 'wb5',
     part: 'waistband',
     book: 'For the extension, 4 from 1 and 5 from 3 are each 4in.',
     reading: 'The same four inches beyond 3 on the far edge. The extension end 4–5 is square; the book allows it rounded instead and says the rounded one "is the better design".',
-    resolve: (c) => right(c.p('wb3'), 4),
+    resolve: (c) => right(c.p('wb3'), BAND_EXTENSION),
   },
   {
     id: 'wb6',

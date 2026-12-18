@@ -285,5 +285,15 @@ export function withCuts(edge: Path, cuts: EdgeCuts, into: Point): Path {
   return out;
 }
 
+/**
+ * Both plus-four drafts add ½in to the garter strip in Section B.
+ * Neither specifies another allowance around the cuts. Treat them
+ * as net and keep each mouth and tip as a sampling boundary so that
+ * both legs receive the same number of stitches on a curved bottom.
+ */
+export function netDartedEdge(edge: Path): AllowedRing['stretches'] {
+  return edge.segments.map(segment => ({ segments: [segment], by: 0 }));
+}
+
 /** `geom/vec.ts#copy`, for the drafts that take it from here. */
 export { copy };

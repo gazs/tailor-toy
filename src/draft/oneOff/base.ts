@@ -16,9 +16,10 @@ import type { SeamFigure, SeamTuning } from '../figures';
 import type { Joins } from '../joins';
 import type { OneOffLapel, OneOffWalk } from './variation';
 
-/** Marks the document may override — so far, where the buttons sit. */
+/** Marks the document may override — button positions and the height of the front dart. */
 export interface Marks {
   readonly buttons?: readonly Point[];
+  readonly frontDartTopBelowChest?: number;
 }
 
 export interface OneOffBase<Id extends string, M, D> {

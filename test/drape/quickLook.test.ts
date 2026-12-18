@@ -49,3 +49,12 @@ it('exports glossy shoe uppers with low roughness', async () => {
   const scene = strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))['drape.usda']!);
   expect(scene).toContain('inputs:roughness = 0.10');
 });
+
+it('keeps a lining back separate from the selected cloth', async () => {
+  const cloth = { ...surface, tailoring: Float32Array.of(0, 2, 2, 2, 0) };
+  const blob = drapeUSDZ([{ surface: cloth, fabric: { colour: '#ff0000' } }]);
+  const scene = strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))['drape.usda']!);
+  expect(scene).toContain('inputs:diffuseColor = (1.00000,0.00000,0.00000)');
+  expect(scene).toContain('inputs:roughness = 0.45');
+  expect(scene.match(/def Mesh/g)).toHaveLength(2);
+});

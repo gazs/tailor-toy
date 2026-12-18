@@ -9,6 +9,7 @@ export function draftPrint(mesh: DrapeMesh, garment: DrapeGarment) {
   atlas.width = atlas.height = 2048;
   const ctx = atlas.getContext('2d')!;
   const uv = new Float32Array(mesh.panelOf.length * 2);
+  const tiles: ((x: number, y: number) => [number, number])[] = [];
   const cols = Math.ceil(Math.sqrt(mesh.panels.length * 2));
   const width = Math.floor(atlas.width / cols);
   const height = Math.floor(atlas.height / Math.ceil(mesh.panels.length / cols));
@@ -24,13 +25,13 @@ export function draftPrint(mesh: DrapeMesh, garment: DrapeGarment) {
     const Y = (i: number) => -mesh.rest[i*2+1]!;
     const xs = vertices.map(X), ys = vertices.map(Y);
     const x0 = Math.min(...xs), y0 = Math.min(...ys);
-    const x1 = Math.max(...xs), y1 = Math.max(...ys);
+    const bands = /^(topside|underside)( mirrored)?$/.test(name) && garment.turnUp;
+    const hem = Math.max(...ys);
+    const x1 = Math.max(...xs), y1 = hem + (bands ? bands.reduce((a,b) => a+b, 0) : 0);
     const scale = Math.min((width-20)/(x1-x0), (height-20)/(y1-y0));
     const left = panel % cols * width, top = Math.floor(panel/cols) * height;
-    for (const i of vertices) {
-      uv[2*i] = (left+10+(X(i)-x0)*scale)/atlas.width;
-      uv[2*i+1] = (top+10+(Y(i)-y0)*scale)/atlas.height;
-    }
+    tiles[panel] = (x,y) => [(left+10+(sign*x-x0)*scale)/atlas.width, (top+10+(-y-y0)*scale)/atlas.height];
+    for (const i of vertices) uv.set(tiles[panel]!(mesh.rest[2*i]!,mesh.rest[2*i+1]!),2*i);
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, top, width, height);
@@ -45,6 +46,13 @@ export function draftPrint(mesh: DrapeMesh, garment: DrapeGarment) {
     // The grid is in real inches, independent of the draft's native units.
     for (let x = Math.ceil(x0); x <= x1; x++) line(x,y0,x,y1,'#c1cebf',0.035);
     for (let y = Math.ceil(y0); y <= y1; y++) line(x0,y,x1,y,'#c1cebf',0.035);
+    if (bands) {
+      let fold = hem;
+      for (const depth of bands) {
+        line(x0,fold,x1,fold,'#167078',0.06);
+        fold += depth;
+      }
+    }
     const piece = unmirrored(name);
     const marks = garment.draftPrint?.[piece] ?? [];
     for (const a of marks) {
@@ -121,5 +129,5 @@ export function draftPrint(mesh: DrapeMesh, garment: DrapeGarment) {
     }
     ctx.restore();
   });
-  return { atlas, uv };
+  return { atlas, uv, point: (panel: number, p: { x: number; y: number }) => tiles[panel]!(p.x,p.y) };
 }

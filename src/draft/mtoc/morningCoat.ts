@@ -507,7 +507,7 @@ export const MORNING_POINTS: readonly PointDef[] = [
     part: 'back',
     book: '11 from 10 is the x-back plus one seam. (The upper part of centre back is sewn in the mark.)',
     reading:
-      'The **across-back**, on the across-back line — 8in on the book\'s figures. The parenthesis is the argument and the lounge prints it too: the x-back is measured on the body, the centre back seam takes a ¼in turning out of the drafted back, so the pattern has to be one seam wider than the body for the finished back to measure the body. *"The upper part"* is a sharper statement than the lounge\'s — this back is net at the top and the seam below the waist carries its turning like any other.',
+      'The **across-back**, on the across-back line — 8in on the book\'s figures. The parenthesis is the argument and the lounge prints it too: the x-back is measured on the body, the upper centre back is sewn in the mark, so the single ¼in turning is at the scye. *"The upper part"* is a sharper statement than the lounge\'s — the back is net at the top. The lower allowance is unresolved and the current pattern keeps the whole seam net.',
     resolve: (c) => right(c.p('10'), c.m.xBack + JACKET_SEAM_ALLOWANCE),
   },
   {
@@ -691,7 +691,7 @@ export const MORNING_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: '26 from 20 is 1"; connect to 25.',
     reading:
-      'The **front of scye**, 1in **above** 20 on the same vertical — direction from the plate, which draws it 0.98in directly above. The chord 25→26 is what the upper front scye is hollowed off, and the armhole reaches its furthest forward here, so the run is plumb through it.',
+      'The **front of scye**, 1in **above** 20 on the same vertical — direction from the plate, which draws it 0.98in directly above. The chord 25→26 is what the upper front scye is hollowed off, and the drawn armhole has already turned back toward 19 by this point.',
     resolve: (c) => up(c.p('20'), 1),
   },
   {

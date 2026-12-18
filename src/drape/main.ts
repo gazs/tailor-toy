@@ -11,8 +11,9 @@ import type { Path as SleeveCurvePath } from '../geom/types';
  */
 
 import './mobile.css';
-import { seamBending } from './seamBending';
-import { customFigure, dressFigure, formFromSettings, mtocStandard, type FigureInput } from './customFigure';
+import { REFERENCE_OZ, thicknessInches } from './clothThickness';
+import { CANVAS_BENDING, seamBending, shoulderSupport } from './seamBending';
+import { customFigure, draftFigure, dressFigure, figureTitle, formFromSettings, mtocStandard, type FigureInput } from './customFigure';
 import { shoulderMeasures, type ShoulderMeasure } from './shoulderMeasures';
 import { figurePanel } from './figurePanel';
 import { hasAlteration, type WaistcoatFit } from '../draft/muller/waistcoatAlteration';
@@ -20,13 +21,20 @@ import { waistcoatFit } from './waistcoatFit';
 import { waistcoatPanel } from './waistcoatPanel';
 import { poseKey, loadPose, savePose } from './poseCache';
 import { startViewer } from './startup';
+import { cutFlaps } from './flaps';
+import { patrolCuffTexture } from './patrolCuffs';
+import { pocketTexture } from './pockets';
 import { draftPrint } from './draftPrint';
-import { FABRICS } from './fabrics';
+import { FABRICS, feltUndercollar, liningBack } from './fabrics';
 import { quickLookButton, type SnapshotLayer } from './quickLook';
 import { fittingRoom } from './fittingRoom';
 import { BUTTONS, buttonFabric, defaultButtons, frontButtons, type ButtonChoice } from './buttons';
-import { seatTuck, tuckTargets } from './tuck';
-import { insideCoatSleeves, shirtUnderJacket } from './underJacket';
+import { bracePairs, fitBraces, shirtUnderBraces, type Braces } from './braces';
+import { braceSurface } from './braceSurface';
+import { plainFrontPress, trouserMaking } from './trouserMaking';
+import { turnUpPlies, withTurnUps } from './turnUp';
+import { bandTargets, garterTargets, seatTuck, tuckTargets } from './tuck';
+import { insideCoatSleeves, shirtUnderJacket, trousersUnderJacket } from './underJacket';
 import { threadSleeves, type Shell } from './layers';
 import { draftInHash, pageNav, setDraftInHash } from '../pages';
 import { readWheel } from '../view/viewport';
@@ -34,10 +42,12 @@ import { CM_PER_IN, formatInches, formatLength } from '../units';
 import type { SeamFigure } from '../draft/figures';
 import type { PleatLay } from '../draft/sewingPlan';
 import { crotchTape, formLandmarks, formForHim, scaleGirth, type Form } from './body';
-import { sleevePress, liftShirtCollar, dress, useLocalLap, jacketLayers, IN, neckPoints, torsoSupport, turnFolds } from './dress';
+import { CANVAS_MM, CANVASES, canvasWeight, canvasBending, type CanvasSettings } from './lapelRoll';
+import { collarSet, loungeStandStrips, garterHeight, shapeCollar, sleevePress, liftShirtCollar, dress, useLocalLap, jacketLayers, IN, neckPoints, torsoSupport, turnFolds } from './dress';
 import type { Vent } from './vents';
 import type { DrapeGarment, Landmarks } from './garments';
 import { viewerData } from './viewerData';
+import { loadReviews, reviewControl, reviewName } from './review';
 import { buildMesh, cropMesh, loungeFittingStage, type DrapeMesh, type MeshSeam } from './mesh';
 import { waistcoatPlan } from '../draft/muller/waistcoatInsert';
 import { transferWaistcoatPose } from './waistcoatRemesh';
@@ -47,6 +57,7 @@ import { createGlView, onScreen, pleatLighting, rgb, splitPresses, type Camera, 
 import { NEWTON_SCHEDULE, newtonInWorker, type WorkerDrape } from './newton';
 import { precomputedForm, preloadForm } from './precomputedForm';
 import { sampleForm } from './formGeometry';
+import { bandEdges, dressOverlap, plusFourHardware, shootingSocks } from './shootingKit';
 import { shoeFinishes, type ShoeFinish, withShoes } from './shoes';
 import { preloadCut, staticCut } from './staticCut';
 import { garmentMesh, restoreGarments } from './garmentCache';
@@ -55,7 +66,8 @@ import { nearestStitch, unpick, type Stitch } from './unpick';
 import { cutCloth, traceCut, type ClothPose } from './clothCut';
 import { moveGrip, pinchGrip, gripStep, gripPreview } from './clothGrip';
 import { markFit } from './fitMarks';
-import { canvasLayers, canvasView, interliningColours, shoulderPads, shoulderContact, sleeveContact } from './interlining';
+import { coatArmhole, isCoatFront } from './coatSleeves';
+import { backNeckStay, backScyeStay, canvasLayers, canvasStack, collarCanvas, collarFallStrips, canvasView, hemBands, hemHeights, interliningColours, shoulderPads, shoulderContact, sleeveContact, sleeveHeadRoll, sleeveHeadShape } from './interlining';
 import type { Cloth } from './solver';
 import { unmirrored } from '../draft/sewingPlan';
 
@@ -77,15 +89,10 @@ const NECK_PIN = 300;
  * Canvas adds bending stiffness from the start and shares the cloth's stretch.
  * Estimated multipliers for the main canvas and the extra chest piece.
  */
-const CANVAS_BENDING = 20;
 const CHEST_PIECE = 2.5;
-/**
- * A collar's and a lapel's bending, × cloth. The collar: a topcollar sharing the
- * motion of the undercollar over the stand. The lapel: the forepart, its facing and the
- * canvas between, pad-stitched to hold its roll; the facing shares the lapel’s motion. GUESSED, on a
- * slider: twice the chest piece over the canvas.
- */
-const LAPEL_BENDING = 2 * CANVAS_BENDING * CHEST_PIECE;
+/** Estimated bending of the collar assembly at reference thickness.
+ * The lapel uses the front canvas and a second ply of shell cloth. */
+const COLLAR_BENDING = 60;
 
 /** A cloth's weight as the trade states it, ounces per running yard at 58in wide, per kg/m². */
 const OZ_PER_YARD = (36 * 58 * (CM_PER_IN / 100) ** 2) / 0.028349523125;
@@ -98,7 +105,7 @@ const STITCH = 20000;
 /** Seconds per step. At 1/600 the drape test (`cusick.html`) no longer moves with the step on this mesh. */
 const TIMESTEP = 1 / 600;
 
-interface Controls {
+interface Controls extends CanvasSettings {
   /** Oz per yard, `OZ_PER_YARD`. */
   weight: number;
   shear: number;
@@ -110,14 +117,17 @@ interface Controls {
   creaseStiffness: number;
   band: number;
   canvas: number;
+  neckStay: number;
+  scyeStay: number;
+  scyeDraw: number;
   backSeam: number;
-  lapel: number;
+  collarBending: number;
   interfacing: number;
 }
 
 const controls: Controls = {
   // 0.3 kg/m², the drape test's (`cusick.html`).
-  weight: 14.25,
+  weight: REFERENCE_OZ,
   // A worsted on the drape test (`cusick.html`): shear soft, as a weave trellises.
   // Drape coefficient 38% at ⅜in and ¼in mesh, inside worsted's 30–40%; 46% at ½in and 47% at
   // ¾in, where the mesh is too coarse for the folds.
@@ -131,8 +141,14 @@ const controls: Controls = {
   creaseStiffness: 200,
   band: 10,
   canvas: CANVAS_BENDING,
+  neckStay: 0.625,
+  scyeStay: 0.625,
+  scyeDraw: 0.25,
   backSeam: 0,
-  lapel: LAPEL_BENDING,
+  collarBending: COLLAR_BENDING,
+  canvasMM: CANVAS_MM,
+  chestMM: CANVASES.chestMM.mm,
+  collarMM: CANVASES.collarMM.mm,
   interfacing: 120, // Estimated fused poplin, relative to a single ply.
 };
 
@@ -183,15 +199,12 @@ root.innerHTML = `
           <option value="0.25">Add ¼″ · rounded</option>
           <option value="0.375">Add ⅜″ · rounded</option>
         </select></label>
-        <label title="Move more front-head fullness towards the shoulder while retaining the pitch and shoulder matches">Front crown ease <select id="front-ease" autocomplete="off"><option value="">Original distribution</option><option value="toward-shoulder">More toward shoulder · trial</option></select></label>
+        <label title="Build then taper adjusts both halves of the crown. All trials keep the pitch and shoulder matches.">Front crown ease <select id="front-ease" autocomplete="off"><option value="">Original distribution</option><option value="toward-shoulder">More toward shoulder · trial</option><option value="fine-shoulder">Fine crown · shoulder bias</option><option value="fine-taper">Fine crown · build then taper</option></select></label>
         <label title="Keep the shoulder match fixed and place 65% of the rear ease in the half nearest B">Back crown ease <select id="back-ease" autocomplete="off">
           <option value="">Even</option>
           <option value="B" selected>More toward B</option>
         </select></label>
-        <label title="Model both allowances on the sleeve side of the upper armhole">Crown press <select id="crown-press" autocomplete="off">
-          <option value="">As sewn</option>
-          <option value="sleeve" selected>Toward sleeve</option>
-        </select></label></div>
+      </div>
         <div id="fit-length-note" hidden></div>
       </div>
       <div id="outfit-note" hidden>Run dresses the figure in order. Tucked shirts settle again after the trousers. Compare figures is available with one garment.</div>
@@ -227,11 +240,17 @@ root.innerHTML = `
     <div id="quick-note" hidden>Coarser panels and fewer iterations. Turn off to check fit.</div>
     <label id="pleat-row">Pleats <select id="pleats"><option value="forward">forward, the fold facing the fly</option><option value="reverse">reverse, the fold facing the side seam</option></select></label>
     <div id="structure" hidden>
-      <label><input type="checkbox" id="structure-only" autocomplete="off"> Canvas and shoulder pads only</label>
+      <label><input type="checkbox" id="structure-only" autocomplete="off"> <span id="structure-label">Canvas and shoulder pads only</span></label>
       <div id="structure-key" hidden>
         <span style="--swatch:${interliningColours.canvas}">Canvas</span>
         <span style="--swatch:${interliningColours.chest}">Chest piece</span>
+        <span id="collar-canvas-key" hidden style="--swatch:${interliningColours.collar}">Collar canvas</span>
         <span style="--swatch:${interliningColours.pads}">Pads</span>
+        <span id="scye-key" hidden style="--swatch:${interliningColours.scye}">Back scye stays</span>
+        <span id="neck-key" hidden style="--swatch:${interliningColours.neck}">Back neck stay</span>
+        <span id="trouser-key" hidden style="--swatch:${interliningColours.linen}">Fork, fly and pocket stays</span>
+        <span id="hem-key" hidden style="--swatch:${interliningColours.hem}">Hems and vents</span>
+        <span id="roll-key" hidden style="--swatch:${interliningColours.roll}">Sleeve heads</span>
       </div>
     </div>
     <fieldset id="show"></fieldset>
@@ -280,6 +299,7 @@ toggle.onclick = () => {
 };
 
 const DRAPE_KEYS = Object.keys(viewerData);
+loadReviews(DRAPE_KEYS);
 const drapeName = (key: string) => viewerData[key]!.name;
 const defaultVent = (key: string) => viewerData[key]!.vent;
 const select = document.getElementById('draft') as HTMLSelectElement;
@@ -289,7 +309,9 @@ for (const k of [...DRAPE_KEYS].sort((a, b) => viewerData[a]!.order - viewerData
   const name = drapeName(k);
   const kind = viewerData[k]!.book;
   if (!groups.has(kind)) groups.set(kind, select.appendChild(Object.assign(document.createElement('optgroup'), { label: kind })));
-  groups.get(kind)!.append(new Option(name, k));
+  const option = new Option(reviewName(k, name), k);
+  option.dataset.fitting = name;
+  groups.get(kind)!.append(option);
 }
 let key = draftInHash(location.hash, DRAPE_KEYS, DRAPE_KEYS[0]!);
 select.value = key;
@@ -304,14 +326,20 @@ pleatSelect.onchange = () => {
   });
 };
 
+const blazerKey = 'mtoc-single-breasted-blazer';
+const plusFours = (key: string) => key.endsWith('-plus-fours-trousers');
+function preferredFabric(draft: string, fallback: string) {
+  if (plusFours(draft)) return localStorage.getItem('drape.plusFourFabric') ?? 'tweed';
+  return draft === blazerKey ? localStorage.getItem('drape.blazerFabric') ?? 'boating' : fallback;
+}
 const fabricSelect = document.getElementById('fabric') as HTMLSelectElement;
 for (const [k, { name }] of Object.entries(FABRICS)) fabricSelect.add(new Option(name, k));
-fabricSelect.value = new URLSearchParams(location.search).has('sleeve-compare') ? 'draft' : key === 'muller-basic-shirt' ? 'poplin' : localStorage.getItem('drape.fabric') ?? 'flannel';
+fabricSelect.value = new URLSearchParams(location.search).has('sleeve-compare') ? 'draft' : key === 'muller-basic-shirt' ? 'poplin' : preferredFabric(key, localStorage.getItem('drape.fabric') ?? 'flannel');
 if (fabricSelect.value === '') fabricSelect.value = 'flannel';
 fabricSelect.onchange = () => {
   outfit[worn.length]!.fabric = fabricSelect.value;
   renderLayers();
-  localStorage.setItem('drape.fabric', fabricSelect.value);
+  localStorage.setItem(plusFours(key) ? 'drape.plusFourFabric' : outfit[worn.length]!.key === blazerKey ? 'drape.blazerFabric' : 'drape.fabric', fabricSelect.value);
   peer?.display(displayState());
   draw();
 };
@@ -369,6 +397,8 @@ function changeDraft(index: number, next: string) {
   return changePattern(
     () => Promise.all([preparePattern(next), preloadForm(outfit.length > 1 ? 'outfit' : next)]),
     ([pattern]) => {
+      const fallback = layer.key === blazerKey || plusFours(layer.key) ? localStorage.getItem('drape.fabric') ?? 'flannel' : layer.fabric;
+      layer.fabric = preferredFabric(next, fallback);
       layer.key = next;
       layer.pattern = pattern;
       delete layer.vent;
@@ -383,7 +413,7 @@ const outfit: Layer[] = [{ key, fabric: fabricSelect.value, buttons: 'auto', vis
 // The first key keeps ordinary draft links working. Repeated keys are intentional.
 const params = new URLSearchParams(location.hash.split('?')[1]);
 for (const name of params.get('over')?.split(',') ?? []) {
-  if (DRAPE_KEYS.includes(name)) outfit.push({ key: name, fabric: fabricSelect.value, buttons: 'auto', visible: true, hidden: new Set(), pleats: 'forward' });
+  if (DRAPE_KEYS.includes(name)) outfit.push({ key: name, fabric: preferredFabric(name, fabricSelect.value), buttons: 'auto', visible: true, hidden: new Set(), pleats: 'forward' });
 }
 const shoes = document.querySelector<HTMLSelectElement>('#shoes')!;
 for (const [id, label] of Object.entries(shoeFinishes)) shoes.add(new Option(label, id));
@@ -444,6 +474,7 @@ let pendingTuck: {
   index: number;
   solver: WorkerDrape;
   guide: ReturnType<typeof tuckTargets>;
+  grip?: ReturnType<typeof shirtUnderBraces>;
   dropping: boolean;
   still: number;
 } | undefined;
@@ -466,8 +497,8 @@ add.onchange = () => {
 };
 
 function addLayer(next: string, pattern: Layer['pattern']) {
-  const fabric = next === 'muller-basic-shirt' ? 'poplin'
-    : outfit.at(-1)?.key === 'muller-basic-shirt' && next.endsWith('-trousers') ? 'navy' : fabricSelect.value;
+  const fabric = plusFours(next) ? preferredFabric(next, 'tweed') : next === 'muller-basic-shirt' ? 'poplin'
+    : outfit.at(-1)?.key === 'muller-basic-shirt' && next.endsWith('-trousers') ? 'navy' : preferredFabric(next, fabricSelect.value);
   outfit.push({ key: next, pattern, fabric, buttons: 'auto', visible: true, hidden: new Set(), pleats: 'forward' });
   add.value = '';
   if (tuckAt(worn.length) || outfit.length === 2 && garment.family === 'trousers') {
@@ -496,30 +527,54 @@ function editFrom(i: number) {
 }
 
 function defaultWeight(layer: Layer) {
+  if (plusFours(layer.key)) return 16;
   return layer.key === 'muller-basic-shirt' ? shirting.weight : tailoring.weight;
 }
+
+const weightPresets = [
+  { name: 'Shirting', oz: Number(shirting.weight.toFixed(2)) },
+  { name: 'Lightweight suiting', oz: 10 },
+  { name: 'Heavyweight suiting', oz: tailoring.weight },
+  { name: 'Coating', oz: 22 },
+];
 
 function weightControl(layer: Layer, i: number) {
   const label = document.createElement('label');
   label.className = 'layer-weight';
-  label.title = 'Ounces per running yard at 58 inches wide';
-  const weight = layer.weight ?? defaultWeight(layer);
+  label.title = 'Ounces per running yard at 58 inches wide. Estimated thickness assumes 0.6 mm at 14.25 oz.';
+  const defaultOz = Number(defaultWeight(layer).toFixed(2));
+  const weight = layer.weight ?? defaultOz;
+  // Keep an exact weight from an older outfit link as a stop on that layer.
+  const stops = [...weightPresets];
+  if (plusFours(layer.key)) stops.splice(stops.length - 1, 0, { name: 'Sporting tweed', oz: 16 });
+  if (!stops.some(stop => stop.oz === weight)) {
+    stops.push({ name: 'Custom', oz: weight });
+    stops.sort((a, b) => a.oz - b.oz);
+  }
+  const ticks = document.createElement('datalist');
+  ticks.id = 'weight-stops-' + i;
+  stops.forEach((stop, index) => ticks.append(new Option(stop.name, String(index))));
   const input = Object.assign(document.createElement('input'), {
-    type: 'range', min: '5', max: '28', step: '0.01', value: weight.toFixed(2),
+    type: 'range', min: '0', max: String(stops.length - 1), step: '1',
+    value: String(stops.findIndex(stop => stop.oz === weight)),
   });
+  input.setAttribute('list', ticks.id);
   input.setAttribute('aria-label', 'Weight · layer ' + (i + 1));
   const value = document.createElement('span');
+  const units = document.createElement('small');
   function display() {
-    const oz = input.valueAsNumber;
+    const { name, oz } = stops[input.valueAsNumber]!;
     const gsm = Math.round(1000 * oz / OZ_PER_YARD);
-    value.textContent = oz.toFixed(2) + ' oz · ' + gsm + ' g/m²';
-    input.setAttribute('aria-valuetext', value.textContent);
+    units.textContent = oz + ' oz · ' + gsm + ' g/m² · ≈' + (thicknessInches(oz) * CM_PER_IN * 10).toFixed(2) + ' mm';
+    value.replaceChildren(name, units);
+    input.setAttribute('aria-valuetext', name + ', ' + units.textContent);
   }
   display();
   input.oninput = () => { cancelRefinement(); display(); };
   input.onchange = () => {
-    if (input.value === defaultWeight(layer).toFixed(2)) delete layer.weight;
-    else layer.weight = input.valueAsNumber;
+    const { oz } = stops[input.valueAsNumber]!;
+    if (oz === defaultOz) delete layer.weight;
+    else layer.weight = oz;
     saveOutfit();
     // A queued layer picks up its own density when its turn arrives.
     if (i > worn.length) return;
@@ -530,7 +585,7 @@ function weightControl(layer: Layer, i: number) {
     } else editFrom(i);
     if (focused) list.querySelectorAll<HTMLInputElement>('.layer-weight input')[i]?.focus({ preventScroll: true });
   };
-  label.append('Weight', input, value);
+  label.append('Weight', value, input, ticks);
   return label;
 }
 
@@ -597,10 +652,11 @@ function renderLayers() {
     draft.title = drapeName(layer.key);
     draft.value = layer.key;
     cloth.value = layer.fabric;
-    for (const [name, input] of [['Draft', draft], ['Fabric', cloth]] as const) {
+    for (const [name, input] of [['Pattern', draft], ['Fabric', cloth]] as const) {
       const label = document.createElement('label');
       label.append(name, input);
       row.append(label);
+      if (input === draft) row.append(reviewControl(layer.key));
     }
     row.append(weightControl(layer, i));
     if (tuckAt(i)) row.append('Tucked with 1 in of blousing');
@@ -659,6 +715,8 @@ function freezeLayer(P: Float32Array, layer: Layer) {
   const context = surfaceContext(P);
   const pieces = activePieces();
   const band = tucked ? garment.form.levels.waist.y : undefined;
+  // A band already fitted over a shirt must keep room for the tucked tails.
+  const overShirt = worn.length > 0 && tuckAt(worn.length - 1);
   // Keep the full collision shell but conceal placket and buttons under
   // the waistband. Restore them if the trouser layer is switched off.
   function concealed(surface: Surface, buttons = false): Surface {
@@ -674,13 +732,17 @@ function freezeLayer(P: Float32Array, layer: Layer) {
   const fixed = {
     garment, shell: shellOf(P), pieces, coat: hasCoatSleeves(mesh),
     structure: interlining?.(P),
+    braces: showBraces?.(P),
     fitted: undefined as Shell | undefined,
     fittedView: undefined as {surface: Surface; buttons: Surface | undefined; covered: Surface; coveredButtons: Surface | undefined} | undefined,
     fitUnderCoat() {
-      if (layer.key !== 'muller-basic-shirt') return fixed.shell;
-      fixed.fitted ??= shirtUnderJacket(fixed.shell, context.mesh, context.garment.form, band !== undefined);
+      const trousers = fixed.garment.family === 'trousers';
+      if (trousers && overShirt) return { ...fixed.shell, bridgeLegs: true };
+      if (!trousers && layer.key !== 'muller-basic-shirt') return fixed.shell;
+      fixed.fitted ??= trousers ? trousersUnderJacket(fixed.shell, context.garment.form)
+        : shirtUnderJacket(fixed.shell, context.mesh, context.garment.form, band !== undefined);
       if (!fixed.fittedView) {
-        const inside = insideCoatSleeves(fixed.fitted, context.garment.form);
+        const inside = trousers ? fixed.fitted.positions : insideCoatSleeves(fixed.fitted, context.garment.form);
         const surface = clothSurface(inside, FABRICS[layer.fabric]?.fabric, context);
         const buttons = buttonsOn(surface, context.buttonLayout, layer.hidden);
         fixed.fittedView = {surface,buttons,covered:concealed(surface),coveredButtons:buttons && concealed(buttons,true)};
@@ -772,11 +834,37 @@ const pressedRow = document.createElement('label');
 pressedRow.append(pressedBox, ' Pressed creases');
 sliderBox.append(pressedRow);
 const bandRow = slider('band', 'Waistband stiffness, × cloth', 1, 50, 1, sliderBox);
+const neckStayRow = slider('neckStay', 'Back neck stay, in', 0, 3, 0.125, sliderBox);
+const scyeStayRow = slider('scyeStay', 'Back scye stay, in', 0, 2, 0.125, sliderBox);
+const scyeDrawRow = slider('scyeDraw', 'Draw-in per back scye, in', 0, 0.5, 0.0625, sliderBox);
 const canvasRow = slider('canvas', 'Canvas stiffness, × cloth', 1, 100, 1, sliderBox);
+canvasRow.title = 'Bending stiffness at the reference canvas thickness of 0.6 mm.';
 const backSeamRow = slider('backSeam', 'Along centre back, × cloth', 0, 128, 1, sliderBox);
 backSeamRow.title = 'Experimental bending along each ¼″ seam allowance. Zero leaves only bending across the seam.';
 const interfacingRow = slider('interfacing', 'Collar and cuff interfacing, × bending', 1, 400, 1, sliderBox);
-const lapelRow = slider('lapel', 'Lapel and collar stiffness, × cloth', 1, 400, 1, sliderBox);
+function interliningRow(key: keyof CanvasSettings, label: string) {
+  const row = slider(key, label + ', mm', 0, 1.2, 0.05, sliderBox);
+  const input = row.querySelector('input')!;
+  const update = () => {
+    const weight = Math.round(canvasWeight(key, input.valueAsNumber));
+    row.querySelector('span')!.textContent = input.value + ' · ' + weight + ' g/m²';
+    row.title = 'Estimated weight at this thickness. The lower two thirds of the lapel are unpressed.';
+    input.setAttribute('aria-valuetext', input.value + ' mm, ' + weight + ' g/m²');
+  };
+  input.addEventListener('input', update);
+  update();
+  input.onchange = () => {
+    const restart = running || dressed;
+    reset();
+    if (restart) { run(true); updateRunButton(); }
+  };
+  return { input, row };
+}
+const bodyCanvas = interliningRow('canvasMM', 'Body canvas');
+const chestCanvas = interliningRow('chestMM', 'Chest piece');
+const collarCanvasRow = interliningRow('collarMM', 'Collar canvas');
+canvasRow.after(bodyCanvas.row, chestCanvas.row, collarCanvasRow.row);
+const collarBendingRow = slider('collarBending', 'Collar stiffness, × cloth', 2, 400, 1, sliderBox);
 
 /** The cloth's own figures, set on the drape test, and the solver's: not for judging a garment by. */
 const clothBox = document.createElement('details');
@@ -846,37 +934,36 @@ const wedgeSelect = document.getElementById('back-wedge') as HTMLSelectElement;
 const backPitch = document.getElementById('back-pitch') as HTMLSelectElement;
 const frontCrown = document.getElementById('front-crown') as HTMLSelectElement;
 const frontEase = document.getElementById('front-ease') as HTMLSelectElement;
-const crownPress = document.querySelector<HTMLSelectElement>('#crown-press')!;
+let loungeConfigured = false;
 const backEase = document.getElementById('back-ease') as HTMLSelectElement;
-function showBackEase(pitch: string, bias: boolean) {
-  backEase.parentElement!.hidden = pitch === 'E';
+function showBackEase(pitch: string, bias: boolean, taper = false) {
+  backEase.parentElement!.hidden = pitch === 'E' || taper;
   frontEase.parentElement!.hidden = pitch === 'E';
   backEase.value = pitch === 'E' || bias ? 'B' : '';
+}
+function crownEase(value: string) {
+  return value === 'fine-shoulder' || value === 'fine-taper' || value === 'toward-shoulder' ? value : undefined;
 }
 let sleeveTrial: { pitch: string; crown: string; plan: ReturnType<typeof import('./garments').loungeSleevePlan> } | undefined;
 backPitch.onchange = frontCrown.onchange = frontEase.onchange = backEase.onchange = () => {
   const pitch = backPitch.value, crown = frontCrown.value, front = frontEase.value;
   const bias = !pitch && backEase.value === 'B';
-  if (!pitch && crown === '0' && bias && !front) {
-    showBackEase(pitch, true);
-    sleeveTrial = undefined;
-    return refitLounge();
-  }
   // Restore the previous cut if loading the optional drafting module fails.
   backPitch.value = sleeveTrial?.pitch ?? '';
-  showBackEase(backPitch.value, sleeveTrial?.plan.easeTowardB ?? true);
+  showBackEase(backPitch.value, sleeveTrial?.plan.easeTowardB ?? true, sleeveTrial?.plan.frontEase === 'fine-taper');
   frontCrown.value = sleeveTrial?.crown ?? '0';
   frontEase.value = sleeveTrial?.plan.frontEase ?? '';
   void changePattern(async () => (await import('./garments')).loungeSleevePlan(pitch === 'E', crown === 'local-quarter' || crown === 'lower-quarter' ? crown : Number(crown)), plan => {
-    sleeveTrial = { pitch, crown, plan: { ...plan, easeTowardB: bias, ...(front === 'toward-shoulder' ? { frontEase: 'toward-shoulder' as const } : {}) } };
-    showBackEase(pitch, bias);
+    const profile = crownEase(front);
+    sleeveTrial = { pitch, crown, plan: { ...plan, easeTowardB: bias, ...(profile && { frontEase: profile }) } };
+    showBackEase(pitch, bias, profile === 'fine-taper');
     backPitch.value = pitch;
     frontCrown.value = crown;
     frontEase.value = front;
     refitLounge();
   });
 };
-crownPress.onchange = wedgeSelect.onchange = fitStage.onchange = fitLength.onchange = refitLounge;
+wedgeSelect.onchange = fitStage.onchange = fitLength.onchange = refitLounge;
 function refitLounge() {
   reset();
   if (!figureOnly) runButton.click();
@@ -896,7 +983,13 @@ const nameTag = document.getElementById('figure-name')!;
 const girthRow = document.getElementById('girth-row')!;
 const girth = document.getElementById('girth') as HTMLInputElement;
 let girthScale = 1;
-const bookInput: FigureInput = {chart:'mtoc', chest:36};
+const standardInputs = {
+  mtoc: { chart: 'mtoc', chest: 36 },
+  women: { chart: 'women' },
+  corpulent: { chart: 'corpulent' },
+} as const;
+let sharedInput: FigureInput | undefined;
+let standardChart: FigureInput['chart'];
 let figureInput: FigureInput | undefined;
 let bookStandard = false;
 let custom: ReturnType<typeof customFigure> | undefined;
@@ -925,7 +1018,7 @@ structureBox.onchange = () => {
   draw();
 };
 let figurePreview: ReturnType<typeof customFigure> | undefined;
-const figureName = () => embedded ? 'Girths ' + Math.round(100 * girthScale) + '%' : custom && figureInput !== bookInput ? 'Custom figure' : bookStandard ? 'MTOC · 36″' : 'Original figure';
+const figureName = () => embedded ? 'Girths ' + Math.round(100 * girthScale) + '%' : custom && figureInput !== sharedInput ? 'Custom figure' : standardChart ? figureTitle(standardChart) : 'Original figure';
 girth.oninput = () => { girthRow.querySelector('output')!.value = girth.value + '%'; };
 girth.onchange = () => {
   // A resize only invalidates the other drape. Keep the reference still.
@@ -1085,6 +1178,7 @@ function len(inches: number): string {
 
 /** Two triangles per step along each sewn seam, darts and band included; not buttons. */
 let seamStrips: number[] = [];
+let pocketOpenings: Set<number> | undefined;
 function stripsOf(m: DrapeMesh): number[] {
   const out: number[] = [];
   for (const s of m.seams) {
@@ -1126,7 +1220,7 @@ let beforeDrag: Float32Array | undefined;
 function displayCut(next: DrapeMesh) {
   mesh = next;
   buttonLayout = frontButtons(garment, mesh);
-  clothUV = clothLayout(mesh, garment.grain, 1 / CM_PER_IN, garment.waist, garment.sleeveMatch).uv;
+  clothUV = clothLayout(mesh, garment.grain, 1 / CM_PER_IN, garment.waist, garment.sleeveMatch);
   drawingCache = undefined;
 }
 
@@ -1201,13 +1295,18 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   if (!reference) {
     const layer = outfit[worn.length]!;
     key = layer.key;
-    bookStandard = outfit.some(item => item.key === 'mtoc-lounge-jacket');
-    editor.setStandard(bookStandard ? 'mtoc' : undefined);
+    // Use the first specialised cut as the wearer for the whole outfit.
+    const special = outfit.map(item => viewerData[item.key]!.form)
+      .find(form => form === 'women' || form === 'corpulent');
+    bookStandard = !special && outfit.some(item => item.key === 'mtoc-lounge-jacket');
+    standardChart = special ?? (bookStandard ? 'mtoc' : undefined);
+    editor.setStandard(standardChart);
     // A layered outfit needs one body for all layers, including the worker.
     // Single garments use their own cached mesh and precomputed dressing.
-    if (!figureInput || figureInput === bookInput) {
-      figureInput = bookStandard && outfit.length > 1 ? bookInput : undefined;
-      custom = figureInput && mtocStandard();
+    if (!figureInput || figureInput === sharedInput) {
+      sharedInput = standardChart && outfit.length > 1 ? standardInputs[standardChart] : undefined;
+      figureInput = sharedInput;
+      custom = figureInput && (special ? draftFigure(special) : mtocStandard());
       customDisplay = custom?.form;
     }
     const material = key === 'muller-basic-shirt' ? shirting : tailoring;
@@ -1258,6 +1357,8 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   spacingSelect.disabled = quickBox.checked;
   tucked = tuckAt(worn.length);
   bandPinned = false;
+  showBraces = undefined;
+  braceFit = undefined;
   neckLetGo = false;
   foldsTurned = false;
   dressed = false;
@@ -1287,13 +1388,19 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   canvasRow.style.display = garment.canvas === undefined ? 'none' : '';
   const shirt = key === 'muller-basic-shirt';
   interfacingRow.style.display = shirt ? '' : 'none';
-  lapelRow.style.display = Object.keys(garment.folds).length === 0 ? 'none' : '';
+  collarBendingRow.style.display = shirt || Object.keys(garment.folds).length === 0 ? 'none' : '';
   // Share the immutable pattern and triangulation, never solved positions.
   const resolution = quickBox.checked ? 'comparison' : spacing;
   const canCrop = key === 'mtoc-lounge-jacket' && outfit.length === 1 && vent === 'none' && !embedded;
   backSeamRow.style.display = canCrop ? '' : 'none';
   const hasSleeves = fitStage.value !== 'bodice' && fitStage.value !== 'without-sleeves';
   document.getElementById('pitch-row')!.hidden = !hasSleeves;
+  if (canCrop && !loungeConfigured && !sleeveTrial && !sleevePreview && !sleeveCompare) {
+    frontCrown.value = '0';
+    frontEase.value = 'fine-taper';
+    showBackEase('', true, true);
+  }
+  loungeConfigured = canCrop;
   if (!canCrop) {
     backPitch.value = '';
     showBackEase('', true);
@@ -1306,9 +1413,9 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   const trial = canCrop && hasSleeves ? sleeveTrial : undefined;
   if (resume) { mesh = resume.mesh; meshSource = 'live'; }
   else if (reference) mesh = reference.mesh;
-  else if (trial || wedge) {
-    const plan = backWedge(trial?.plan ?? garment.plan, wedge);
-    const result = garmentMesh({ ...garment, plan }, controls.pressed, resolution);
+  else if (trial || wedge || (canCrop && (sleevePreview || sleeveCompare))) {
+    const plan = backWedge(trial?.plan ?? (wedge ? { ...garment.plan, frontEase: 'fine-taper' } : garment.plan), wedge);
+    const result = garmentMesh(garment, controls.pressed, resolution, plan);
     mesh = result.mesh;
     meshSource = result.cached ? 'cached' : 'live';
   } else if (cut) {
@@ -1360,6 +1467,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   fitPanel.configure(fitting ? garment.waistcoatBlock : undefined, controls.settle);
   if (fitting && hasAlteration(fitPanel.values)) mesh = fitting.cut(fitPanel.values);
   drawingCache = undefined;
+  flat = null;
   buttonFrontRow.hidden = embedded || garment.family !== 'torso' ||
     !mesh.seams.some(s => s.join === 'fastening' && s.pairs.length);
   buttonHint.textContent = peer ? 'Turn off Compare figures' : outfit.length !== 1 ? 'Single garment only'
@@ -1369,101 +1477,182 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   buttonLayout = frontButtons(garment, mesh, !buttonFront.checked);
   peer?.configure(solveState());
   seamStrips = stripsOf(mesh);
-  bandRow.style.display = mesh.panels.some((p) => p.startsWith('waistband')) ? '' : 'none';
+  bandRow.style.display = mesh.braces.length || mesh.panels.some((p) => p.startsWith('waistband')) ? '' : 'none';
   collarRow.hidden = embedded || !!peer || outfit.length !== 1 || !!fitting || !mesh.folds.collar?.length;
   collarUp.checked = !collarRow.hidden && !!outfit[0]!.collarUp;
-  const jacket = jacketLayers(mesh, garment.key === 'mtoc-lounge-jacket', collarUp.checked);
+  const faceLayers = canvasLayers(garment, mesh);
+  const jacket = jacketLayers(mesh, garment.key === 'mtoc-lounge-jacket', collarUp.checked, !!garment.canvas && controls.collarMM > 0);
+  freeRoll = jacket.freeRoll;
+  const stack = garment.canvas && canvasStack(mesh, faceLayers, controls);
+  const hasCollar = !!stack && mesh.panels.some(collarCanvas);
+  bodyCanvas.row.style.display = chestCanvas.row.style.display = canvasRow.style.display;
+  collarCanvasRow.row.style.display = hasCollar ? '' : 'none';
+  document.getElementById('collar-canvas-key')!.hidden = !hasCollar || !controls.collarMM;
   const layout = clothLayout(mesh, garment.grain, garment.plan.units === 'cm' ? 1 / CM_PER_IN : 1, garment.waist, garment.sleeveMatch);
   facing = garment.facing && jacket.rollAngle ? cutFacings(mesh, garment.facing, jacket.rollAngle, layout.point) : undefined;
+  if (facing && garment.canvas && controls.canvasMM) {
+    // Only space the facing away from the shell where the cut actually
+    // contains canvas. The chest piece stops at the roll line.
+    const backed = new Uint8Array(mesh.panelOf.length);
+    mesh.faces.forEach((v, k) => {
+      const t = Math.floor(k / 3);
+      if (faceLayers[t] && facing!.shellFaces[t]) backed[v] = 1;
+    });
+    const inches = controls.canvasMM / (10 * CM_PER_IN);
+    facing = { ...facing, interlining: Float32Array.from(facing.source, v => backed[v]! * inches) };
+  }
   topcollar = jacket.faced && cutTopcollar(mesh, jacket.faced, layout.uv);
+  if (topcollar && hasCollar) {
+    topcollar = { ...topcollar, interlining: new Float32Array(topcollar.source.length).fill(controls.collarMM / (10 * CM_PER_IN)) };
+  }
   const facingFaces = facing && topcollar
     ? facing.shellFaces.map((v, i) => v | topcollar!.shellFaces[i]!)
     : facing?.shellFaces ?? topcollar?.shellFaces;
-  clothUV = layout.uv;
+  clothUV = layout;
   if (!embedded) renderPieces();
-  interlining = garment.canvas ? canvasView(mesh, garment) : undefined;
-  const available = !!interlining || !!garment.form.unpadded || worn.some(layer => layer.structure);
-  document.getElementById('structure')!.hidden = !available;
-  if (!available && structureBox.checked) setStructure(false);
   listGuesses(garment.figures);
   // Live figure and pattern edits change dressing landmarks and rest coordinates.
   // Rebuild from the current cut for a fresh solve, never from preview positions.
-  function preparePhysicalSetup() {
-    const initial = resume || wedge || trial || stage || length || sewnDart || releasedOriginal || custom ? undefined : sharedTrouserForm ? cut?.outfit ?? cut?.single : cut?.single;
+  function preparePhysicalSetup(updateDisplay = false) {
+    const initial = resume || wedge || trial || sleevePreview || sleeveCompare || stage || length || sewnDart || releasedOriginal || custom ? undefined : sharedTrouserForm ? cut?.outfit ?? cut?.single : cut?.single;
     // Dressing landmarks use intact seam runs, even after a partial release.
     // Only surviving stitches go into the live solver and render strips.
     const intact = resume && cuts.length ? { ...mesh, seams: cuts[0]!.mesh.seams } : mesh;
     const { start, pins, pleatOf } = initial ?? dress(garment.family, intact, garment.form, garment.waist, useLocalLap(garment));
     const startM = Float32Array.from(start, (v) => v * IN);
     const coat = hasCoatSleeves(mesh);
-    const underlayers = worn.map((item, i) => {
-      if (coat && item.garment.family === 'trousers') return { ...item.shell, bridgeLegs: true };
-      return coat || worn.slice(i + 1).some(outer => outer.coat) ? item.fitUnderCoat() : item.shell;
+    const underlayers = worn.map((item, i) =>
+      coat || worn.slice(i + 1).some(outer => outer.coat) ? item.fitUnderCoat() : item.shell);
+    for (const {braces} of worn) if (braces) underlayers.push({
+      positions: braces.positions.map(x => x*IN), faces: braces.faces, clearance: .0015,
     });
     const sleeved = underlayers.slice().reverse().find(shell => shell.sleeve);
     if (sleeved) threadSleeves(shellOf(startM), sleeved);
     const panelOfFace = (t: number) => mesh.panels[mesh.panelOf[mesh.faces[3 * t]!]!]!;
-    const faceLayers = canvasLayers(garment, mesh);
-    // Narrow reinforcement in the turn-ups and alongside the vent opening.
-    const bottoms = mesh.panels.map((_, panel) => Math.min(...Array.from(mesh.panelOf.keys()).filter(v => mesh.panelOf[v] === panel).map(v => mesh.rest[2*v+1]!)));
-    const ventEdges = mesh.vents?.flatMap(v => [v.edge, v.underlap]) ?? [];
-    const edgeDistance = (v: number, edge: number[]) => {
-      let best = Infinity;
-      for (let i = 1; i < edge.length; i++) {
-        const a = edge[i-1]!, b = edge[i]!;
-        const dx = mesh.rest[2*b]! - mesh.rest[2*a]!, dy = mesh.rest[2*b+1]! - mesh.rest[2*a+1]!;
-        const t = Math.max(0, Math.min(1, ((mesh.rest[2*v]! - mesh.rest[2*a]!) * dx + (mesh.rest[2*v+1]! - mesh.rest[2*a+1]!) * dy) / (dx*dx + dy*dy || 1)));
-        best = Math.min(best, Math.hypot(mesh.rest[2*v]! - mesh.rest[2*a]! - t*dx, mesh.rest[2*v+1]! - mesh.rest[2*a+1]! - t*dy));
-      }
-      return best;
-    };
-    const hemReinforced = (t: number) => {
-      if (!garment.canvas) return false;
-      const vs = [mesh.faces[3*t]!, mesh.faces[3*t+1]!, mesh.faces[3*t+2]!];
-      const panel = mesh.panelOf[vs[0]!]!, label = mesh.panels[panel]!;
-      if (/collar/.test(label)) return false;
-      const y = vs.reduce((sum, v) => sum + mesh.rest[2*v+1]!, 0) / 3;
-      return y - bottoms[panel]! < (/sleeve/.test(label) ? 1.5 : 1.75) ||
-        ventEdges.some(edge => mesh.panelOf[edge[0]!] === panel && vs.some(v => edgeDistance(v, edge) < 1));
-    };
-    const faceStiffness = Float32Array.from(faceLayers, (_, t) => (panelOfFace(t).startsWith('waistband') ? controls.band : 1));
+    const canvasRigidity = canvasBending(controls.canvas, controls.canvasMM);
+    const lounge = garment.key === 'mtoc-lounge-jacket';
+    // Effective bending of the assembled chest shield. The lounge
+    // needs more support across the hollow below the shoulder.
+    const chestBending = lounge ? 5 : CHEST_PIECE;
+    const chestRigidity = canvasRigidity + CANVAS_BENDING * (chestBending - 1) * (controls.chestMM / CANVASES.chestMM.mm) ** 3;
+    const collarRigidity = 2 + (controls.collarBending - 2) * (controls.collarMM / CANVASES.collarMM.mm) ** 3;
+    const collarScale = collarRigidity / COLLAR_BENDING;
+    const making = trouserMaking(intact, garment, mesh.seams);
+    const creaseStrength = making && plainFrontPress(mesh, garment);
+    const extraPlies = garment.turnUp ? turnUpPlies(mesh, garment.turnUp) : making?.plies;
+    if (making && garment.turnUp) making.plies.forEach((n, t) => extraPlies![t]! += n);
+    const sewn = making ? making.seams : mesh.seams;
+    const tailoredSleeves = coat && intact.seams.some(coatArmhole);
+    const roll = tailoredSleeves ? sleeveHeadRoll(intact) : undefined;
+    const stays = garment.backStays;
+    const neck = stays ? backNeckStay(intact, controls.neckStay) : undefined;
+    const scye = stays ? backScyeStay(intact, controls.scyeStay, controls.scyeDraw) : undefined;
+    const stayCoverage = (t: number) => Math.max(neck?.coverage[t] ?? 0, scye?.coverage[t] ?? 0);
+    const hems = garment.canvas ? hemBands(mesh) : undefined;
+    // Model the stay as a bonded second ply, with the canvas bending
+    // multiplier. Blend both properties by the area cut on each triangle.
+    const faceStiffness = Float32Array.from(faceLayers, (_, t) =>
+      making ? 1 + (controls.band - 1) * making.bands.waist.coverage[t]! +
+        2 * making.bands.fork.coverage[t]! + making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]!
+      : panelOfFace(t).startsWith('waistband') ? controls.band : 1 + stayCoverage(t));
     // Include faces touching the roll line, so there is no unsupported strip along the hinge.
     const f3 = (t: number) => [mesh.faces[3 * t]!, mesh.faces[3 * t + 1]!, mesh.faces[3 * t + 2]!];
     const reinforced = (t: number) => /collar|cuff/.test(panelOfFace(t));
     const stiff = (t: number) => reinforced(t) || f3(t).every((v) => jacket.faced?.[v]);
     const faceBending = Float32Array.from(faceLayers, (l, t) => {
-      if (stiff(t)) return shirt ? controls.interfacing : controls.lapel;
-      if (hemReinforced(t)) return 3;
+      // Pressed plies bend together but can slide against one another.
+      if (making) return 1 + (extraPlies?.[t] ?? 0) + (controls.band - 1) * making.bands.waist.coverage[t]! +
+        3 * making.bands.fork.coverage[t]! + 2 * making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]!;
+      if (extraPlies?.[t]) return 1 + extraPlies[t]!;
+      if (stayCoverage(t)) return 1 + stayCoverage(t) * (controls.canvas - 1);
+      if (roll && roll.bending[t]! > 1) return roll.bending[t]!;
+      if (stiff(t)) {
+        if (hems) hems.coverage[t] = 0;
+        if (shirt) return controls.interfacing;
+        if (reinforced(t)) return stack && collarCanvas(panelOfFace(t)) ? collarRigidity : controls.collarBending;
+        // The facing moves with the shell. Only the part backed by
+        // canvas gains its additional bending resistance.
+        return l === 0 ? 2 : 1 + canvasRigidity;
+      }
+      const coverage = hems?.coverage[t] ?? 0;
+      if (coverage) {
+        // Effective stiffness fitted to keep the reefer's sloping cuffs open.
+        // The plate gives no construction or material for the reinforcement.
+        const reinforcedBend = garment.key === 'tc-db-reefer-jacket' && panelOfFace(t).includes('sleeve') ? 40 : 3;
+        const base = l === 0 ? 1 : l === 2 ? chestRigidity : canvasRigidity;
+        return base + coverage * (reinforcedBend - base);
+      }
       // Allow the three plies to slide as the pleat opens. The fold
       // angles themselves have their own stiffness.
       if (shirt && pleatOf && f3(t).some(v => pleatOf[v])) return 6;
-      return l === 0 ? 1 : controls.canvas * (l === 2 ? CHEST_PIECE : 1);
+      return l === 0 ? 1 : l === 2 ? chestRigidity : canvasRigidity;
     });
+    if (updateDisplay) {
+      neckStayRow.style.display = scyeStayRow.style.display = stays ? '' : 'none';
+      document.getElementById('neck-key')!.hidden = !neck;
+      scyeDrawRow.style.display = scye ? '' : 'none';
+      document.getElementById('scye-key')!.hidden = !scye;
+      document.getElementById('roll-key')!.hidden = !roll;
+      document.getElementById('structure-label')!.textContent = stays || making ? 'Show structure and interfacing only' : 'Canvas and shoulder pads only';
+      pocketOpenings = making?.openings;
+      document.getElementById('trouser-key')!.hidden = !making;
+      interlining = garment.canvas || neck || scye || making ? canvasView(mesh, garment, roll, hems, neck, scye, controls, making?.bands) : undefined;
+      const available = !!interlining || !!garment.form.unpadded || worn.some(layer => layer.structure);
+      document.getElementById('structure')!.hidden = !available;
+      if (!available && structureBox.checked) setStructure(false);
+      document.getElementById('hem-key')!.hidden = !(hems ?? making?.bands.hem)?.coverage.some(Boolean);
+    }
     const fastening = mesh.seams.filter((s) => s.join === 'fastening');
+    const inverseTakeUp = tailoredSleeves ? sleeveHeadShape(intact, scye?.scale) : undefined;
+    if (inverseTakeUp && topcollar && jacket.collarLayer && controls.collarMM) {
+      shapeCollar(mesh, garment.key, jacket.collarLayer, inverseTakeUp);
+    }
     const setup = {
       sharedTrouserForm,
       ...(figureInput && { figureInput }),
       underlayers,
+      ...(mesh.braces.length && { bracePairs: bracePairs(mesh) }),
       rest: Float64Array.from(mesh.rest, (v) => v * IN),
       start: resume?.positions ?? startM,
       alreadyDressed: !!resume,
       faces: mesh.faces,
       panelOf: mesh.panelOf,
-      ...(canCrop && !trial?.pitch && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
-        .filter(s => s.join === 'armhole' && unmirrored(s.a) === 'forepart' && unmirrored(s.b) === 'topsleeve')
+      ...(stack ? {
+        interliningDensity: stack.density,
+        formLoft: roll ? stack.loft.map((depth, v) => depth + roll.loft[v]!) : stack.loft,
+      } : roll && { formLoft: roll.loft }),
+      ...(inverseTakeUp && { inverseTakeUp }),
+      ...(scye && { stayScale: scye.scale }),
+      ...(((canCrop && !trial?.pitch) || roll) && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
+        .filter(s => s.join === 'armhole' && isCoatFront(s.a) && unmirrored(s.b) === 'topsleeve')
         .flatMap(s => s.pairs.flat())) }),
-      seamBending: seamBending(mesh.seams, canCrop ? controls.backSeam : 0, canCrop && hasSleeves && crownPress.value === 'sleeve'),
-      stitches: mesh.seams.filter((s) => s.join !== 'fastening').flatMap((s) => s.pairs),
+      ...(tailoredSleeves || scye ? { stayedEdges: [
+        ...mesh.seams.filter(coatArmhole).map(s => s.pairs.map(([body]) => body)),
+        ...scye?.open ?? [],
+      ] } : {}),
+      ...(making && { interliningDensity: making.density, stayedEdges: making.stayedEdges }),
+      seamBending: seamBending(sewn, canCrop ? controls.backSeam : 0, tailoredSleeves,
+        shoulderSupport(garment, canvasRigidity)),
+      stitches: sewn.filter((s) => s.join !== 'fastening').flatMap((s) => s.pairs),
       ties: buttonFront.checked ? fastening.flatMap((s) => s.pairs) : [],
       pins,
       creaseEdges: mesh.creaseEdges,
+      ...(creaseStrength && { creaseStrength }),
       faceStiffness,
+      ...(extraPlies && { extraPlies }),
       ...jacket,
+      ...(jacket.neckline && hasCollar && controls.collarMM > 0 && {
+        collarSet: collarSet(mesh, jacket.neckline, garment.form.levels.nape, collarScale, lounge),
+        ...(lounge && { collarStrips: [
+          ...loungeStandStrips(mesh, jacket.neckline, collarScale),
+          ...collarFallStrips(mesh, jacket.neckline, collarScale),
+        ] }),
+      }),
       // Reinforce the stand with the fall when turning the collar. Leave
-      // the cutTopcollar mask and the canvas on the chest unchanged.
+      // the pad stitching on the fall and the canvas on the chest unchanged.
       ...(canCrop && jacket.faced && { faced: jacket.faced.map((f, v) =>
         unmirrored(mesh.panels[mesh.panelOf[v]!]!) === 'collar' ? 1 : f) }),
-      ...(garment.family === 'torso' && { support: torsoSupport(mesh, garment.form, start) }),
+      ...(garment.family === 'torso' && { support: torsoSupport(mesh, garment.form, start, tailoredSleeves) }),
       ...(facingFaces && { facingFaces }),
       ...(shirt && { fused: true, sleevePress: sleevePress(mesh),
         facingFaces: Uint8Array.from(faceLayers, (_, t) => Number(reinforced(t))) }),
@@ -1471,7 +1660,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     };
     return { ...setup, foldEdges: collarUp.checked ? [] : mesh.foldEdges, faceBending };
   }
-  const physical = preparePhysicalSetup();
+  const physical = preparePhysicalSetup(true);
   const startM = physical.start;
   const cloth = currentCloth();
   if (!holdingFit) positions = startM;
@@ -1596,7 +1785,7 @@ function turnTheFolds(p: Float32Array, worker: WorkerDrape): Float32Array {
     return p;
   }
   const P = Float64Array.from(p, (v) => v / IN);
-  turnFolds(mesh, garment.form, P, garment.key === 'mtoc-lounge-jacket');
+  turnFolds(mesh, garment.form, P, garment.key === 'mtoc-lounge-jacket', /^mtoc-(db-|shawl-)?dinner-jacket$/.test(garment.key));
   const turned = Float32Array.from(P, (v) => v * IN);
   worker.turn(turned);
   return turned;
@@ -1669,7 +1858,7 @@ const editor = figurePanel(document.getElementById('figure-editor')!, (input, fi
   } else if (beforeTape) {
     Object.assign(view, beforeTape);
     beforeTape = undefined;
-    framedUpperOnly = upperOnly();
+    framed = frameMode();
   }
   lastOverlay = undefined;
 });
@@ -1696,18 +1885,16 @@ document.getElementById('reset')!.onclick = () => {
 
 let bandPinned = false;
 
-/**
- * The brace buttons held where the braces put them, as hard as `BAND_PIN`: all raised alike
- * until the front buttons stand as far above the form's waist as above the draft's waist line.
- * A held point and not a strap: it pulls every way, where a strap only pulls up.
- */
-function pinBraces(P: Float32Array, drape: WorkerDrape): void {
-  if (garment.waist === undefined) return;
-  const front = mesh.braces.filter((v) => mesh.panels[mesh.panelOf[v]!]!.startsWith('topside'));
-  const lift = front.reduce((s, v) => s + (garment.form.levels.waist.y + mesh.rest[2 * v + 1]! - garment.waist!) * IN - P[3 * v + 1]!, 0) / front.length;
-  const targets = new Float32Array(3 * mesh.braces.length);
-  mesh.braces.forEach((v, k) => targets.set([P[3 * v]!, P[3 * v + 1]! + lift, P[3 * v + 2]!], 3 * k));
-  drape.pin(mesh.braces, targets, BAND_PIN);
+let braceFit: Braces | undefined;
+let showBraces: ReturnType<typeof braceSurface> | undefined;
+function pinBraces(P: Float32Array, worker: WorkerDrape): void {
+  const straps = fitBraces(mesh, garment, P, worn.some(layer => layer.garment.key === 'muller-basic-shirt'));
+  if (!straps) return;
+  worker.pin(mesh.braces, straps.targets, straps.stiffness, straps.lengths);
+  if (worker === drape) {
+    braceFit = straps;
+    showBraces = braceSurface(straps);
+  }
 }
 
 /**
@@ -1742,9 +1929,11 @@ function pinWaist(P: Float32Array, drape: WorkerDrape) {
     if (!label.startsWith('waistband')) return;
     for (let v = 0; v < mesh.panelOf.length; v += 1) if (mesh.panelOf[v] === pi) band.push(v);
   });
-  const targets = new Float32Array(3 * band.length);
-  band.forEach((v, k) => targets.set([P[3 * v]!, P[3 * v + 1]! + lift, P[3 * v + 2]!], 3 * k));
-  drape.pin(band, targets, BAND_PIN);
+  drape.pin(band, bandTargets(garment.form, P, band, lift), BAND_PIN);
+  if (mesh.fallBelowKnee) {
+    const { vertices, targets } = garterTargets(garment.form, P, mesh, garterHeight(garment.form));
+    drape.pin(vertices, targets, BAND_PIN);
+  }
 }
 
 /**
@@ -1943,6 +2132,10 @@ async function loop(mine: number): Promise<void> {
         tuck.solver.pin(tail.vertices,tail.targets,BAND_PIN);
         const free = tuck.guide.release;
         tuck.solver.pin(free,new Float32Array(3*free.length),0);
+        if (braceFit) {
+          tuck.grip = shirtUnderBraces(braceFit,p,shirt.shell.positions,garment.form,tail.vertices);
+          tuck.solver.pin(tuck.grip.vertices,tuck.grip.targets,BAND_PIN);
+        }
         tuck.dropping = true;
         updateRunButton();
       }
@@ -1968,6 +2161,10 @@ async function loop(mine: number): Promise<void> {
         scheduleDraw();
       }
       if (!running) return;
+      if (tuck.grip) {
+        tuck.grip.seat(shirt.shell.positions);
+        shirt.refresh();
+      }
       tuck.solver.destroy();
       pendingTuck = undefined;
       readout.textContent = trouserReport + '\nShirt settled at the trouser waist';
@@ -2049,10 +2246,13 @@ function report(P: Float32Array, t: number): string {
     return s;
   };
   const lines: string[] = [`${t.toFixed(2)} s simulated, ${mesh.rest.length / 2} mesh points`,
-    ...(custom && figureInput !== bookInput ? ['Custom figure · unchanged garment cut', 'Original cut details'] : []), ...(garment.drafted === undefined ? [] : [garment.drafted])];
+    ...(custom && figureInput !== sharedInput ? ['Custom figure · unchanged garment cut', 'Original cut details'] : []), ...(garment.drafted === undefined ? [] : [garment.drafted])];
+  if (pocketOpenings?.size) lines.push('Canvassed waist · stayed fork and fly · 6½″ side pockets' + (garment.turnUp ? '' : ' · 2″ hem turning'));
+  if (garment.turnUp) lines.push('Permanent turn-ups · ' + formatInches(garment.turnUp[0]) + ' cuff · ' + formatInches(garment.turnUp[2]) + ' inlay');
   const gap = (s: MeshSeam): number => {
     let g = 0;
     for (const [a, b] of s.pairs) {
+      if (s.join === 'sideSeam' && pocketOpenings?.has(a)) continue;
       const p = at(a);
       const q = at(b);
       g = Math.max(g, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z));
@@ -2072,7 +2272,9 @@ function report(P: Float32Array, t: number): string {
     named.set(name, [...(named.get(name) ?? []), s]);
   }
   for (const [name, seams] of named) {
-    const side = seams[0]!.pairs.map(([a]) => a);
+    const side = seams[0]!.join === 'garter'
+      ? seams.filter(s => s.a === 'garter').flatMap(s => s.pairs.map(([a]) => a))
+      : seams[0]!.pairs.map(([a]) => a);
     const g = Math.max(...seams.map(gap));
     const lengths = seams[0]!.join === 'fastening' ? `${'·'.padStart(9)} ${'·'.padStart(9)}` : `${len(flat(side)).padStart(9)} ${len(hung(side)).padStart(9)}`;
     lines.push(`${name.padEnd(28).slice(0, 28)} ${lengths} ${len(g).padStart(8)}`);
@@ -2088,7 +2290,7 @@ function report(P: Float32Array, t: number): string {
     lines.push('', `waistband round ${len(girth)} hung, ${len(cut)} on the pattern`, `waistband lower edge ${len(Math.abs(above))} ${above < 0 ? 'below' : 'above'} the waist`);
     if (bandPinned) lines.push(`waistband pinned at ${NEWTON_SCHEDULE.sew} s, its seam ${len(bandSeamBelowWaist())} below the waist`);
   }
-  if (bandPinned && mesh.braces.length > 0) lines.push('', `on braces at ${NEWTON_SCHEDULE.sew} s, ${mesh.braces.length} buttons`);
+  if (bandPinned && mesh.braces.length > 0) lines.push('', `on Y-back braces at ${NEWTON_SCHEDULE.sew} s, ${mesh.braces.length} buttons`);
   if (garment.family === 'trousers') {
     const { front, back } = crotchTape(garment.form, garment.form.levels.waist.y);
     lines.push(`figure, crotch to waist by tape: front ${len(front)}, back ${len(back)}, total ${len(front + back)}`);
@@ -2128,6 +2330,7 @@ function report(P: Float32Array, t: number): string {
   let widest = 0;
   for (const s of mesh.seams) {
     for (const [a, b] of s.pairs) {
+      if (s.join === 'sideSeam' && pocketOpenings?.has(a)) continue;
       const p = at(a);
       const q = at(b);
       const g = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
@@ -2172,13 +2375,30 @@ function listGuesses(figures: readonly SeamFigure[]): void {
 // THE VIEW: the form and the cloth lit in WebGL, orbited by dragging
 // ---------------------------------------------------------------------------
 
-function upperOnly() {
-  if (figureOnly) return false;
+const longCoat = (key: string) => key.endsWith('-overcoat') || key === 'mtoc-morning-coat';
+
+function frameMode() {
+  if (figureOnly) return 'figure';
   const visible = outfit.filter(layer => layer.visible);
-  return visible.length > 0 && visible.every(layer => !layer.key.endsWith('-trousers'));
+  if (visible.some(layer => longCoat(layer.key))) return 'coat';
+  return visible.length && visible.every(layer => !layer.key.endsWith('-trousers')) ? 'torso' : 'figure';
 }
 
-const initialView = sleeveCompare ? { azimuth: -0.31, elevation: 0.12, zoom: 2.4, panX: 0, panY: 120 } : { azimuth: -0.31, elevation: 0.12, zoom: upperOnly() ? 1.35 : 1, panX: 0, panY: 0 };
+// Measure the collar and hem once on the initial wrap and again when the
+// coat is dressed. A swinging hem mustn't move the camera during fitting.
+let coatFrame: { garment: DrapeGarment; dressed: boolean; midY: number; height: number } | undefined;
+function frameCoat(garment: DrapeGarment, surface: Surface, dressed: boolean) {
+  if (coatFrame?.garment === garment && coatFrame.dressed === dressed) return;
+  let low = Infinity, high = -Infinity;
+  for (let i = 1; i < surface.positions.length; i += 3) {
+    const y = surface.positions[i]!;
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+  }
+  if (high > low) coatFrame = { garment, dressed, midY: (low + high) / 2, height: high - low };
+}
+
+const initialView = sleeveCompare ? { azimuth: -0.31, elevation: 0.12, zoom: 2.4, panX: 0, panY: 120 } : { azimuth: -0.31, elevation: 0.12, zoom: frameMode() === 'torso' ? 1.35 : 1, panX: 0, panY: 0 };
 const view = { ...initialView };
 let beforeTape: typeof view | undefined;
 let figureMesh: Surface;
@@ -2213,11 +2433,13 @@ function formSurface(form: Form): Surface {
 const showBox = document.getElementById('show') as HTMLFieldSetElement;
 const FORM_LABEL = 'figure';
 const FACING_LABEL = 'lapel facing';
+const BRACES_LABEL = 'braces';
 const TOPCOLLAR_LABEL = 'topcollar';
 let hidden = new Set<string>();
 function activePieces() {
   const pieces = [...new Set(mesh.panels.map(unmirrored))];
   if (facing) pieces.push(FACING_LABEL);
+  if (mesh.braces.length) pieces.push(BRACES_LABEL);
   if (topcollar) pieces.push(TOPCOLLAR_LABEL);
   return pieces;
 }
@@ -2263,6 +2485,7 @@ function renderPieces() {
       const pattern = layer.pattern ?? draftLive!(layer.key, undefined, layer.pleats as PleatLay);
       const pieces = [...new Set(pattern.plan.panels.map(p => unmirrored(p.label)))];
       if (pattern.facing) pieces.push(FACING_LABEL);
+      if (pattern.plan.ties.some(t => t.join === 'braces')) pieces.push(BRACES_LABEL);
       if (pattern.plan.seams.some(s => s.a.includes('collar') && s.join === 'centreBackSeam' && pattern.folds[s.a])) {
         pieces.push(TOPCOLLAR_LABEL);
       }
@@ -2288,12 +2511,14 @@ function shownFaces(mesh: DrapeMesh, hidden: Set<string>, faces: ArrayLike<numbe
 
 let facing: Facing | undefined;
 let topcollar: ReturnType<typeof cutTopcollar>;
-let clothUV: Float32Array;
-let flat: { holes?: Surface['buttonholes']; of: DrapeMesh; drawing: ReturnType<typeof splitPresses>; lighting: ReturnType<typeof pleatLighting>; at: Float32Array; insideOut: Uint8Array; outseam: Float32Array | undefined } | null = null;
+let clothUV: ReturnType<typeof clothLayout>;
+let freeRoll: Uint8Array | undefined;
+let flat: { checked?: Float32Array; holes?: Surface['buttonholes']; of: DrapeMesh; drawing: ReturnType<typeof splitPresses>; lighting: ReturnType<typeof pleatLighting>; at: Float32Array; insideOut: Uint8Array; outseam: Float32Array | undefined } | null = null;
 const fabricNote = document.getElementById('fabric-note')!;
 
 let drawnForm: Form | null = null;
 let bareForm: Surface;
+let drawnSocks = false;
 let drawnShoes: ShoeFinish | 'none' | undefined;
 let soleY = 0;
 // Keep simulation and settling independent of the display refresh rate.
@@ -2304,16 +2529,16 @@ function scheduleDraw(): void {
 }
 
 let drawnWidth = 0, drawnHeight = 0, drawnDpr = 0;
-let framedUpperOnly = upperOnly();
+let framed = frameMode();
 function draw(): void {
   if (scheduledDraw !== undefined) {
     cancelAnimationFrame(scheduledDraw);
     scheduledDraw = undefined;
   }
-  const torsoFrame = upperOnly();
-  if (torsoFrame !== framedUpperOnly && !shoulderTape) {
-    framedUpperOnly = torsoFrame;
-    Object.assign(view, { zoom: torsoFrame ? 1.35 : 1, panX: 0, panY: 0 });
+  const mode = frameMode();
+  if (mode !== framed && !shoulderTape) {
+    framed = mode;
+    Object.assign(view, { zoom: mode === 'torso' ? 1.35 : 1, panX: 0, panY: 0 });
   }
   const bareStandard = figureOnly && bookStandard && !custom && !embedded ? mtocStandard().form : undefined;
   const figure = figurePreview?.form ?? bareStandard ?? (customDisplay && (outfit.length > 1 || figureOnly)
@@ -2324,9 +2549,12 @@ function draw(): void {
     bareForm = formSurface(figure);
     drawnShoes = undefined;
   }
-  if (shoes.value !== drawnShoes) {
+  const hose = !figureOnly && outfit.some(layer => layer.visible && plusFours(layer.key));
+  if (shoes.value !== drawnShoes || drawnSocks !== hose) {
+    drawnSocks = hose;
     drawnShoes = shoes.value as ShoeFinish | 'none';
-    const surface = drawnShoes === 'none' ? bareForm : withShoes(bareForm, figure, drawnShoes);
+    const body = hose ? shootingSocks(bareForm, figure) : bareForm;
+    const surface = drawnShoes === 'none' ? body : withShoes(body, figure, drawnShoes);
     // Align the room with the lowest point of the dressed figure.
     soleY = Infinity;
     for (let i = 1; i < surface.positions.length; i += 3) soleY = Math.min(soleY, surface.positions[i]!);
@@ -2337,11 +2565,18 @@ function draw(): void {
   if (!P) return;
   const fabric = FABRICS[fabricSelect.value]?.fabric;
   // The cloth uploaded again only when it has changed, not as the view turns.
-  const upload = { P, mesh, fabric, show: [...hidden].sort().join('|') };
+  const upload = { P, mesh, fabric, weight: controls.weight, show: [...hidden].sort().join('|') };
   if (Object.entries(upload).some(([k, v]) => uploaded[k as keyof typeof upload] !== v)) {
     uploaded = upload;
     liveSurface = clothSurface(P, fabric);
     liveButtons = buttonsOn(liveSurface, buttonLayout, hidden);
+  }
+  if (mode === 'coat') {
+    const index = outfit.findIndex(layer => layer.visible && longCoat(layer.key));
+    const fixed = worn[index];
+    if (fixed) frameCoat(fixed.garment, fixed.surface, true);
+    else if (index === worn.length) frameCoat(garment, liveSurface, dressed);
+    else coatFrame = undefined;
   }
   const onlyStructure = structureBox.checked;
   const showFigure = !onlyStructure && (figureOnly || !hidden.has(FORM_LABEL));
@@ -2349,14 +2584,20 @@ function draw(): void {
   const visibleOutfit = outfit.filter(layer => layer.visible);
   const hasLower = visibleOutfit.some(layer => layer.key.endsWith('-trousers'));
   const hasUpper = visibleOutfit.some(layer => !layer.key.endsWith('-trousers'));
+  const braces = [...worn.map(item => item.braces), showBraces?.(P)];
+  const visibleBraces = braces.filter((s,i): s is Surface => !!s && outfit[i]!.visible &&
+    !outfit[i]!.hidden.has(BRACES_LABEL));
   const waist = figure.levels.waist.y;
-  glView.fadeForm(figureOnly ? [0,0,0] : hasUpper && !hasLower ? [1, waist - 3, waist + 3]
+  glView.fadeForm(figureOnly || visibleBraces.length ? [0,0,0] : hasUpper && !hasLower ? [1, waist - 3, waist + 3]
     : hasLower && !hasUpper ? [-1, waist + 5, waist + 17] : [0, 0, 0]);
-  const layers: { surface: Surface; fabric: Fabric | undefined }[] = [];
+  const layers: { surface: Surface; fabric: Fabric | undefined; thickness?: number }[] = [];
   function show(layer: Layer, surface: Surface, buttons: Surface | undefined) {
     if (figureOnly || onlyStructure || !layer.visible) return;
     const material = FABRICS[layer.fabric]?.fabric;
-    layers.push({ surface, fabric: material });
+    const thickness = thicknessInches(layer.weight ?? defaultWeight(layer));
+    layers.push({ surface, fabric: material, thickness });
+    if (surface.buckles) layers.push({ surface: surface.buckles, fabric: BUTTONS.brass });
+    if (surface.flaps) layers.push({ surface: surface.flaps, fabric: material, thickness });
     if (buttons && layer.buttons !== 'none') {
       layers.push({ surface: buttons, fabric: buttonFabric(layer.key, layer.fabric, material, layer.buttons) });
     }
@@ -2387,6 +2628,7 @@ function draw(): void {
       add(shoulderPads(garment.form));
     }
   }
+  if (!figureOnly) for (const surface of visibleBraces) layers.push({ surface, fabric: undefined });
   snapshot = showFigure ? [{ surface: figureMesh }, ...layers] : layers;
   glView.setClothes(layers);
   if (drag && !drag.grip.pending) {
@@ -2413,17 +2655,21 @@ function buttonsOn(surface: Surface, buttonLayout: ReturnType<typeof frontButton
 
 let liveSurface: Surface;
 let drawingCache: {
+  thickness: number;
   fabric: Fabric | undefined;
   show: string;
   surface: Surface;
+  flaps: ReturnType<typeof cutFlaps>;
+  attached?: Uint32Array;
   deform: ((positions: Float32Array) => void)[];
 } | undefined;
 function surfaceContext(P: Float32Array) {
   // Judge inside/outside on the original dressed mesh before duplicating
   // any drawing vertices. Cache the fixed attributes across worker frames.
   if (flat?.of !== mesh) {
-    const drawing = splitPresses(mesh.rest, mesh.faces, [...mesh.creaseEdges, ...mesh.foldEdges]);
-    const uv = clothUV;
+    const sharp = mesh.foldEdges.filter(([a, b]) => !freeRoll?.[a] && !freeRoll?.[b]);
+    const drawing = splitPresses(mesh.rest, mesh.faces, [...mesh.creaseEdges, ...sharp]);
+    const uv = clothUV.uv;
     const inside = insideOut(mesh, Float32Array.from(P, (v) => v / IN), garment.form);
     const at = new Float32Array(2 * drawing.source.length);
     drawing.source.forEach((v, i) => {
@@ -2433,26 +2679,29 @@ function surfaceContext(P: Float32Array) {
     const outseam = garment.family === 'trousers' ? outseamDistance(mesh, drawing.source) : undefined;
     flat = { of: mesh, drawing, outseam, lighting: pleatLighting(mesh, drawing.source), at, insideOut: Uint8Array.from(drawing.source, (v) => inside[v]!) };
   }
-  return { flat, mesh, garment, hidden, seamStrips, buttonLayout, facing, topcollar };
+  return { flat, mesh, garment, hidden, seamStrips, buttonLayout, facing, topcollar, clothUV, thickness: thicknessInches(controls.weight) };
 }
 
 function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: ReturnType<typeof surfaceContext>): Surface {
-  const { flat, mesh, garment, hidden, seamStrips, buttonLayout, facing, topcollar } = frozen ?? surfaceContext(P);
+  const { flat, mesh, garment, hidden, seamStrips, buttonLayout, facing, topcollar, clothUV, thickness } = frozen ?? surfaceContext(P);
   const { source, faces } = flat.drawing;
   const show = [...hidden].sort().join('|');
   const cached = frozen ? undefined : drawingCache;
-  const reuse = cached && cached.fabric === fabric && cached.show === show;
+  const reuse = cached && cached.thickness === thickness && cached.fabric === fabric && cached.show === show;
   const inches = new Float32Array(reuse ? cached.surface.positions.length : 3 * source.length);
   for (let i = 0; i < source.length; i++) {
     const v = source[i]!;
     for (let k = 0; k < 3; k++) inches[3 * i + k] = P[3 * v + k]! / IN;
   }
+  if (mesh.fallBelowKnee) dressOverlap(mesh, inches, source, thickness);
+  const buckles = plusFourHardware(mesh, inches, hidden.has('garter'), hidden.has('waistband'));
   if (reuse) {
     for (const deform of cached.deform) deform(inches);
     const lip = cached.surface.lip && flat.lighting?.(inches);
-    return { ...cached.surface, positions: inches, lip };
+    return { ...cached.surface, positions: inches, buckles, lip, flaps: cached.flaps?.(inches) };
   }
-  const unmarked = mesh.panels.filter((label) => !label.endsWith(' mirrored') && garment.grain[label] === undefined);
+  const lined = mesh.panels.map(label => !!fabric && fabric.finish !== 'draft' && liningBack(garment.key, label));
+  const unmarked = mesh.panels.filter((label, i) => !lined[i] && !label.endsWith(' mirrored') && garment.grain[label] === undefined);
   if (!frozen) fabricNote.textContent = fabric?.finish === 'draft'
     ? garment.draftPrint ? '1″ grid · red points · open rings indicate nearby marks outside the seam. Zoom in to read.'
       : '1″ grid and seam lines. Numbered draft points are available on the MTOC lounge jacket.'
@@ -2469,15 +2718,28 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   // Each sewn seam drawn as a strip between its stitches: a stitch settles a cloth thickness
   // open, and the strip is the seam itself, not a gap. The gap column reports it.
   const print = fabric?.finish === 'draft' ? draftPrint(mesh, garment) : undefined;
-  const mapped = print && Float32Array.from(flat.at, (_, k) => print.uv[2 * source[k >> 1]! + k % 2]!);
+  const mapDrawing = (uv: Float32Array) => Float32Array.from(flat.at, (_, k) => uv[2 * source[k >> 1]! + k % 2]!);
+  const checked = fabric?.lines?.across && garment.sleeveMatch?.piece === 'topsleeve';
+  if (checked && !flat.checked) {
+    const scale = garment.plan.units === 'cm' ? 1 / CM_PER_IN : 1;
+    flat.checked = mapDrawing(clothLayout(mesh, garment.grain, scale, garment.waist, garment.sleeveMatch, true).uv);
+  }
+  const mapped = print ? mapDrawing(print.uv) : checked ? flat.checked : undefined;
   const tailoring = new Float32Array(source.length);
-  if (garment.canvas && !print) {
-    const bottoms = mesh.panels.map((_, panel) => Math.min(...Array.from(mesh.panelOf.keys()).filter(v => mesh.panelOf[v] === panel).map(v => mesh.rest[2*v+1]!)));
+  if (lined.some(Boolean)) {
+    source.forEach((v, i) => {
+      if (lined[mesh.panelOf[v]!]) tailoring[i] = 2;
+    });
+  } else if (garment.canvas && !print) {
+    const aboveHem = hemHeights(mesh);
     source.forEach((v, i) => {
       const panel = mesh.panelOf[v]!, label = mesh.panels[panel]!;
-      if (label.includes('collar')) tailoring[i] = 1;
+      if (feltUndercollar(garment.key, label)) {
+        tailoring[i] = topcollar && !hidden.has(TOPCOLLAR_LABEL) && unmirrored(label) === topcollar.piece
+          ? topcollar.felt[v]! : 1;
+      }
       else if (label.includes('sleeve') || /back|front|forepart|side/.test(label))
-        tailoring[i] = -Math.max(0, Math.min(1, (mesh.rest[2*v+1]! - bottoms[panel]! - 1) * 2));
+        tailoring[i] = -Math.max(0, Math.min(1, (aboveHem[v]! - 1) * 2));
     });
   }
   const shell = { tailoring, positions: inches, faces: shownFaces(mesh, hidden, faces, source), colours, extraFaces: shownFaces(mesh, hidden, seamStrips), flat: mapped ?? flat.at, draftAtlas: print?.atlas, insideOut: flat.insideOut, outseam: flat.outseam };
@@ -2487,18 +2749,26 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
     flat: Float32Array.from(layer.flat, (_, k) => print.uv[2 * layer.source[k >> 1]! + k % 2]!),
   } : layer;
   const fronts = facing && garment.facing && !hidden.has(FACING_LABEL)
-    ? withFacing(shell, printedFacing(facing), rgb(fabric?.colour ?? '#b58c62'), !hidden.has(garment.facing.piece))
+    ? withFacing(shell, printedFacing(facing), rgb(fabric?.colour ?? '#b58c62'), !hidden.has(garment.facing.piece), thickness)
     : shell;
-  const result = topcollar && !hidden.has(TOPCOLLAR_LABEL)
-    ? withFacing(fronts, printedFacing(topcollar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(topcollar.piece))
-    : fronts;
+  const cuffs = garment.turnUp && withTurnUps(shell, mesh, source, garment.turnUp, print?.point ?? clothUV.point, thickness);
+  const result = cuffs ?? (topcollar && !hidden.has(TOPCOLLAR_LABEL)
+    ? withFacing(fronts, printedFacing(topcollar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(topcollar.piece), thickness)
+    : fronts);
   const size = result.positions.length / 3;
   if (flat.holes?.pattern.length !== 3 * size) flat.holes = buttonLayout?.buttonholes(source, size);
-  const surface = { ...result, draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
+  const flaps = garment.pockets?.style === 'flap' && !print
+    && !hidden.has('forepart') && !hidden.has('front') && !hidden.has('side panel') && !hidden.has('sidebody')
+    ? cutFlaps(garment.pockets, garment.plan.units === 'cm', mesh, clothUV.point, colours) : undefined;
+  const pockets = print ? undefined
+    : garment.key === 'mtoc2-no1-dress-jacket' ? patrolCuffTexture(mesh, source, size)
+    : garment.pockets ? pocketTexture(garment.pockets, garment.plan.units === 'cm', mesh, source, size, !!flaps) : undefined;
+  const surface = { ...result, buckles, pockets, flaps: flaps?.(result.positions), draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
+  if (mesh.fallBelowKnee && surface.lip) bandEdges(garment.plan, mesh, source, surface.lip);
   const deform = [];
   if ('deform' in fronts) deform.push(fronts.deform);
   if (result !== fronts && 'deform' in result) deform.push(result.deform);
-  if (!frozen) drawingCache = { fabric, show, surface, deform };
+  if (!frozen) drawingCache = { thickness, fabric, show, surface, deform, flaps, ...(cuffs && { attached: cuffs.attached }) };
   return surface;
 }
 
@@ -2512,7 +2782,14 @@ function camera(): Camera {
     };
   }
   const fullHeight = custom ? custom.form.levels.neckTop.y + 8 : 78;
-  const upper = upperOnly() && garment;
+  if (framed === 'coat' && coatFrame) {
+    return {
+      ...view,
+      scale: Math.min(canvas.clientHeight / (coatFrame.height * 1.15), canvas.clientWidth / 36) * view.zoom,
+      midY: coatFrame.midY,
+    };
+  }
+  const upper = framed === 'torso' && garment;
   return {
     ...view,
     scale: Math.min(canvas.clientHeight / (upper ? 78 : fullHeight), canvas.clientWidth / 36) * view.zoom,
@@ -2735,7 +3012,7 @@ function previewCut(ev: PointerEvent) {
     if (unpicking ? mode !== 'unpick' || !dressed : mode !== 'cut' || firstPick === undefined) return;
     const box = canvas.getBoundingClientRect();
     const hit = glView.pick(camera(), ev.clientX - box.left, ev.clientY - box.top);
-    const v = hit?.on === 'cloth' && hit.surface === liveSurface ? flat?.drawing.source[hit.vertex] : undefined;
+    const v = hit?.on === 'cloth' && hit.surface === liveSurface ? (drawingCache?.attached ?? flat?.drawing.source)?.[hit.vertex] : undefined;
     if (unpicking) {
       showStitch(v === undefined || !hit ? undefined : stitchAt(v, hit.point));
       return;
@@ -2772,6 +3049,7 @@ function scheduleGripOverlay() {
 
 function gripUI() {
   collarUp.disabled = !!(cuts.length || grips.length);
+  for (const item of [bodyCanvas, chestCanvas, collarCanvasRow]) item.input.disabled = collarUp.disabled;
   collarHint.textContent = collarUp.disabled ? 'Clear fitting edits first' : 'Re-drapes jacket';
   if (firstPick === undefined) {
     cutPreview = [];
@@ -2925,7 +3203,7 @@ function gripDown(ev: PointerEvent) {
     gripHint.textContent = 'Use the outer garment after dressing in the normal single view.';
     return true;
   }
-  const v = flat?.drawing.source[hit.vertex];
+  const v = (drawingCache?.attached ?? flat?.drawing.source)?.[hit.vertex];
   if (v === undefined || mesh.braces.includes(v) || mesh.panels[mesh.panelOf[v]!]!.startsWith('waistband') ||
       tuckGuide?.vertices.includes(v)) {
     gripHint.textContent = 'Pick the main cloth away from fastenings and fixed supports.';
@@ -3204,10 +3482,12 @@ if (embedded) {
     const crownTrial = new URLSearchParams(location.search).get('sleeve-trial');
     if (key === 'mtoc-lounge-jacket' && (crownTrial === '0.25' || crownTrial === 'local-quarter' || crownTrial === 'lower-quarter' || crownTrial === '0')) {
       const plan = (await import('./garments')).loungeSleevePlan(false, crownTrial === 'local-quarter' || crownTrial === 'lower-quarter' ? crownTrial : Number(crownTrial));
-      const front = new URLSearchParams(location.search).get('sleeve-ease') === 'shoulder';
-      sleeveTrial = { pitch: '', crown: crownTrial, plan: { ...plan, easeTowardB: true, ...(front ? { frontEase: 'toward-shoulder' as const } : {}) } };
+      const ease = new URLSearchParams(location.search).get('sleeve-ease');
+      const front = crownEase(ease === 'shoulder' ? 'toward-shoulder' : ease ?? '');
+      sleeveTrial = { pitch: '', crown: crownTrial, plan: { ...plan, easeTowardB: true, ...(front && { frontEase: front }) } };
       frontCrown.value = crownTrial;
-      frontEase.value = front ? 'toward-shoulder' : '';
+      frontEase.value = front ?? '';
+      showBackEase('', true, front === 'fine-taper');
     }
     reset(undefined, false);
     return { triangles: mesh.faces.length / 3, source: meshSource };

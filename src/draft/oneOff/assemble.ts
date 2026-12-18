@@ -85,7 +85,8 @@ export function assemble<Id extends string, M, D>(base: OneOffBase<Id, M, D>, v:
   const onEdge = v?.points?.onEdge ?? [];
   for (const e of onEdge) {
     const path = edge(e.edge);
-    const s = e.along !== undefined ? e.along * runLength(path.start, path.segments) : arcLengthNearest(path, points[e.nearest!]!);
+    const fraction = typeof e.along === 'string' ? figureValue(e.along) : e.along;
+    const s = fraction !== undefined ? fraction * runLength(path.start, path.segments) : arcLengthNearest(path, points[e.nearest!]!);
     points[e.id] = runPointAtLength(path.start, path.segments, s);
   }
 
@@ -140,7 +141,10 @@ export function assemble<Id extends string, M, D>(base: OneOffBase<Id, M, D>, v:
   }
 
   // -- marks --------------------------------------------------------------------------
-  const marks: Marks | undefined = v?.marks?.buttons ? { buttons: v.marks.buttons.map((id) => points[id]!) } : undefined;
+  const marks: Marks | undefined = v?.marks && {
+    ...(v.marks.buttons && { buttons: v.marks.buttons.map(id => points[id]!) }),
+    ...(v.marks.frontDartTopBelowChest !== undefined && { frontDartTopBelowChest: v.marks.frontDartTopBelowChest }),
+  };
   let annotations: Annotation[];
   try {
     annotations = base.annotations(points as DraftPoints<Id>, t, marks, m);

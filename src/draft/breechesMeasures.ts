@@ -40,6 +40,10 @@ export interface BreechesMeasures {
   readonly leg: number;
   /** The small, or garter — round the leg below the knee. */
   readonly small: number;
+  /** Measured inside leg to the garter when available (MTOC, p. 42). */
+  readonly forkToSmall?: number;
+  /** Cloth below the small before turning it back, points 8 to 9. */
+  readonly overlap?: number;
 }
 
 /**
@@ -54,7 +58,7 @@ export interface BreechesMeasures {
  * No knee-against-bottom check, because there is no knee and no bottom.
  */
 export function validateBreeches(m: BreechesMeasures): string[] {
-  const problems = positiveMeasureProblems(m);
+  const problems = positiveMeasureProblems<'waist' | 'seat' | 'leg' | 'sideseam' | 'small'>(m);
   if (problems.length > 0) return problems;
 
   if (m.sideseam <= m.leg) {

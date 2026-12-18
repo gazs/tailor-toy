@@ -41,7 +41,6 @@ function throwing(key: string): string[] {
 const FAILS: Record<string, string> = {
   'first-course-single-breasted-waistcoat': 'chest×0.9 chest×0.95 chest×1.1 acrossBack×0.9 acrossBack×1.1 opening×1.05 opening×1.1',
   'mtoc-db-overcoat': 'chest×0.9',
-  'mtoc-morning-coat': 'chest×0.9 chest×1.05 chest×1.1 xBack×1.1',
   'mtoc-plain-top-trousers': 'sideseam×0.9 leg×1.1',
   'mtoc2-panel-jacket-sleeve': 'halfBack×0.9 halfBack×0.95 halfBack×1.1',
   'mtoc2-sb-panel-jacket': 'halfBack×0.9 halfBack×0.95 halfBack×1.1',

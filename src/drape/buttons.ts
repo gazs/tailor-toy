@@ -36,7 +36,7 @@ const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] -
 /** Attach each mark to its triangle once, so even an undone button follows
  * the moving front without inserting any extra ties into the solver. */
 export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, includeSleeves = true) {
-  const fastening = m.seams.find((s) => s.join === 'fastening');
+  const fastening = m.seams.find((s) => s.join === 'fastening' && s.a !== 'collar');
   if (g.family !== 'torso' || !fastening) return;
   const front = m.panels.indexOf(fastening.a), mirror = m.panels.indexOf(fastening.b);
   const scale = g.plan.units === 'cm' ? 1 / CM_PER_IN : 1;
@@ -45,7 +45,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
   const marks = g.buttonMarks?.map(({ x, y, mirrored }) => [mirrored ? mirror : front, (mirrored ? -x : x) * scale, y * scale] as const)
     ?? fastening.pairs.map(([v]) => [front, rest[2 * v]!, rest[2 * v + 1]!] as const);
   const sleeveMarks: (readonly [number, number, number])[] = [];
-  if (g.canvas && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
+  // Diagram 39 has no four-button cuff row.
+  if (g.canvas && g.key !== 'mtoc2-sb-panel-jacket' && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
     const panel = m.panels.indexOf(label);
     if (panel < 0) continue;
     const vertices = Array.from(m.panelOf.keys()).filter(v => m.panelOf[v] === panel);
@@ -93,7 +94,9 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
   // any part of it. Clip the patch to a circle in the button shader.
   const patches = new Map<typeof anchors[number], number[]>();
   for (const loose of anchors) {
-    if (!holes?.length || loose.panel !== mirror) continue;
+    // The high DB show button stays proud of its own chest even when
+    // the working buttons below it need to slip under the overlap.
+    if (loose.panel !== mirror || !holes?.some((y, i) => i % 2 === 1 && Math.abs(y - loose.y) < 1e-4)) continue;
     const patch: number[] = [];
     patches.set(loose, patch);
     for (let i = 0; i < faces.length; i += 3) {

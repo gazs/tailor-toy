@@ -147,7 +147,7 @@ function darts(p: OvercoatPoints): FoldSpec<OvercoatPointId>[] {
  * the back end kicked out a quarter inch, the front corner squarer than a single-breasted
  * coat's because this is the double-breasted one. `overcoat.ts#POCKET_FLAP`.
  */
-function pocket(p: OvercoatPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: OvercoatPoints): readonly (readonly [Point, Point])[] {
   return flapRun(pocketMouth(p), POCKET_FLAP);
 }
 

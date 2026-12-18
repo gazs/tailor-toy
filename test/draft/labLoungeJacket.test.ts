@@ -37,6 +37,15 @@ import { edgeLength } from '../../src/geom/arclen';
 const M = LAB_JACKET_EXAMPLE_MEASURES;
 const P = draftLabJacket().points;
 
+it('keeps both LAB neck curves net and the shoulder seams at ¼in', () => {
+  const { rings } = draftLabJacketPieces();
+  const back = rings.back!.stretches, front = rings.forepart!.stretches;
+  expect(back[0]!.by).toBe(0);
+  expect(front.at(-1)!.by).toBe(0);
+  expect(back[1]!.by).toBe(0.25);
+  expect(front[0]!.by).toBe(0.25);
+});
+
 describe('the measurement table is a formula, not a survey', () => {
   // The printed table, both halves, every row. A/B/C are keyed on the chest and E/F/G on
   // the height, and the two are independent lookups printed side by side.

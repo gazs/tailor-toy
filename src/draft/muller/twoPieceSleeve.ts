@@ -1,5 +1,5 @@
 /**
- * The Basic Two-Piece Sleeve Block — Müller (Fundamentals Menswear), pp. 91–94 —
+ * The Basic Two-Piece Sleeve Block — Müller (Fundamentals Menswear), pp. 91–95 —
  * as a reviewable table of points.
  *
  * ---------------------------------------------------------------------------

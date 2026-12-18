@@ -49,13 +49,13 @@ function extend(panel: Panel, tack: number, foot: number, width: number) {
 
 // Work on the finished outline, where turnings have already been folded
 // away. Keep the tack as the last stitch so even a coarse mesh retains it.
-export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, feet?: { back: Point; front: Point }): SewingPlan {
+export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, feet?: { back: Point; front: Point; coverPiece?: string }): SewingPlan {
   const panels = [...plan.panels];
   const length = inches * (plan.units === 'cm' ? CM_PER_IN : 1);
   const join = style === 'centre' ? 'centreBackSeam' : 'sideSeam';
   const seams = plan.seams.map(s => {
     // Exclude the collar and the front edge of a separate side panel.
-    if (s.join !== join || unmirrored(s.a) !== 'back') return s;
+    if (s.join !== join || unmirrored(s.a) !== (feet?.coverPiece ?? 'back')) return s;
     const a = plan.panels.find(p => p.label === s.a)!.points;
     const b = plan.panels.find(p => p.label === s.b)!.points;
     let freeA = 0, freeB = 0;
@@ -71,7 +71,7 @@ export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches:
       freeB += dist(b[j]!, b[v]!);
       tack--;
     }
-    // The hacking seam already ends at its tack. F marks the foot
+    // A drafted vent already ends at its tack. The targets mark the feet
     // of its fold, before the hem turns back towards the front.
     const [cover, start] = s.pairs[tack]!;
     const nearest = (points: readonly Point[], target: Point) => {

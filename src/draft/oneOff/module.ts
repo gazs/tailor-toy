@@ -88,7 +88,7 @@ export function oneOffModule(v: Variation, key = oneOffKey(v)): { module?: Draft
     fields: mod.fields,
     exampleMeasures: mod.exampleMeasures,
     validate: (m) => mod.validate(m),
-    figures: [...base.figures, ...(doc.figures ?? [])],
+    figures: [...base.figures.filter(f => !doc.replacedFigures?.includes(f.key)), ...(doc.figures ?? [])],
     open: [...patched, ...(doc.notes ?? []), ...example.notes, ...(mod.open ?? [])],
     draft: (m, tuning) => {
       const a = assemble(base, doc, m, tuning);

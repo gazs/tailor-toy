@@ -1,8 +1,25 @@
+import { isCoatFront } from './coatSleeves';
 import type { SewingPlan } from '../draft/sewingPlan';
 import type { JacketPoints } from '../draft/mtoc/loungeJacket';
 import { insidePolygon } from '../geom/triangulate';
 import { dist, lerp } from '../geom/vec';
 import type { Point } from '../geom/types';
+
+/** Stop a floating dart at its last stitch if the tip lies beyond the sewn edge. */
+export function trimDartTips(plan: SewingPlan) {
+  return plan.panels.map(panel => {
+    const points = [...panel.points];
+    // Point 20 is on the cut scye. The floating dart stops at its last
+    // paired stitch if the inset armhole leaves that tip outside the cloth.
+    const darts = panel.darts.map(d => {
+      const tip = (d.from + d.to) / 2;
+      if (!Number.isInteger(tip) || d.apex !== undefined) return d;
+      const outline = [...points.slice(0, d.from), ...points.slice(d.to)];
+      return insidePolygon(outline, points[tip]!) ? d : { ...d, omitTip: true };
+    });
+    return { ...panel, points, darts };
+  });
+}
 
 /**
  * True the lounge's underarm on the sewing line. The forepart's two inset
@@ -15,18 +32,7 @@ import type { Point } from '../geom/types';
  * Lower the shared front sleeve pitch ⅛″ on the sewn scye only.
  */
 export function loungeSewing(plan: SewingPlan, p: JacketPoints): SewingPlan {
-  const panels = plan.panels.map(panel => {
-    const points = [...panel.points];
-    // Point 20 is on the cut scye. The floating dart stops at its last
-    // paired stitch if the inset armhole leaves that tip outside the cloth.
-    const darts = panel.darts.map(d => {
-      const tip = (d.from + d.to) / 2;
-      if (!Number.isInteger(tip) || d.apex !== undefined) return d;
-      const outline = [...points.slice(0, d.from), ...points.slice(d.to)];
-      return insidePolygon(outline, points[tip]!) ? d : { ...d, omitTip: true };
-    });
-    return { ...panel, points, darts };
-  });
+  const panels = trimDartTips(plan);
   const points = (label: string) => panels.find(panel => panel.label === label)!.points;
   // Move the shared stitch after sampling. Before sampling, a ⅛″ change
   // can round back to the original ¼″ outline sample. Both B and E use A.
@@ -145,5 +151,6 @@ export function loungeNeckline(plan: SewingPlan) {
     }
     return length;
   };
-  return { back: walk('back'), front: walk('forepart') };
+  const front = plan.seams.find(s => s.join === 'collar' && isCoatFront(s.b) && !s.b.endsWith(' mirrored'))!;
+  return { back: walk('back'), front: walk(front.b) };
 }

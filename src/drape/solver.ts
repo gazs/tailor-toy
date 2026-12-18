@@ -64,8 +64,8 @@ export interface Drape {
   readonly time: number;
   /** One step. */
   step(): void;
-  /** Pin each vertex to its target (metres, x,y,z per vertex in order), at `stiffness` N/m, for good. */
-  pin(vertices: readonly number[], targets: Float32Array, stiffness: number): void;
+  /** Pin each vertex to its target (metres, x,y,z per vertex in order), at `stiffness` N/m. Optional free lengths (m) turn the pins into tension-only straps. */
+  pin(vertices: readonly number[], targets: Float32Array, stiffness: number, slackLengths?: Float32Array): void;
   /**
    * Every vertex moved to `positions` (metres), at rest, and each fold pressed from then on
    * : a lapel and a collar turned once the garment is sewn. `sides`, one per

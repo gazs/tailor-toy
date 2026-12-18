@@ -70,7 +70,7 @@ function draftEach(m: UniformJacketMeasures = NO1_DRESS_EXAMPLE_MEASURES, t?: Se
       makePiece(flipOutline(cutLine(forepart)), { label: 'forepart' }),
     ],
     rings: { back: flipRing(back), sidebody: flipRing(sidebody), forepart: flipRing(forepart) },
-    annotations: draftNo1DressAnnotations(p, edges),
+    annotations: draftNo1DressAnnotations(p, edges, t),
     points: p,
     edges,
   };

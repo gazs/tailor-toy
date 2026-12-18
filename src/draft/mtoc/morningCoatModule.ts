@@ -38,7 +38,7 @@ export const MORNING_COAT_MODULE: DraftModule<JacketMeasures> = {
     at: 'Diagram 27, pp. 132–136',
     plate: 'docs/sources/mtoc/morning-coat/diagram-27.png',
   },
-  note: "MTOC's body-coat — \"a Frock Coat with the tails cut away\": four pieces a side, a fashion waist ¾in above the natural one, and a skirt seamed on at it",
+  note: "MTOC's body-coat — \"a Frock Coat with the tails cut away\": four pieces a side, a fashion waist ¾in below the natural one, and a skirt seamed on at it",
   fields: [
     { key: 'chest', label: 'Chest', hint: 'Chest girth. Both scales come off this — see jacketMeasures.ts' },
     { key: 'waist', label: 'Waist', hint: 'Waist girth. Applied once, from 5 to 28, on the NATURAL waist line' },

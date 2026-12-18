@@ -1,0 +1,120 @@
+import { unmirrored } from '../draft/sewingPlan';
+import type { DrapeGarment } from './garments';
+import { bandCoverage, edgeDistance } from './interlining';
+import type { DrapeMesh } from './mesh';
+
+// Release the iron over the last 2½″ of the plain front. This is a
+// modelling choice. The pattern is y down, the mesh y up, both in inches.
+// Sample at hinge midpoints so changing mesh spacing preserves the fade.
+export function plainFrontPress(mesh: DrapeMesh, garment: DrapeGarment) {
+  if (!mesh.braces.length || !mesh.creaseEdges.length || !garment.creases.topside) return;
+  return Float32Array.from(mesh.creaseEdges, ([a,b]) => {
+    const panel = mesh.panels[mesh.panelOf[a]!]!;
+    if (unmirrored(panel) !== 'topside') return 1;
+    const fork = -garment.creases[panel]![0]![0]!.y;
+    const depth = fork - (mesh.rest[2*a+1]! + mesh.rest[2*b+1]!) / 2;
+    const t = Math.max(0, Math.min(1, depth / 2.5));
+    return t*t*(3 - 2*t);
+  });
+}
+
+// Dellafera, MTOC I, XX, pp. 275–286. Work on the sewing lines in
+// flat inches. Keep the original pairs for dressing and for the strip
+// representing the pocket facing behind the open lips.
+export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mesh.seams) {
+  if (garment.family !== 'trousers' || /plus-fours|^muller-/.test(garment.key)) return;
+  const { panels, panelOf, rest, faces } = mesh;
+  const y = (v: number) => rest[2*v+1]!;
+  const field = () => new Float64Array(panelOf.length).fill(-100);
+  const waist = field(), fork = field(), fly = field(), pocket = field(), hem = field();
+  const openings = new Set<number>(), stayedEdges: number[][] = [];
+  const sides = new Map<string, number[]>(), flies = new Map<string, number[]>();
+  const down = (run: number[]) => y(run[0]!) < y(run.at(-1)!) ? run.reverse() : run;
+  for (const seam of mesh.seams) {
+    const { join, a, b, pairs } = seam;
+    if (join === 'flySeam' && pairs.length) {
+      flies.set(a, down(pairs.map(p => p[0])));
+      flies.set(b, down(pairs.map(p => p[1])));
+    }
+    if (join !== 'sideSeam' || pairs.length < 3) {
+      continue;
+    }
+    const ordered = y(pairs[0]![0]) < y(pairs.at(-1)![0]) ? [...pairs].reverse() : pairs;
+    sides.set(a, ordered.map(p => p[0]));
+    sides.set(b, ordered.map(p => p[1]));
+    // Diagram 77. Preserve both tacks at the nearest sampled stitches.
+    const walk = [0];
+    for (let i = 1; i < ordered.length; i++) {
+      const u = ordered[i-1]![0], v = ordered[i]![0];
+      walk.push(walk[i-1]! + Math.hypot(rest[2*u]! - rest[2*v]!, y(u) - y(v)));
+    }
+    const at = (d: number) => walk.reduce((best, s, i) =>
+      Math.abs(s-d) < Math.abs(walk[best]! - d) ? i : best, 0);
+    const first = Math.max(1, at(1)), last = at(7.5);
+    if (last <= first + 1) continue;
+    for (const [v] of ordered.slice(first+1, last)) openings.add(v);
+    for (const lip of [0, 1] as const) stayedEdges.push(ordered.slice(first, last+1).map(p => p[lip]));
+  }
+
+  // Split surviving runs only. Unpicking a side seam must not put
+  // back stitches or carry the pressed seam hinge across the opening.
+  const pressed = { kind: 'pressedOpen' } as const;
+  const seams = live.flatMap(s => {
+    if (s.join === 'inseam') return [{ ...s, construction: s.construction ?? pressed }];
+    if (s.join !== 'sideSeam') return [s];
+    const runs: (readonly [number, number])[][] = [[]];
+    for (const pair of s.pairs) {
+      if (!openings.has(pair[0])) runs.at(-1)!.push(pair);
+      else if (runs.at(-1)!.length) runs.push([]);
+    }
+    return runs.filter(run => run.length).map(pairs => ({ ...s, pairs, construction: s.construction ?? pressed }));
+  });
+
+  // Free boundary at the actual shaped bottom and the grown-on top.
+  // Exclude side, rise and dart edges so the canvas follows the tails.
+  const boundary = new Map<number, [number, number]>();
+  const key = (a: number, b: number) => Math.min(a,b)*panelOf.length + Math.max(a,b);
+  for (let i = 0; i < faces.length; i += 3) for (let j = 0; j < 3; j++) {
+    const a = faces[i+j]!, b = faces[i+(j+1)%3]!, k = key(a,b);
+    if (!boundary.delete(k)) boundary.set(k, [a,b]);
+  }
+  for (const { pairs } of mesh.seams) for (let i = 1; i < pairs.length; i++) {
+    for (const lip of [0, 1] as const) boundary.delete(key(pairs[i-1]![lip], pairs[i]![lip]));
+  }
+  const edges = panels.map(() => [] as [number, number][]);
+  for (const edge of boundary.values()) edges[panelOf[edge[0]]!]!.push(edge);
+  const separate = panels.includes('waistband');
+  panels.forEach((label, p) => {
+    const side = sides.get(label), rise = flies.get(label);
+    const leg = mesh.seams.find(s => s.join === 'inseam' && s.a === label)?.pairs.map(pair => pair[0]);
+    const mouth = stayedEdges.find(run => panelOf[run[0]!] === p);
+    const top = side && y(side[0]!), bottom = side && y(side.at(-1)!);
+    const upper = edges[p]!.filter(([a,b]) => Math.min(y(a), y(b)) > (top ?? Infinity) - 1);
+    const lower = edges[p]!.filter(([a,b]) => Math.max(y(a), y(b)) < (bottom ?? -Infinity) + 2);
+    panelOf.forEach((panel, v) => {
+      if (panel !== p) return;
+      if (unmirrored(label) === 'waistband') waist[v] = 1;
+      if (top === undefined || bottom === undefined) return;
+      if (!separate && y(v) > top - 4)
+        for (const e of upper) waist[v] = Math.max(waist[v]!, 2 - edgeDistance(mesh, v, e));
+      if (!garment.turnUp && y(v) < bottom + 4)
+        for (const e of lower) hem[v] = Math.max(hem[v]!, 2 - edgeDistance(mesh, v, e));
+      if (mouth) pocket[v] = 0.625 - edgeDistance(mesh, v, mouth);
+      if (!rise || y(v) < y(rise.at(-1)!) - 4) return;
+      // Diagram 76. A 3½″ square folded diagonally. Follow the two
+      // actual seam directions with the legs of the triangle.
+      const tip = rise.at(-1)!;
+      const toRise = edgeDistance(mesh, v, rise);
+      if (leg && y(v) <= y(tip) + 5) fork[v] = 3.5 - toRise - edgeDistance(mesh, v, leg);
+      fly[v] = Math.min(1.75 - toRise, y(v) - y(tip) - 2);
+    });
+  });
+  const bands = { waist: bandCoverage(mesh, waist), fork: bandCoverage(mesh, fork),
+    fly: bandCoverage(mesh, fly), pocket: bandCoverage(mesh, pocket), hem: bandCoverage(mesh, hem) };
+  // Trial areal densities (kg/m²) for canvas, doubled linen, stay and
+  // lining. The fly and plain turning also carry a ply of the chosen cloth.
+  const density = Float32Array.from(bands.waist.coverage, (w, t) =>
+    .20*w + .28*bands.fork.coverage[t]! + .22*bands.fly.coverage[t]! + .14*bands.pocket.coverage[t]!);
+  const plies = Float32Array.from(bands.hem.coverage, (h, t) => h + bands.fly.coverage[t]!);
+  return { bands, density, plies, stayedEdges, seams, openings };
+}

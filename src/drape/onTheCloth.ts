@@ -2,20 +2,14 @@
  * Where each vertex of a drape mesh falls on the cloth, inches, x across and y up the warp:
  * each piece turned so its grainline runs up, then slid as a cutter lays it to match a check.
  *
- * - **Up the cloth** (x): a bar is centred on each piece's grainline. A piece with none has a
- *   bar on the seam that joins it to its own reflection (a collar's or a band's centre back, a
- *   front's buttoning line), else takes the bars on across a seam that runs across the cloth.
- * - **Across** (y): the bars run on across the seams that run up the cloth, matched at the
- *   stitch nearest the match level, or at the seam's middle stitch when there is none. The
- *   bars are carried from piece to piece by the side seams wherever they reach, then by the
- *   seams a piece meets its own reflection along (a centre back), then by the rest in the
- *   plan's order; the inseam never, as a trouser's inseam and seat seam join curved surfaces
- *   and are not matched in the trade. A set-in sleeve takes the body's bars where its head
- *   is sewn without ease (`sleeve`), ahead of every other seam it has, and its other half
- *   takes them from it at the same place, across the seam between them. On the trousers here the two side seams drift at most
- *   ¼in apart between waist and hem.
+ * Lay out straight grain first, then distribute the horizontal check differences
+ * from paired stitches into the neighbouring cloth. Only the drawing coordinates
+ * change. The draft, seam lengths and rest positions stay fixed.
  */
 
+import { unmirrored } from '../draft/sewingPlan';
+import { isCoatFront } from './coatSleeves';
+import { WINDOWPANE_REPEAT } from './fabrics';
 import { distanceToSegment } from '../geom/triangulate';
 import type { Form } from './body';
 import type { Creases, DrapeMesh } from './mesh';
@@ -51,14 +45,15 @@ export function outseamDistance(m: DrapeMesh, source: readonly number[]): Float3
  * @param matchAt the height the across bars are matched at, drafting y, inches
  * @param sleeve where a sleeve's across bars are matched to the body's: a point on the sleeve,
  *   drafting space, inches; the armhole stitch nearest it on the sleeve or its mirror image
+ * @param matchSleeveChecks turn checked sleeves to match both ends of the crown
  */
-export function onTheCloth(m: DrapeMesh, grain: Creases, scale: number, matchAt?: number, sleeve?: { piece: string; at: { x: number; y: number } }): Float32Array {
-  return clothLayout(m, grain, scale, matchAt, sleeve).uv;
+export function onTheCloth(m: DrapeMesh, grain: Creases, scale: number, matchAt?: number, sleeve?: { piece: string; at: { x: number; y: number } }, matchSleeveChecks = false): Float32Array {
+  return clothLayout(m, grain, scale, matchAt, sleeve, matchSleeveChecks).uv;
 }
 
 /** Keep the panel transforms for matching a facing to a point between
  * vertices of the front, independently of mesh spacing and stripe pitch. */
-export function clothLayout(...[m, grain, scale, matchAt, sleeve]: Parameters<typeof onTheCloth>) {
+export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChecks]: Parameters<typeof onTheCloth>) {
   const lines = m.panels.map((label) => {
     const line = grain[label]?.[0];
     return line === undefined || line.length < 2 ? undefined : line;
@@ -80,17 +75,44 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve]: Parameters<ty
     if (line !== undefined) off[0][p] = -turned(p, line[0]!.x * scale, -line[0]!.y * scale)[0];
   });
 
+  // A full pane on centre front. At a DB fastening the button and eye
+  // straddle centre, so reflect the underlap back into the outer front's
+  // draft and bisect the two positions. Use the row nearest the waist.
+  const body = !m.panels.includes('yoke') && m.panels.includes('back');
+  if (body) for (const s of m.seams) {
+    if (s.join !== 'fastening' || !isCoatFront(s.a) || !s.pairs.length) continue;
+    const distance = (v: number) => Math.abs(m.rest[2 * v + 1]! - (matchAt ?? 0));
+    const [a, b] = s.pairs.reduce((best, q) => distance(q[0]) < distance(best[0]) ? q : best);
+    const centre = (at(a)[0] - at(b)[0]) / 2;
+    off[0][m.panelOf[a]!] = WINDOWPANE_REPEAT / 2 - centre;
+    off[0][m.panelOf[b]!] = centre - WINDOWPANE_REPEAT / 2;
+  }
+
+  // The two lips of the dart cut meet one stitch on the sidebody. Only
+  // the lower lip shares the skirt's cloth. Use its seam in preference to
+  // the waist match above the cut, on both halves of LAB and Müller.
+  const entries = new Set(m.seams.filter(s => s.join === 'pocket').flatMap(s => s.pairs.map(([, v]) => v)));
+
+  type Stitch = readonly [number, number];
+  const pitches: { front: Stitch; back: Stitch; under: number }[] = [];
   // Each seam between two pieces, which way it runs on the cloth, and the stitch it is matched at.
   const seams = m.seams
     .filter((s) => s.a !== s.b && s.join !== 'inseam' && s.pairs.length > 0)
     .map((s, order) => {
+      if (s.join === 'sideSeam' && entries.has(s.pairs[0]![1])) {
+        const match = s.pairs[s.pairs.length >> 1]!;
+        const [side, front] = match;
+        const a = m.panelOf[side]!, b = m.panelOf[front]!;
+        off[0][a] = off[0][b]! + at(front)[0] - at(side)[0];
+        return { s, match, rank: -1, off: 0, order, across: true };
+      }
       const match =
         matchAt === undefined
           ? s.pairs[s.pairs.length >> 1]!
           : s.pairs.reduce((best, q) => (Math.abs(m.rest[2 * q[0] + 1]! - matchAt) < Math.abs(m.rest[2 * best[0] + 1]! - matchAt) ? q : best));
       // A seam sewn in parts between marks: the part nearest the match level first.
-      const off = matchAt === undefined ? 0 : Math.abs(m.rest[2 * match[0] + 1]! - matchAt);
-      return { s, match, rank: s.join === 'sideSeam' ? 0 : s.b === `${s.a} mirrored` ? 1 : 2, off, order, across: false };
+      const distance = matchAt === undefined ? 0 : Math.abs(m.rest[2 * match[0] + 1]! - matchAt);
+      return { s, match, rank: s.join === 'sideSeam' ? 0 : s.b === `${s.a} mirrored` ? 1 : 2, off: distance, order, across: false };
     })
     .concat(sleeveMatches())
     .sort((x, y) => x.rank - y.rank || x.off - y.off || x.order - y.order)
@@ -120,6 +142,12 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve]: Parameters<ty
         .map((s) => ({ s, match: s.pairs.reduce((best, q) => (near(q[1]) < near(best[1]) ? q : best)) }));
       if (found.length === 0) return [];
       const best = found.reduce((x, y) => (near(y.match[1]) < near(x.match[1]) ? y : x));
+      if (matchSleeveChecks && sleeve.piece === 'topsleeve' && isCoatFront(best.s.a)) {
+        // The back run walks from shoulder to back pitch.
+        const back = found.find(({ s }) => unmirrored(s.a) === 'back')?.s.pairs.at(-1);
+        const under = m.panels.indexOf(k ? 'undersleeve mirrored' : 'undersleeve');
+        if (back) pitches.push({ front: best.match, back, under });
+      }
       // ...and the sleeve's other half to it, on the half of the seam between them nearer the
       // same point: the halves sew level from the head to the first balance mark, so the check
       // matches there, carries on into the body's at the pitch, and takes the ease between the
@@ -165,15 +193,144 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve]: Parameters<ty
     off[k][free] = 0;
   }
 
+  // Group both edges of a leg or sleeve on the same panel. Work from
+  // the forepart outwards, retaining the lower lip at a pocket cut.
+  const shifts = new Map<number, (x: number, y: number) => number>();
+  const height = (v: number) => {
+    const panel = m.panelOf[v]!;
+    return at(v)[1] + off[1][panel]! + (shifts.get(panel)?.(m.rest[2 * v]!, m.rest[2 * v + 1]!) ?? 0);
+  };
+  // A closed pocket cut has two front stitches at the same sidebody
+  // stitch. Keep the lower lip (and flap) fixed, easing the upper lip to it.
+  for (const s of m.seams) {
+    if (s.join !== 'pocket' || !s.pairs.length) continue;
+    const pins = new Map<number, number>();
+    for (const [upper, lower] of s.pairs) {
+      pins.set(upper, height(lower) - height(upper));
+      pins.set(lower, 0);
+    }
+    shifts.set(m.panelOf[s.pairs[0]![0]]!, pocketEase(m, pins));
+  }
+
+  // Once the body bars are fixed, turn the pitch-to-pitch chord to give
+  // it the body's rise. Keep its length and handedness, pivoting at front.
+  function turnSleeves() {
+    for (const { front: [a, f], back: [b, r], under } of pitches) {
+      const [x, y] = at(f);
+      const dx = at(r)[0] - x, dy = at(r)[1] - y;
+      const length2 = dx * dx + dy * dy, rise = height(b) - height(a);
+      if (!length2 || rise * rise > length2) continue;
+      const run = (dx < 0 ? -1 : 1) * Math.sqrt(length2 - rise * rise);
+      const cos = (dx * run + dy * rise) / length2;
+      const sin = (dx * rise - dy * run) / length2;
+      const top = m.panelOf[f]!;
+      for (const panel of [top, under]) {
+        if (panel < 0) continue;
+        const [c, s] = turn[panel]!;
+        turn[panel] = [c * cos - s * sin, s * cos + c * sin];
+      }
+      off[0][top] = off[0][top]! + x - at(f)[0];
+      off[1][top] = height(a) - at(f)[1];
+      const pivot = lines[under]?.[0];
+      if (pivot) off[0][under] = -turned(under, pivot.x * scale, -pivot.y * scale)[0];
+    }
+  }
+
+  // Each course runs straight across the panel between the two matched
+  // edges. Carry a single matched edge across to the back or side seam.
+  for (const piece of ['underside', 'side panel', 'sidebody', 'back', 'undersleeve']) {
+    // At the morning coat's three-way junction the sidebody and
+    // skirt meet the same back stitch. Match their bars after easing
+    // the sidebody and before carrying both runs across the back.
+    if (piece === 'back' && m.panels.includes('skirt')) {
+      for (const seam of m.seams) {
+        if (seam.join !== 'waistSeam' || unmirrored(seam.a) !== 'sidebody') continue;
+        const [side, skirt] = seam.pairs[0]!;
+        const panel = m.panelOf[skirt]!;
+        off[1][panel] = off[1][panel]! + height(side) - height(skirt);
+      }
+    }
+    if (piece === 'undersleeve') turnSleeves();
+    const edges = new Map<number, Map<string, Map<number, number>>>();
+    const limb = piece === 'underside' || piece === 'undersleeve';
+    for (const s of m.seams) {
+      if (!s.pairs.length || unmirrored(limb ? s.b : s.a) !== piece) continue;
+      if (piece === 'undersleeve') {
+        if (s.join !== 'forearmSeam' && s.join !== 'hindarmSeam') continue;
+      } else if (piece === 'underside') {
+        if (s.join !== 'inseam' && s.join !== 'sideSeam') continue;
+      } else if (!body || s.join !== 'sideSeam') continue;
+
+      const panel = m.panels.indexOf(limb ? s.b : s.a);
+      const runs = edges.get(panel) ?? new Map<string, Map<number, number>>();
+      const pins = runs.get(s.join) ?? new Map<number, number>();
+      const waist = matchAt ?? Infinity;
+      const distance = (v: number) => Math.abs(m.rest[2 * v + 1]! - waist);
+      const nearest = s.pairs.reduce((best, q) => distance(q[0]) < distance(best[0]) ? q : best);
+      for (const pair of s.pairs) {
+        const v = pair[limb ? 1 : 0], source = pair[limb ? 0 : 1];
+        if (!limb && pair !== nearest && m.rest[2 * v + 1]! > waist) continue;
+        pins.set(v, height(source) - height(v));
+      }
+      runs.set(s.join, pins);
+      edges.set(panel, runs);
+    }
+    for (const [panel, runs] of edges) {
+      const [left, right] = Array.from(runs.values(), pins => edgeShifts(m, pins));
+      shifts.set(panel, (x, y) => {
+        const a = left!(y);
+        if (!right) return a.shift;
+        const b = right(y);
+        const t = Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x || 1)));
+        return a.shift + t * (b.shift - a.shift);
+      });
+    }
+  }
+
   const point = (panel: number, p: { x: number; y: number }): [number, number] => {
     const [x, y] = turned(panel, p.x, p.y);
-    return [x + off[0][panel]!, y + off[1][panel]!];
+    return [x + off[0][panel]!, y + off[1][panel]! + (shifts.get(panel)?.(p.x, p.y) ?? 0)];
   };
   const uv = new Float32Array(m.rest.length);
   for (let v = 0; v < m.panelOf.length; v++) {
     uv.set(point(m.panelOf[v]!, { x: m.rest[2 * v]!, y: m.rest[2 * v + 1]! }), 2 * v);
   }
   return { uv, point, grainRotation: turn };
+}
+
+// Interpolate between consecutive stitches in the flat draft.
+function edgeShifts(m: DrapeMesh, pins: ReadonlyMap<number, number>) {
+  const points = Array.from(pins, ([v, shift]) => ({ x: m.rest[2 * v]!, y: m.rest[2 * v + 1]!, shift }))
+    .sort((a, b) => a.y - b.y);
+  return (y: number) => {
+    const i = points.findIndex(p => p.y >= y);
+    if (i < 0) return points[points.length - 1]!;
+    if (i === 0) return points[0]!;
+    const a = points[i - 1]!, b = points[i]!;
+    const t = (y - a.y) / (b.y - a.y);
+    return { x: a.x + t * (b.x - a.x), shift: a.shift + t * (b.shift - a.shift) };
+  };
+}
+
+// Fade the local adjustment at the pocket mouth into the surrounding cloth.
+function pocketEase(m: DrapeMesh, pins: ReadonlyMap<number, number>) {
+  const samples = Array.from(pins, ([v, shift]) => ({ x: m.rest[2 * v]!, y: m.rest[2 * v + 1]!, shift }));
+  const radius = 4;
+  return (x: number, y: number) => {
+    let sum = 0, weight = 0, nearest = radius;
+    for (const p of samples) {
+      const d2 = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if (d2 >= radius ** 2) continue;
+      if (d2 < 1e-12) return p.shift;
+      const d = Math.sqrt(d2);
+      nearest = Math.min(nearest, d);
+      const w = (1 / d - 1 / radius) ** 2;
+      sum += w * p.shift;
+      weight += w;
+    }
+    const t = nearest / radius;
+    return weight ? sum / weight * (1 - t * t * (3 - 2 * t)) : 0;
+  };
 }
 
 /**

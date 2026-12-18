@@ -56,13 +56,18 @@ function save(entry: Entry) {
   }
 }
 
-export function garmentMesh(garment: DrapeGarment, pressed: boolean, resolution: Resolution) {
-  const { plan, folds, pleatFolds, fine, cropBelowTopButton } = garment;
+// Apply the same making-up profile to live and precomputed coats. Leave
+// the book plan intact, including its anchors and underarm divisions.
+// Explicit fitting comparisons supply their own distribution.
+export function garmentMesh(garment: DrapeGarment, pressed: boolean, resolution: Resolution, fittingPlan?: DrapeGarment['plan']) {
+  const plan = fittingPlan ?? (garment.plan.panels.some(p => p.label === 'topsleeve')
+    ? { ...garment.plan, frontEase: 'fine-taper' as const } : garment.plan);
+  const { folds, pleatFolds, fine, cropBelowTopButton } = garment;
   const creases = pressed ? garment.creases : {};
   // Bump the revision for changes to triangulation or cropping. Compare the
   // actual inputs too, including pleat direction, so edits invalidate old cuts.
   const key = JSON.stringify([garment.key, pressed, resolution]);
-  const inputs = JSON.stringify([9, plan, creases, folds, pleatFolds, fine, cropBelowTopButton]);
+  const inputs = JSON.stringify([17, plan, creases, folds, pleatFolds, fine, cropBelowTopButton]);
   const previous = recent.get(key);
   if (previous?.inputs === inputs) return { mesh: previous.mesh, cached: true };
   let mesh = buildMesh(plan, creases, resolution, folds, pleatFolds, fine);

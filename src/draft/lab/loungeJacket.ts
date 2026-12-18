@@ -725,7 +725,7 @@ export const LAB_JACKET_POINTS: readonly PointDef[] = [
     book: '(not drawn — the notes give no notch)',
     reading:
       "**This repo's id and the tailor's rule, not the source's.** These notes draw the gorge straight out to the lapel point and stop, so where the collar's seam ends is nowhere on the page. 1⅝in back along the gorge from 38, which is his figure for a single-breasted coat. See `LAB_LOUNGE_LAPEL_FIGURES`.",
-    resolve: (c) => along(c.p('38'), c.p('36'), NOTCH_FROM_LAPEL_EDGE),
+    resolve: (c) => along(c.p('38'), c.p('36'), figureIn(LAB_LOUNGE_LAPEL_FIGURES, 'notchBackFromPoint', c.t)),
   },
   {
     id: 'LB',

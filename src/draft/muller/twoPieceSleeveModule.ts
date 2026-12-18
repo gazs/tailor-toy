@@ -31,7 +31,7 @@ export const MULLER_SLEEVE_MODULE: DraftModule<MullerJacketMeasures> = {
   source: {
     book: 'muller',
     bookTitle: 'M. Müller & Sohn, Fundamentals Menswear',
-    at: 'Basic Two-Piece Sleeve Block, pp. 91–94',
+    at: 'Basic Two-Piece Sleeve Block, pp. 91–95',
     plate: 'docs/sources/muller/two-piece-sleeve/figure-p94.png',
   },
   note: 'The German system’s sleeve for its suit jacket — drafted off that coat’s own armhole, not off the body',

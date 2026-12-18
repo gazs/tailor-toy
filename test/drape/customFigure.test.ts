@@ -13,6 +13,41 @@ function rear(form: Form, y: number) {
 }
 
 describe('custom figure', () => {
+  it('follows the book columns while retaining direct measurements', () => {
+    expect(figureValues({ chart: 'women', chest: 46 })).toMatchObject({
+      waist: 40, seat: 51, acrossBack: 8.5, naturalWaist: 16.75,
+    });
+    expect(figureValues({ chart: 'corpulent' })).toMatchObject({
+      chest: 46, waist: 48, seat: 48, naturalWaist: 18.25, scyeDepth: 10.625,
+      acrossBack: 9.25, knee: 15.75, calf: 15.5, neck: 17.5,
+    });
+  });
+
+  it('fits the women’s panel jacket over a shaped bust and shorter back', () => {
+    const jacket = drapeGarment('mtoc2-sb-panel-jacket');
+    const { chest, waist, seat } = jacket.form.levels;
+    expect(chest.girth).toBeCloseTo(36, 1);
+    expect(waist.girth).toBeCloseTo(28, 1);
+    expect(seat.girth).toBeCloseTo(40, 1);
+    const tape = (label: string) => jacket.landmarks!.tapes.find(t => t.label === label)!.length / CM_PER_IN;
+    expect(tape('natural waist')).toBeCloseTo(16, 1);
+    expect(tape('half back')).toBeCloseTo(7, 1);
+    const front = chest.z + chest.b - 0.5;
+    for (const x of [-3, 3]) expect(jacket.form.distance({ x, y: chest.y, z: front })).toBeLessThan(0);
+    expect(jacket.form.distance({ x: 0, y: chest.y, z: front })).toBeGreaterThan(0);
+    expect(customFigure({ chart: 'women', waist: 29 }).form.levels.waist.girth).toBeCloseTo(29, 1);
+  });
+
+  it.each(['cpg', 'cpg18', 'cpg19'])('fits %s corpulent trousers to 48″ waist and seat', edition => {
+    const key = edition + '-corpulent-trousers';
+    const { waist, seat, fork } = drapeGarment(key).form.levels;
+    expect(formSettings(key)).toBe('corpulent');
+    expect(waist.girth).toBeCloseTo(48, 1);
+    expect(seat.girth).toBeCloseTo(48, 1);
+    expect(waist.z + waist.b).toBeGreaterThan(seat.z + seat.b + 1);
+    expect(waist.y - fork.y).toBe(11);
+  });
+
   it('keeps the MTOC lounge chart tapes when fitting the back', () => {
     const trial = customFigure({ chart: 'mtoc', ...backFitPosture });
     const standard = mtocStandard();
@@ -156,6 +191,16 @@ describe('custom figure', () => {
     const setback = (waist.z + waist.b - seat.z - seat.b) * mm;
     // The balance adjustment retracts the waist front by 5/16″ (7.94 mm).
     expect(setback).toBeCloseTo(14, 0);
+  });
+  it.each([36, 40, 44])('keeps the fullest rear projection at the MTOC seat tape for chest %i', chest => {
+    const { form, values } = customFigure({ chart: 'mtoc', chest });
+    const { seat, fork } = form.levels;
+    expect(seat.girth).toBeCloseTo(values.seat, 2);
+    // Check the actual collision surface down to the fork, allowing for
+    // the 0.01″ steps in rear() and the sampled seat outline.
+    for (let y = seat.y - 0.125; y > fork.y; y -= 0.125) {
+      expect(rear(form, y)).toBeGreaterThanOrEqual(seat.z - seat.b - 0.02);
+    }
   });
   it('keeps live torso previews on the collision surface across chart sizes', () => {
     const base = formForHim();

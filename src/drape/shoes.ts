@@ -96,9 +96,14 @@ export function withShoes(body: Surface, { stretch }: Form, finish: ShoeFinish =
   positions.set(points, body.positions.length);
   const tint = new Float32Array(positions.length);
   tint.set(body.colours);
-  for (let v = 0; v < offset; v++) if (yAt(v) < 9) tint.set(sock, v * 3);
+  for (let v = 0; v < offset; v++) if (!body.sockTop && yAt(v) < 9) tint.set(sock, v * 3);
   tint.set(colours, body.positions.length);
   const gloss = new Float32Array(positions.length / 3);
   gloss.set(highlights, offset);
-  return { positions, faces: Uint32Array.from(faces), colours: tint, gloss };
+  const surface = { positions, faces: Uint32Array.from(faces), colours: tint, gloss };
+  if (!body.sockTop || !body.flat) return surface;
+  // The shoes have no knit coordinates. Keep the hose on the visible leg.
+  const flat = new Float32Array(positions.length / 3 * 2);
+  flat.set(body.flat);
+  return { ...surface, flat, sockTop: body.sockTop };
 }

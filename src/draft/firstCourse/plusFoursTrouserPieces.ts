@@ -34,8 +34,7 @@
  * ---------------------------------------------------------------------------
  * THREE MORE THINGS THAT ARE THIS DRAFT'S OWN
  * ---------------------------------------------------------------------------
- * - **The bottom is a seam, not a hem** — it is set into the garter, so `BOTTOM`
- *   carries a seam allowance where a hem carries none.
+ * - The bottom is drawn net where the darts close into the garter.
  * - **Three darts are cut out of each bottom**, at the same stations MTOC's plus-fours
  *   uses. *"Complete reduction is not made by these"* is not licence to omit them — the
  *   tailor's ruling. What they take out is derived and the leftover is the book's own
@@ -49,7 +48,6 @@ import { bbox, reverseRun } from '../../geom/path';
 import type { Path, Point, Segment } from '../../geom/types';
 import { dist, normalize, scale, sub } from '../../geom/vec';
 import { makePiece } from '../../model/scene';
-import { SEAM_ALLOWANCE } from '../measures';
 import { cutLine, TROUSER_ALLOWANCES, type AllowedRing } from '../allowances';
 import { buildRun, runFrom, type SeamRun } from '../seams';
 import { joinSides, sewnFlat, type JoinEdges } from '../joins';
@@ -59,6 +57,7 @@ import {
   copy,
   dartMouth as mouthOf,
   withCuts,
+  netDartedEdge,
   FLIP,
   flipOutline,
   flipRing,
@@ -81,15 +80,6 @@ import {
 export type DraftedSeams = DraftedSeamsOf<FcPlusFoursPointId>;
 export type DraftedPieces = DraftedPiecesOf<FcPlusFoursPointId>;
 export type SideSeamRuns = SideSeamRunsOf<FcPlusFoursPointId>;
-
-/**
- * What the bottom carries. **A seam, because the bottom is a seam**: the leg is
- * gathered into the garter, so this edge is stitched to another piece rather than
- * turned under, and `TROUSER_ALLOWANCES.hem`'s nothing is the wrong default. The book
- * states no figure; the ¼in is the repo's `SEAM_ALLOWANCE`. A judgement call, and the
- * same one `mtoc/plusFoursTrouserPieces.ts` made.
- */
-const BOTTOM = SEAM_ALLOWANCE;
 
 /** Plumb — straight down, the direction both seams run at the small. Magnitude ignored. */
 const PLUMB: Point = { x: 0, y: -1 };
@@ -350,7 +340,7 @@ function topsideOutline(p: FcPlusFoursPoints, seams: DraftedSeams, seatSeam: Pat
     stretches: [
       { segments: topsideTopEdge(p).segments, by: TROUSER_ALLOWANCES.waist },
       { segments: seams['topside side seam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
-      { segments: cutBottom(p, seams['topside bottom']!, 'E').segments, by: BOTTOM },
+      ...netDartedEdge(cutBottom(p, seams['topside bottom']!, 'E')),
       { segments: seams['topside inseam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
       // 3 -> 6 -> 5 -> 4: the fall, half of the master seat-seam curve.
       { segments: seatSeam.segments, by: TROUSER_ALLOWANCES.rise },
@@ -377,7 +367,7 @@ function undersideOutline(
       { segments: w.slice(1, 3), by: 0 },
       { segments: w.slice(3), by: TROUSER_ALLOWANCES.waist },
       { segments: seams['underside side seam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
-      { segments: cutBottom(p, seams['underside bottom']!, '22').segments, by: BOTTOM },
+      ...netDartedEdge(cutBottom(p, seams['underside bottom']!, '22')),
       { segments: seams['underside inseam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
       // 3X -> 3 -> 6 -> 15 -> 16 -> 18: the seat seam, the other half of the master curve.
       { segments: reverseRun(seatSeam).segments, by: TROUSER_ALLOWANCES.rise },
@@ -545,7 +535,7 @@ export const {
  *
  * **No allowances**: the 2in depth *is* band-plus-two-seams.
  */
-function waistband(p: FcPlusFoursPoints): Path {
+export function waistband(p: FcPlusFoursPoints): Path {
   const alongBand = normalize(sub(p['wb1'], p['wb0']));
   // The far edge arrives at the rear corner SQUARE to the end edge — the centre back is
   // a mirror join, so an edge meeting it off square puts a corner in the band there. The
@@ -589,7 +579,7 @@ function waistband(p: FcPlusFoursPoints): Path {
  * **The two long edges are mirror images**, built once and reflected, which is the
  * lesson §22 ends on: *"Symmetry is a construction, not a coincidence."*
  */
-function garter(p: FcPlusFoursPoints): Path {
+export function garter(p: FcPlusFoursPoints): Path {
   const along = normalize(sub(p['g5'], p['g4'])); // out along the tab
   const across = normalize(sub(p['g2'], p['g1'])); // the tab end, near corner to far
   const half = TAB_NOSE / 2;

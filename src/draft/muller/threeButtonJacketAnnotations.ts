@@ -124,7 +124,7 @@ const BUTTONS: readonly MullerThreeButtonPointId[] = ['upperButton', 'closingBut
  * The flap is still **cut** as the plain 5.5 x 16 the dimensions give: only the drawing
  * is shaped, and the four drafted corner points are unmoved.
  */
-function flap(p: MullerThreeButtonPoints): readonly (readonly [Point, Point])[] {
+export function flap(p: Pick<MullerThreeButtonPoints, 'flapOuter' | 'flapDartEnd'>): readonly (readonly [Point, Point])[] {
   return flapRun(
     { back: p.flapOuter, front: p.flapDartEnd },
     { depth: FLAP_WIDTH, backKick: FLAP_BACK_KICK, frontRound: FLAP_CORNER_ROUND },

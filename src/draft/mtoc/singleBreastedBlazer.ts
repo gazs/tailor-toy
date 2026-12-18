@@ -222,13 +222,31 @@ export const PATCH_BOTTOM_ABOVE_M = 2;
 
 // -- the table ---------------------------------------------------------------
 
+// Keep the shared book text and constructions. The plate reuses the lounge
+// body, but the blazer’s worked example is a 38in chest.
+const blazerReadings: Partial<Record<JacketPointId, string>> = {
+  "1": "Half the working scale down from 0, 9⅓in on the 38in chest.",
+  "11": "One third of chest scale along the chest line, 6⅓in from 1.",
+  "17": "Square up from 12 by one twelfth working scale, about 1.56in.",
+  A: "⅝in in front of 11, about 6.96in from 1. Square down for B and D.",
+  "20": "The bottom of the scye, ¼ chest scale in front of 11. That gives 4¾in from 11 and 11.08in from 1.",
+  "22": "Half the chest measure plus 2¾in, placing the centre line 21¾in from 1.",
+  "30": "Centre front at the waist. FW is 1¾in ahead of it.",
+  "32": "Half the waist plus 2½in from 5. The straight back retains the extra ½in from 2 to 5.",
+  E: "Two thirds of the surplus forward from 32. The blazer takes a fixed ½in at 38 and leaves the balance as ease.",
+  "34": "Behind 19 by half the difference between seat and chest, ¾in on the blazer’s measures.",
+};
+
 export const BLAZER_POINTS: readonly PointDef[] = variantDefs<
   BlazerPointId,
   JacketPointId,
   JacketMeasures,
   JacketDerived
 >(
-  JACKET_POINTS,
+  JACKET_POINTS.map(def => {
+    const reading = blazerReadings[def.id];
+    return reading ? { ...def, reading } : def;
+  }),
   {
     // No front dart on this front. FR keeps the lounge's own meaning — where the front
     // edge stops sweeping and starts rounding — but it is dropped from its place in the
@@ -238,11 +256,18 @@ export const BLAZER_POINTS: readonly PointDef[] = variantDefs<
 
     replace: [
       {
+        id: "33",
+        part: "forepart",
+        book: "33 from B is the same as from 32 to E.",
+        reading: "Step 32→E forward from B. The fixed ½in dart at 38 leaves the remaining ease in this coat.",
+        resolve: (c) => right(c.p("B"), Math.abs(c.p("E").x - c.p("32").x)),
+      },
+      {
         id: "7",
         part: "back",
         book: '7 from 0 is ⅙ working scale; mark up ¾" to 8 and shape the back neck from 8 to 0.',
         reading:
-          "The **back neck width**, ⅙ working scale along the top line — and this page drops the quarter inch every other coat in the chapter adds. The lounge, the reefer, the hacking and the dinner jacket all print *\"⅙ working scale plus ¼″\"*; this one prints the fraction and then a semicolon. On this draft's own 18¾in working scale that is 3⅛in against the 3⅜in the lounge's rule would give. **The plate draws 3.28in — the lounge's figure**, which is of a piece with the rest of its body; the text is followed.",
+          "The **back neck width**, ⅙ working scale along the top line — and this page drops the quarter inch every other coat in the chapter adds. The lounge, the reefer, the hacking and the dinner jacket all print *\"⅙ working scale plus ¼″\"*; this one prints the fraction and then a semicolon. The calculated 18⅔in scale gives 3.11in. The printed 18¾in would give 3⅛in. **The plate draws 3.28in — the lounge's figure**, which is of a piece with the rest of its body; the text is followed.",
         resolve: (c) => right(c.p("0"), c.d.workingScale / 6),
       },
       {
@@ -290,7 +315,7 @@ export const BLAZER_POINTS: readonly PointDef[] = variantDefs<
         part: "forepart",
         book: '23 from 21 is ⅙ working scale plus ¾".',
         reading:
-          "On the chest line, 3⁷⁄₈in in front of 21 on this draft's own working scale — the neck width at the front, a quarter inch wider than the lounge's and the same figure the hacking jacket takes, where its page says outright that it is *\"a little more than in the lounge\"*. **Working** scale. 24 is squared up from here, and 40 and H hang below it. The plate draws 3.54in, which is the lounge's ⅙+½ on the lounge's scale — its body throughout.",
+          "On the chest line, 3.86in in front of 21 on this draft's own working scale — the neck width at the front, a quarter inch wider than the lounge's and the same figure the hacking jacket takes, where its page says outright that it is *\"a little more than in the lounge\"*. **Working** scale. 24 is squared up from here, and 40 and H hang below it. The plate draws 3.54in, which is the lounge's ⅙+½ on the lounge's scale — its body throughout.",
         resolve: (c) => right(c.p("21"), c.d.workingScale / 6 + 0.75),
       },
       {
@@ -319,7 +344,7 @@ export const BLAZER_POINTS: readonly PointDef[] = variantDefs<
         part: "forepart",
         book: '40 from 24 is ⅙ working scale less ¼".',
         reading:
-          "Below 24 on 23's vertical, and **half an inch lower than the lounge's**, which takes ⅙ working scale less ¾. It is the top of the gorge's guide line and H is stepped back from it. On this draft's figures that is 2⅞in below 24. The plate draws 2.26in — Diagram 15's again.",
+          "Below 24 on 23's vertical, and **half an inch lower than the lounge's**, which takes ⅙ working scale less ¾. It is the top of the gorge's guide line and H is stepped back from it. On this draft's figures that is 2.86in below 24. The plate draws 2.26in — Diagram 15's again.",
         resolve: (c) => down(c.p("24"), c.d.workingScale / 6 - 0.25),
       },
       {

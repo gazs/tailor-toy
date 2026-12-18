@@ -135,7 +135,7 @@ export interface Panel {
  * to the waist, or a **fastening** — the two halves held where they button, which is not
  * a seam in the cloth but holds like one while the garment is worn.
  */
-export type SewnJoin = JoinName | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
+export type SewnJoin = JoinName | 'garter' | 'buckle' | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
 
 /** Making-up decisions independent of the paper outline and stitch spacing. */
 export interface SeamConstruction {
@@ -177,12 +177,16 @@ export interface SewnTie {
 }
 
 export interface SewingPlan {
+  /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
+  readonly fallBelowKnee?: number;
   /** Diagram 24 rear pitch. Walk each undersleeve across the joined scye. */
   readonly sleevePitch?: 'B' | 'E';
+  /** Walk the undersleeve continuously between pitches across the side seam. */
+  readonly walkUndersleeve?: boolean;
   /** Bias the rear crown ease toward B without changing the shoulder match. */
   readonly easeTowardB?: boolean;
-  /** Trial placing more front crown ease towards the shoulder. */
-  readonly frontEase?: 'toward-shoulder';
+  /** Crown trials at pitch B. Both fine variants keep every cap stitch. */
+  readonly frontEase?: 'toward-shoulder' | 'fine-shoulder' | 'fine-taper';
   /** Sample the interiors of mirrored pieces from the corresponding edge. */
   readonly mirrorGrid?: boolean;
   readonly panels: readonly Panel[];

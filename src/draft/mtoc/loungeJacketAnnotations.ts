@@ -115,7 +115,7 @@ const JACKET_SWEEPS: readonly (readonly [JacketPointId, JacketPointId])[] = [
  * Each is drawn as its lens: point, mouth corner, point, mouth corner. The mouth corners
  * are spread **square to the dart's own axis**, which is the tailor's general rule.
  */
-function darts(p: JacketPoints, vee: FoldSpec<JacketPointId>[] | null = null): FoldSpec<JacketPointId>[] {
+function darts(p: JacketPoints, vee: FoldSpec<JacketPointId>[] | null = null, drop?: number): FoldSpec<JacketPointId>[] {
   // The chest dart at the gorge, drawn as the plate draws it: one line from LN down into
   // the forepart, taking nothing out. *"It is not opened—seamed only."*
   // ...and not drawn at all on a one-off that has dropped LN, as the dinner jacket does.
@@ -125,7 +125,7 @@ function darts(p: JacketPoints, vee: FoldSpec<JacketPointId>[] | null = null): F
     const chest = chestDart(p, CHEST_DART_DROP, CHEST_DART_LEAN);
     out.push({ kind: 'between', from: chest.from, to: chest.to });
   }
-  for (const dart of [underArmDart(p), frontDart(p)]) {
+  for (const dart of [underArmDart(p), frontDart(p, drop === undefined ? undefined : p['1'].y - drop)]) {
     const [near, far] = dartMouth({ from: dart.tipDown, to: dart.tipUp }, dart.belly, dart.width, p['F']);
     const ring: Point[] = [dart.tipUp, near, dart.tipDown, far, dart.tipUp];
     for (let i = 1; i < ring.length; i++) out.push({ kind: 'between', from: ring[i - 1]!, to: ring[i]! });
@@ -145,7 +145,7 @@ function darts(p: JacketPoints, vee: FoldSpec<JacketPointId>[] | null = null): F
  * A marking rather than a fold: the piece is not folded along any of it, and the mouth
  * itself is the flap's top edge, so it is drawn once.
  */
-function pocket(p: JacketPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: JacketPoints): readonly (readonly [Point, Point])[] {
   return flapRun(pocketMouth(p), POCKET_FLAP);
 }
 
@@ -194,9 +194,9 @@ export function draftJacketAnnotations(
   const has = (id: JacketPointId): boolean => id in points;
   return buildAnnotations(points, {
     labelled: JACKET_LABELLED.filter(has),
-    guides: JACKET_GUIDES,
-    sweeps: JACKET_SWEEPS,
-    folds: darts(points, figure ? erectVee(points, figure.erect, figure.t) : null),
+    guides: JACKET_GUIDES.filter(([a, b]) => has(a) && has(b)),
+    sweeps: JACKET_SWEEPS.filter(([a, b]) => has(a) && has(b)),
+    folds: darts(points, figure ? erectVee(points, figure.erect, figure.t) : null, marks?.frontDartTopBelowChest),
     markings: pocket(points),
     // The NOTCH, ticked into the gorge — it is a mark on that edge and not a corner of
     // it, which is what `notches` draws. Toward 24, so the tick runs back along the edge

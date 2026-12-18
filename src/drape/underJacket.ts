@@ -117,3 +117,20 @@ export function insideCoatSleeves(shell: Shell, form: Form): Float32Array {
   }
   return p;
 }
+
+/** The frozen trousers cannot yield to the jacket. Take up loose cloth
+ * around the waist and seat on a copy, fading out before the fork. */
+export function trousersUnderJacket(shell: Shell, form: Form): Shell {
+  const positions = shell.positions.slice();
+  const { seat, fork, waist } = form.levels;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]! / IN, y = positions[i + 1]! / IN, z = positions[i + 2]! / IN;
+    if (y <= fork.y) continue;
+    const { distance, normal } = form.closest({ x, y, z });
+    const pressure = fade(fork.y, seat.y, y) * (0.45 + 0.45 * fade(seat.y, waist.y, y));
+    const shift = pressure * Math.max(0, distance - 0.08) * IN;
+    positions[i] = positions[i]! - normal.x * shift;
+    positions[i + 2] = positions[i + 2]! - normal.z * shift;
+  }
+  return { ...shell, positions, bridgeLegs: true, clearance: 0.002 };
+}

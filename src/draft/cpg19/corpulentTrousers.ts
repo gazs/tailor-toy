@@ -52,7 +52,7 @@
  */
 
 import type { Point } from '../../geom/types';
-import { derive, SEAM_ALLOWANCE, type Derived, type Measures } from '../measures';
+import { CPG_CORPULENT_BODY, derive, SEAM_ALLOWANCE, type Derived, type Measures } from '../measures';
 import {
   along,
   at,
@@ -94,10 +94,7 @@ export type PointDef = GenericPointDef<Cpg19CorpulentPointId, Measures, Cpg19Cor
 
 /** The book's worked example for this draft — its own, distinct from the other two. */
 export const CPG19_CORPULENT_EXAMPLE_MEASURES: Measures = {
-  waist: 48,
-  seat: 48,
-  sideseam: 43,
-  leg: 30,
+  ...CPG_CORPULENT_BODY,
   knee: 23,
   bottom: 18.5,
 };

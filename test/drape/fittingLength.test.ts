@@ -7,12 +7,16 @@ it('separates sleeves from both body panels during sewing while leaving the armh
   const g = drapeGarment('mtoc-lounge-jacket');
   for (const plan of [g.plan, loungeDroppedPitchPlan()]) {
     const m = buildMesh(plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-    const guides = (mesh: typeof m) => {
+    const guides = (mesh: typeof m, stayed = false) => {
       const { start } = dress(g.family, mesh, g.form, g.waist);
-      return torsoSupport(mesh, g.form, start).divider;
+      return torsoSupport(mesh, g.form, start, stayed).divider;
     };
     expect(guides(loungeFittingStage(m, 'bodice'))).toBeUndefined();
     const { limit, direction } = guides(m)!;
+    const stayed = guides(m, true)!;
+    expect(stayed.direction).toEqual(direction);
+    const outer = direction.findIndex(s => s === 1);
+    expect(stayed.limit[outer]! - limit[outer]!).toBeCloseTo(0.12 * 0.0254, 6);
     const armhole = new Set(m.seams.filter(s => s.join === 'armhole').flatMap(s => s.pairs.flat()));
     for (const v of armhole) expect(direction[v]).toBe(0);
     const guided = new Set<string>();
@@ -364,5 +368,43 @@ it('keeps both pitch and shoulder matches while shifting front fullness towards 
     };
     expect(interval(b, r2, 0)).toBeLessThan(interval(a, r1, 0));
     expect(interval(b, r2, r2.pairs.length-3)).toBeGreaterThan(interval(a, r1, r1.pairs.length-3));
+  }
+});
+
+it('refines both crown lips and builds the ease to the shoulder then tapers to B', () => {
+  const g = drapeGarment('mtoc-lounge-jacket');
+  const plan = loungeSleevePlan(false, 'lower-quarter');
+  const build = (frontEase: 'fine-taper' | 'fine-shoulder') =>
+    buildMesh({ ...plan, frontEase }, g.creases, 0.375, g.folds, g.pleatFolds, g.fine);
+  const base = build('fine-shoulder'), trial = build('fine-taper');
+  for (const m of [base, trial]) expect(Object.values(m.missing).every(n => !n)).toBe(true);
+  for (const side of ['', ' mirrored']) for (const body of ['forepart', 'back']) {
+    const pairs = (m: typeof base) => m.seams.find(s => s.join === 'armhole' &&
+      s.a === body + side && s.b === 'topsleeve' + side)!.pairs;
+    const pts = (m: typeof base, v: number) => [m.rest[2*v]!, m.rest[2*v+1]!] as const;
+    const lengths = (m: typeof base, lip: 0 | 1) => {
+      const path = pairs(m).map(p => pts(m, p[lip]));
+      return path.slice(1).map(([x, y], i) => Math.hypot(x - path[i]![0], y - path[i]![1]));
+    };
+    expect(pairs(trial).length).toBe(plan.seams.find(s => s.join === 'armhole' &&
+      s.a === body + side && s.b === 'topsleeve' + side)!.pairs.length);
+    for (const i of [0, -1]) expect(pts(base, pairs(base).at(i)![1])).toEqual(pts(trial, pairs(trial).at(i)![1]));
+    const arm = lengths(trial, 0);
+    expect(arm).toEqual(lengths(base, 0));
+    const ratios = lengths(trial, 1).map((l, i) => l / arm[i]! - 1);
+    expect(Math.min(...ratios)).toBeGreaterThan(0);
+    expect((ratios.at(-1)! - ratios[0]!) * (body === 'forepart' ? 1 : -1)).toBeGreaterThan(0.1);
+  }
+});
+
+it('uses the 1938 sleeve-head measurement without adding the across-back', () => {
+  const { plan } = drapeGarment('tc-db-reefer-jacket');
+  // The plate marks 23½ inches along the baseline. The sloping cuff
+  // extends the full vertical span of the sewn outline by about an inch.
+  for (const label of ['topsleeve', 'topsleeve mirrored']) {
+    const ys = plan.panels.find(p => p.label === label)!.points.map(p => p.y);
+    const span = Math.max(...ys) - Math.min(...ys);
+    expect(span).toBeGreaterThan(24);
+    expect(span).toBeLessThan(25);
   }
 });

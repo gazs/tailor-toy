@@ -15,7 +15,7 @@
       #structure label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
       #structure input { margin: 0; }
       #structure-key:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 7px 0 10px; font-size: 12px; }
-      #structure-key span { display: inline-flex; gap: 4px; align-items: center; }
+      #structure-key span:not([hidden]) { display: inline-flex; gap: 4px; align-items: center; }
       #structure-key span::before { content: ''; width: 10px; height: 10px; background: var(--swatch); border-radius: 2px; }
       .drape-side fieldset:disabled { opacity: .55; }
       .drape-side fieldset { border: none; margin: 4px 0; padding: 0; }
@@ -29,12 +29,16 @@
       #outfit-note { margin-top: 6px; line-height: 1.4; }
       .layer { margin-bottom: 5px; border: 1px solid #dcd6cb; padding: 5px 8px; border-radius: 7px; }
       .layer.active { border-color: #8a9c8d; background: #edf2ea; }
+      #layers .fitting-review { display: grid; grid-template-columns: 70px 1fr auto; gap: 0; margin: 4px 0 8px; }
+      .fitting-review span { justify-self: start; padding: 2px 7px; border-radius: 5px; background: #faedcf; color: #774a15; font-size: 12px; font-weight: 600; }
+      .fitting-review[data-reviewed="true"] span { color: #225e43; background: #d2e7d7; }
       .layer strong { flex: 1; font-size: 12px; }
       .layer input { margin-left: 0; accent-color: #39574a; }
       #layers label, #outfit .shoe-row { display: grid; grid-template-columns: 70px 1fr; align-items: center; }
-      #layers .layer-weight { grid-template-columns: 70px minmax(0, 1fr) auto; min-height: 25px; }
-      #layers .layer-weight input { width: 100%; min-width: 0; cursor: pointer; }
-      .layer-weight span { margin-left: 8px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      #layers .layer-weight { grid-template-columns: 70px minmax(0, 1fr); }
+      #layers .layer-weight input { grid-column: 2; width: 100%; margin: 0; cursor: pointer; }
+      .layer-weight span { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; line-height: 1.4; }
+      .layer-weight small { color: #686055; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
       #outfit select, #outfit button { font: inherit; color: inherit; border-radius: 4px; border: 1px solid #cec9bf; background: #fffefa; padding: 3px 6px; cursor: pointer; }
       #outfit select { width: 100%; min-width: 0; }
       #outfit button { min-width: 28px; }

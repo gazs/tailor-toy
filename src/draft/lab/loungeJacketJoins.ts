@@ -189,8 +189,8 @@ export function labJacketJoinSet(
       // `loungeJacketSeams.ts#backNeck` leaves 0 horizontally. That check is worth keeping
       // whether or not there is any stitching.
       sides: (() => {
-        // Net, so the corner is 0 in from the centre back and ¼in in from the neck.
-        const withCorner = cornerOf({ ...spine.onto, body: p['9'] }, edge('back neck'), 0, A);
+        // Both edges are net, meeting at 0.
+        const withCorner = cornerOf({ ...spine.onto, body: p['9'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       // The back's hem crosses this seam at 4X exactly as the neck does at 0, and it is

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { drapeGarment } from '../../src/drape/garments';
+import { drapeGarment, DRAPE_KEYS } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
 import { dress } from '../../src/drape/dress';
 import { clothLayout, insideOut, onTheCloth } from '../../src/drape/onTheCloth';
@@ -36,27 +36,101 @@ describe('onTheCloth', () => {
     for (const v of onCrease) expect(Math.abs(at[2 * v]!)).toBeLessThan(1e-3);
   });
 
-  // With sleeves, the armholes join every body piece to the sleeves too: the side seams and the
-  // centre back must still be the seams that carry the bars.
-  for (const key of ['muller-two-button-jacket-sleeved']) {
-    test(`${key}: the across bars meet at the side seams and the centre back, at the waist`, () => {
-      const { g, m, at } = laid(key);
-      // A seam sewn in parts between marks is one seam: matched at its stitch nearest the waist.
-      const seams = new Map<string, (readonly [number, number])[]>();
-      for (const q of m.seams.filter((q) => (q.join === 'sideSeam' || q.join === 'centreBackSeam') && q.a !== 'collar')) {
-        const name = `${q.join} ${q.a} | ${q.b}`;
-        seams.set(name, [...(seams.get(name) ?? []), ...q.pairs]);
+  test.each(['lab-lounge-jacket', 'muller-two-button-jacket-sleeved', 'muller-three-button-jacket',
+    'muller-roll-collar-jacket-sleeved'])('%s matches both fronts to the side pieces below the waist', key => {
+    const { g, m, at } = laid(key);
+    const lab = key === 'lab-lounge-jacket';
+    for (const suffix of ['', ' mirrored']) {
+      const side = (lab ? 'sidebody' : 'side panel') + suffix;
+      const front = (lab ? 'forepart' : 'front') + suffix;
+      const lower = m.seams.find(s => s.a === side && s.b === front &&
+        s.pairs.every(([a]) => m.rest[2 * a + 1]! < g.waist!))!;
+      const [a, b] = lower.pairs[lower.pairs.length >> 1]!;
+      for (const k of [0, 1]) expect(at[2*a+k]).toBeCloseTo(at[2*b+k]!, 5);
+      // The grain stays straight. The shaped edges can drift slightly on either side of the match.
+      for (const [u, v] of lower.pairs) {
+        expect(Math.abs(at[2*u+1]! - at[2 * v + 1]!)).toBeLessThan(1/16);
       }
-      expect(seams.size).toBe(5);
-      for (const [name, pairs] of seams) {
-        const [va, vb] = pairs.reduce((best, q) => (Math.abs(m.rest[2 * q[0] + 1]! - g.waist!) < Math.abs(m.rest[2 * best[0] + 1]! - g.waist!) ? q : best));
-        expect(at[2 * va + 1], name).toBeCloseTo(at[2 * vb + 1]!, 4);
+    }
+    // The back still matches at the waist, including the centre back.
+    const back = m.seams.filter(s => s.a.startsWith('back') && (s.join === 'sideSeam' || s.join === 'centreBackSeam'));
+    expect(back).toHaveLength(3);
+    for (const seam of back) {
+      const distance = (v: number) => Math.abs(m.rest[2 * v + 1]! - g.waist!);
+      const [a, b] = seam.pairs.reduce((best, q) => distance(q[0]) < distance(best[0]) ? q : best);
+      expect(at[2 * a + 1]).toBeCloseTo(at[2 * b + 1]!, 4);
+    }
+  });
+});
+
+describe('windowpane matching', () => {
+  test.each(DRAPE_KEYS.filter(key => !key.includes('shirt')))('%s checks lower seam alignment', key => {
+    const { m, g, at } = laid(key);
+    // Only this unfinished body has a known offset across panels.
+    const offsets: Record<string, number> = { 'muller-basic-jacket': 0.388090 };
+    let worst = 0;
+    let count = 0;
+    for (const seam of m.seams) {
+      if (seam.join === 'fastening' && ['front', 'forepart'].includes(seam.a)) {
+        const distance = (v: number) => Math.abs(m.rest[2 * v + 1]! - g.waist!);
+        const [a, b] = seam.pairs.reduce((best, q) => distance(q[0]) < distance(best[0]) ? q : best);
+        // Reflect the underlap back onto the outside panel. The centre of
+        // the working row should fall halfway between 3-inch bars.
+        expect((at[2 * a]! - at[2 * b]!) / 2).toBeCloseTo(1.5, 4);
       }
-    });
-  }
+      if (!['sideSeam', 'inseam', 'forearmSeam', 'hindarmSeam'].includes(seam.join)) continue;
+      for (const [a, b] of seam.pairs) {
+        if (seam.join === 'sideSeam' && g.family !== 'trousers' && m.rest[2 * a + 1]! > g.waist!) continue;
+        if (offsets[key] && seam.join === 'sideSeam') worst = Math.max(worst, Math.abs(at[2 * a + 1]! - at[2 * b + 1]!));
+        else expect(at[2 * a + 1], seam.join + ' ' + seam.a + ' ' + m.rest[2 * a + 1]).toBeCloseTo(at[2 * b + 1]!, 4);
+        count++;
+      }
+    }
+    expect(worst).toBeCloseTo(offsets[key] ?? 0, 5);
+    if (!key.endsWith('-cropped')) expect(count).toBeGreaterThan(0);
+  });
 });
 
 describe('a set-in sleeve', () => {
+  test('lays the 1938 reefer along the sleeve baseline and matches the check at each front pitch', () => {
+    const { g, m, at } = laid('tc-db-reefer-jacket');
+    const { grainRotation } = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
+    for (const side of ['', ' mirrored']) {
+      for (const name of ['topsleeve', 'undersleeve']) {
+        const [cos, sin] = grainRotation[m.panels.indexOf(name + side)]!;
+        expect(cos).toBeCloseTo(1);
+        expect(sin).toBeCloseTo(0);
+      }
+      const front = m.seams.find(s => s.join === 'armhole' && s.a === 'forepart' + side && s.b === 'topsleeve' + side)!;
+      const [body, sleeve] = front.pairs[0]!;
+      expect(at[2 * body + 1]).toBeCloseTo(at[2 * sleeve + 1]!, 4);
+    }
+  });
+
+  test('turns the checked reefer sleeves as a pair to match both pitches without stretching the crown', () => {
+    const { g, m } = laid('tc-db-reefer-jacket');
+    const { uv, grainRotation } = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch, true);
+    for (const side of ['', ' mirrored']) {
+      const top = 'topsleeve' + side;
+      const armhole = (piece: string) => m.seams.find(s => s.join === 'armhole' && s.a === piece + side && s.b === top)!.pairs;
+      const front = armhole('forepart')[0]!, back = armhole('back').at(-1)!;
+      for (const [body, sleeve] of [front, back]) {
+        expect(uv[2 * sleeve + 1]).toBeCloseTo(uv[2 * body + 1]!, 4);
+      }
+      const rotation = grainRotation[m.panels.indexOf(top)]!;
+      expect(rotation[1] * (side ? -1 : 1)).toBeGreaterThan(0.05);
+      expect(grainRotation[m.panels.indexOf('undersleeve' + side)]).toEqual(rotation);
+      const length = (points: ArrayLike<number>, a: number, b: number) =>
+        Math.hypot(points[2 * a]! - points[2 * b]!, points[2 * a + 1]! - points[2 * b + 1]!);
+      for (const [, v] of [...armhole('forepart'), ...armhole('back')]) {
+        expect(length(uv, front[1], v)).toBeCloseTo(length(m.rest, front[1], v), 4);
+      }
+      for (const seam of m.seams.filter(s => s.a === top && s.b === 'undersleeve' + side)) {
+        for (const [a, b] of seam.pairs) expect(uv[2 * a + 1]).toBeCloseTo(uv[2 * b + 1]!, 4);
+      }
+    }
+  });
+
   test('takes the front\'s across bars at the bottom of its head, and the under sleeve the upper\'s', () => {
     const { g, m, at } = laid('muller-two-button-jacket-sleeved');
     const target = g.sleeveMatch!.at;

@@ -3,6 +3,8 @@ const surface0 = () => import('./surface0.generated');
 const surface1 = () => import('./surface1.generated');
 const surface2 = () => import('./surface2.generated');
 const surface3 = () => import('./surface3.generated');
+const surface4 = () => import('./surface4.generated');
+const surface5 = () => import('./surface5.generated');
 export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'outfit': surface0,
   'muller-no-dart-trousers': surface1,
@@ -32,7 +34,27 @@ export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'mtoc-shawl-dinner-jacket': surface2,
   'mtoc-reefer-jacket': surface2,
   'mtoc-db-overcoat': surface2,
+  'tc-db-reefer-jacket': surface2,
+  'lab-lounge-jacket': surface2,
   'mtoc-west-end-sb-lounge': surface2,
   'mtoc-dinner-jacket': surface2,
   'mtoc-single-breasted-waistcoat': surface0,
+  'cpg-corpulent-trousers': surface4,
+  'cpg18-corpulent-trousers': surface4,
+  'cpg19-corpulent-trousers': surface4,
+  'mtoc-west-end-trousers': surface0,
+  'vincent-fly-front-trousers': surface0,
+  'mtoc-plus-fours-trousers': surface0,
+  'first-course-plus-fours-trousers': surface0,
+  'mtoc-morning-coat': surface0,
+  'cpg18-sb-jacket': surface0,
+  'first-course-single-breasted-waistcoat': surface0,
+  'first-course-lounge-jacket': surface0,
+  'vincent-lounge-jacket': surface0,
+  'muller-basic-jacket': surface0,
+  'srjm-jacket': surface0,
+  'mtoc2-sb-panel-jacket': surface5,
+  'mtoc2-no1-dress-jacket': surface0,
+  'vincent-single-breasted-waistcoat': surface0,
+  'lab-front-sleeve': surface2,
 };

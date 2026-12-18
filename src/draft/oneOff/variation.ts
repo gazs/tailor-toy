@@ -43,7 +43,7 @@ export interface OneOffEdgePoint {
   readonly part: string;
   readonly reading: string;
   readonly edge: string;
-  readonly along?: number;
+  readonly along?: number | string; // fraction or the key of a dimensionless figure
   readonly nearest?: string;
 }
 
@@ -136,6 +136,8 @@ export interface Variation {
   readonly name: string;
   readonly styles?: readonly string[];
   readonly figures?: readonly SeamFigure[];
+  /** Base controls whose constructions this style replaces. */
+  readonly replacedFigures?: readonly string[];
   readonly points?: {
     readonly drop?: readonly string[];
     readonly replace?: readonly OneOffPointDef[];
@@ -151,7 +153,7 @@ export interface Variation {
   /** A join by `joins.ts#JoinName`; `null` removes the base's. */
   readonly joins?: Readonly<Record<string, OneOffJoin | null>>;
   readonly lapel?: OneOffLapel | null;
-  readonly marks?: { readonly buttons?: readonly string[] };
+  readonly marks?: { readonly buttons?: readonly string[]; readonly frontDartTopBelowChest?: number };
   /** What is still open, in the tailor's terms — shown with the base's own list. */
   readonly notes?: readonly string[];
 }
@@ -168,6 +170,7 @@ export function mergeVariation(a: Variation, b: Omit<Variation, 'base' | 'name'>
   return {
     base: a.base,
     name: a.name,
+    replacedFigures: [...(a.replacedFigures ?? []), ...(b.replacedFigures ?? [])],
     figures: [...(a.figures ?? []), ...(b.figures ?? [])],
     points: {
       drop: [...(a.points?.drop ?? []), ...(b.points?.drop ?? [])],
@@ -241,7 +244,12 @@ export function validateVariation(v: Variation, base: BaseNames): string[] {
     if (!e.id) out.push('points.onEdge: a point with no id');
     if (known.has(e.id)) out.push(`points.onEdge: "${e.id}" is already a point — pick another id`);
     if ((e.along === undefined) === (e.nearest === undefined)) out.push(`points.onEdge.${e.id}: say either along (0 to 1) or nearest (a point id), not both`);
-    if (e.along !== undefined && !(e.along >= 0 && e.along <= 1)) out.push(`points.onEdge.${e.id}: along is a fraction of the edge, 0 to 1`);
+    if (typeof e.along === 'string') {
+      const f = v.figures?.find(f => f.key === e.along);
+      if (!f || f.unit !== 'x' || f.min < 0 || f.max > 1 || !(f.value >= 0 && f.value <= 1)) {
+        out.push(`points.onEdge.${e.id}: along needs a declared fraction figure between 0 and 1`);
+      }
+    } else if (e.along !== undefined && !(e.along >= 0 && e.along <= 1)) out.push(`points.onEdge.${e.id}: along is a fraction of the edge, 0 to 1`);
     if (!e.reading) out.push(`points.onEdge.${e.id} has no reading`);
     known.add(e.id);
   }
@@ -307,6 +315,8 @@ export function validateVariation(v: Variation, base: BaseNames): string[] {
     for (const id of [...v.lapel.crease, v.lapel.point, v.lapel.notch]) point('lapel', id);
     for (const e of v.lapel.edges) edge('lapel', e);
   }
+  const drop = v.marks?.frontDartTopBelowChest;
+  if (drop !== undefined && (!Number.isFinite(drop) || drop < 0)) out.push('marks.frontDartTopBelowChest must be a nonnegative distance');
   for (const id of v.marks?.buttons ?? []) point('marks.buttons', id);
   for (const f of v.figures ?? []) {
     if (!f.key) out.push('figures: a figure with no key');

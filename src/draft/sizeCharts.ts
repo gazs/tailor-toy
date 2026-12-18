@@ -229,6 +229,32 @@ export function suggestFromChart(
   return { values, guessed };
 }
 
+// MTOC Vol. II, 4th ed., p. 145 (PDF p. 153), Revised Scale of
+// Proportionate Measures for Ladies. Inches. The armless form uses
+// skirt waist, hip, half back and waist length. Forearm is a sleeve tape.
+const ladiesRows = {
+  bust: [32, 34, 36, 38, 40, 42, 44, 46, 48],
+  skirtWaist: [24, 26, 28, 30, 32, 34, 36, 40, 42],
+  hip: [36, 38, 40, 42, 44, 46, 48, 51, 53],
+  halfBack: [6.5, 6.75, 7, 7.25, 7.75, 8, 8.25, 8.5, 8.75],
+  forearm: [15.5, 16, 16.5, 17, 17, 17.5, 17, 17, 17],
+  waistLength: [15.25, 15.5, 16, 16, 16.5, 16.5, 17, 16.75, 16.75],
+};
+
+export function ladiesProportions(bust: number) {
+  const t = invert(ladiesRows.bust, bust);
+  return {
+    waist: at(ladiesRows.skirtWaist, t),
+    seat: at(ladiesRows.hip, t),
+    acrossBack: at(ladiesRows.halfBack, t),
+    naturalWaist: at(ladiesRows.waistLength, t),
+  };
+}
+
+export function cpgChestForSeat(seat: number) {
+  return at(CHESTS, invert(TABLE.seat, seat));
+}
+
 /** Fractional column index where `row` first reaches `value`, clamped to the ends. */
 function invert(row: readonly number[], value: number): number {
   if (!Number.isFinite(value) || value <= row[0]!) return 0;

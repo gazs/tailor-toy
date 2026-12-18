@@ -25,7 +25,28 @@ it('keeps the hacking slits at the seat and closes them for a centre vent or pla
   expect(tacks(drafted, 'sideSeam')).toEqual([expect.closeTo(seat, 1), expect.closeTo(seat, 1)]);
   expect(tacks(plain, 'sideSeam')).toEqual([expect.closeTo(30, 0), expect.closeTo(30, 0)]);
   expect(tacks(centre, 'sideSeam')).toEqual(tacks(plain, 'sideSeam'));
-  expect(tacks(centre, 'centreBackSeam')[0]).toBeCloseTo(tacks(plain, 'centreBackSeam')[0]! - 8, 1);
+  expect(tacks(centre, 'centreBackSeam')[0]).toBeCloseTo(tacks(plain, 'centreBackSeam')[0]! - 11, 1);
+});
+
+it('folds the patrol vents on the sidebody and tacks the forepart underneath', () => {
+  const g = drapeGarment('mtoc2-no1-dress-jacket');
+  const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const { start } = dress(g.family, mesh, g.form, g.waist);
+  const support = torsoSupport(mesh, g.form, start);
+  expect(mesh.vents).toHaveLength(2);
+  expect(mesh.seams.filter(s => s.join === 'ventTack')).toHaveLength(2);
+  const sewn = new Set(mesh.seams.flatMap(s => s.pairs.flat()));
+  for (const { edge, underlap } of mesh.vents!) {
+    const [tack, top, bottom, foot] = underlap as [number, number, number, number];
+    const piece = (v: number) => unmirrored(mesh.panels[mesh.panelOf[v]!]!);
+    expect(piece(edge[0]!)).toBe('sidebody');
+    expect(piece(tack)).toBe('forepart');
+    expect(Math.abs(mesh.rest[2 * bottom]! - mesh.rest[2 * foot]!)).toBeCloseTo(0.75);
+    expect(sewn.has(top)).toBe(true);
+    expect(sewn.has(bottom)).toBe(false);
+    expect(edge.slice(1).every(v => !sewn.has(v))).toBe(true);
+    expect(support.ventBasting.some(([, v]) => v === bottom)).toBe(true);
+  }
 });
 
 it('opens the marked overcoat vent by default', () => {
@@ -41,7 +62,7 @@ it('opens both Müller back seams in inches without disturbing the front side pa
   expect(plain.vent).toBe('none');
   expect(plain.plan.panels.some(p => p.underlap)).toBe(false);
   const hem = tacks(plain, 'sideSeam')[0]!;
-  expect(tacks(side, 'sideSeam')).toEqual([expect.closeTo(hem - 8, 1), expect.closeTo(hem - 8, 1)]);
+  expect(tacks(side, 'sideSeam')).toEqual([expect.closeTo(hem - 11, 1), expect.closeTo(hem - 11, 1)]);
   const other = (g: DrapeGarment) => g.plan.seams.filter(s => s.join !== 'sideSeam' || unmirrored(s.a) !== 'back');
   expect(other(side)).toEqual(other(plain));
   expect(defaultVent('mtoc-single-breasted-waistcoat')).toBeUndefined();
@@ -169,5 +190,17 @@ it.each(['side', 'centre', 'none'] as const)('sews both hacking jacket darts acr
         Math.hypot(rest[2*a]! - rest[2*b]!, rest[2*a+1]! - rest[2*b+1]!));
       expect(Math.max(...spans)).toBeLessThan(1);
     }
+  }
+});
+
+it('opens the morning coat tails at the fashion waist and sews both waist sections to each skirt', () => {
+  const g = drapeGarment('mtoc-morning-coat');
+  expect(tacks(g, 'centreBackSeam')[0]).toBeCloseTo(17.5, 1);
+  for (const side of ['', ' mirrored']) {
+    const waist = g.plan.seams.filter(s => s.join === 'waistSeam' && s.b === 'skirt' + side);
+    expect(waist.map(s => s.a)).toEqual(['sidebody' + side, 'forepart' + side]);
+    expect(waist[0]!.pairs.at(-1)![1]).toBe(waist[1]!.pairs[0]![1]);
+    expect(g.plan.panels.find(p => p.label === 'sidebody' + side)!.darts).toHaveLength(0);
+    expect(g.plan.panels.find(p => p.label === 'forepart' + side)!.darts).toHaveLength(1);
   }
 });

@@ -8,6 +8,9 @@
  * a long list of measurements.
  */
 
+/** Diagram 2, CPG 17th–19th editions. Knee and bottom vary by edition. */
+export const CPG_CORPULENT_BODY = { waist: 48, seat: 48, sideseam: 43, leg: 30 } as const;
+
 /** The six measures the trouser draft needs, in inches. */
 export interface Measures {
   readonly waist: number;

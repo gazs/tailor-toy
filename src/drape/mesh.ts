@@ -6,7 +6,10 @@
  * each starts in space and the solver works in metres.
  */
 
+import { ROLL_END, ROW_COUNT, ROW_PITCH } from './lapelRoll';
+import { crownRuns, isCoatFront } from './coatSleeves';
 import type { Point } from '../geom/types';
+import { lerp } from '../geom/vec';
 import { distanceToPolygon, distanceToSegment, insidePolygon, triangulateInside } from '../geom/triangulate';
 import type { SeamConstruction, SewingPlan, SewnJoin } from '../draft/sewingPlan';
 import { unmirrored } from '../draft/sewingPlan';
@@ -41,6 +44,8 @@ export interface MeshSeam {
 }
 
 export interface DrapeMesh {
+  /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
+  readonly fallBelowKnee?: number;
   /** Underlap corners as vertex ids, from the tack around to the hem. */
   readonly vents?: readonly { edge: number[]; underlap: number[] }[];
   /** Flat rest positions, x,y per vertex, inches, each panel in its own layout. */
@@ -111,6 +116,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   const tieKey = (label: string, p: Point): string => `${label}|${p.x.toFixed(6)},${p.y.toFixed(6)}`;
 
   // Which outline indices each panel must keep: the chosen stitches' ends.
+  const fineCap = plan.sleevePitch !== 'E' && (plan.frontEase === 'fine-shoulder' || plan.frontEase === 'fine-taper');
   const chosen = plan.seams.map((s) => {
     const ks: number[] = [];
     // Multiple layers sew to the same band point. Taking every third
@@ -119,7 +125,8 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     // Retain the lounge neckline samples on both lips. Every third
     // stitch would bridge the newly rounded shoulder junction.
     const neck = s.join === 'collar' && s.evenStitches;
-    const keep = pleatedBand || neck || isFine(s.a) || isFine(s.b) ? 1 : KEEP;
+    const crown = fineCap && s.join === 'armhole' && unmirrored(s.b) === 'topsleeve';
+    const keep = s.join === 'garter' || (plan.fallBelowKnee && s.join === 'fastening') || crown || pleatedBand || neck || isFine(s.a) || isFine(s.b) ? 1 : KEEP;
     // Counted afresh from each balance mark, so a mark is always a stitch and the stitches
     // either side of it line up on both pieces as the marks do.
     const anchors = [0, ...(s.marks ?? []), s.pairs.length - 1];
@@ -141,7 +148,8 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     // Eased edges can have different sample counts. A skipped sample is
     // still on the seam. Keeping it as a free vertex would split one
     // lip between stitches and leave no edge for the pressed seam hinge.
-    if (s.join === 'armhole' || s.evenStitches) {
+    const foldedBand = s.join === 'waistband' && (pleats[s.b]?.length ?? 0) > 0;
+    if (!foldedBand && s.join !== 'dart' && s.join !== 'fastening') {
       for (const side of [0, 1] as const) {
         const panel = side === 0 ? ia : ib;
         const count = plan.panels[panel]!.points.length;
@@ -150,6 +158,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
           const ahead = (to - from + count) % count;
           const step = ahead < count / 2 ? 1 : -1;
           const span = Math.min(ahead, count - ahead);
+          // At the waist only fill single skipped samples. Longer jumps
+          // can cross a sewn dart whose outline must remain independent.
+          if (s.join === 'waistband' && span > 2) continue;
           for (let k = 1; k < span; k++) onSeam[panel]!.add((from + k * step + count) % count);
         }
       }
@@ -173,36 +184,52 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     }
   });
 
-  // Keep the free lapel corner between the notch and break even when
-  // outline thinning skips it. Mirror panels have no drafted indices.
-  for (const s of plan.seams) {
-    if (!plan.sleevePitch || s.join !== 'collar' || unmirrored(s.b) !== 'forepart') continue;
-    const pi = panels.indexOf(s.b);
+  // From the last gorge stitch the front runs backwards to the lapel
+  // tip and the collar runs forwards to its point. Keep sharp turns on
+  // those free edges even between samples. Long peaks extend over 3 in.
+  function keepPoint(label: string, start: number, step: number) {
+    const pi = panels.indexOf(label);
     const pts = flatPanels[pi]!;
-    const notch = pts[s.pairs.at(-1)![1]]!;
-    for (let k = 1; k < pts.length - 1; k++) {
-      const q = pts[k]!;
-      if (onSeam[pi]!.has(k) || dist(q, notch) > 2) continue;
-      const prev = pts[k - 1]!, next = pts[k + 1]!;
+    let length = 0;
+    for (let i = start; ; ) {
+      const k = (i + step + pts.length) % pts.length;
+      if (onSeam[pi]!.has(k)) return;
+      const prev = pts[i]!, q = pts[k]!, next = pts[(k + step + pts.length) % pts.length]!;
+      length += dist(prev, q);
+      if (length > 5) return;
       const dot = (q.x - prev.x) * (next.x - q.x) + (q.y - prev.y) * (next.y - q.y);
-      if (dot < 0.5 * dist(prev, q) * dist(next, q)) pinned[pi]!.add(k);
+      if (dot < 0.5 * dist(prev, q) * dist(next, q)) {
+        pinned[pi]!.add(k);
+        return;
+      }
+      i = k;
     }
+  }
+  for (const s of plan.seams) {
+    // Müller sews the gorge separately, starting at the notch.
+    if (s.join !== 'gorge' && s.join !== 'collar') continue;
+    if (!isCoatFront(s.b)) continue;
+    const [collar, front] = s.pairs[s.join === 'gorge' ? 0 : s.pairs.length - 1]!;
+    keepPoint(s.b, front, -1);
+    if (unmirrored(s.a) !== 'collar stand') keepPoint(s.a, collar, 1);
   }
 
   // A body seam splits the scye, but is not a sleeve balance mark.
   // Walk the assembled body before placing the stitches on the sleeve.
-  if (plan.sleevePitch) {
+  if (plan.sleevePitch || fineCap || plan.walkUndersleeve) {
+    const upper = new Set(crownRuns(plan.seams));
     for (const [panel, sleeve] of panels.entries()) {
       const name = unmirrored(sleeve);
       if (name !== 'undersleeve' && name !== 'topsleeve') continue;
       const cap = name === 'topsleeve';
-      if (cap && plan.sleevePitch === 'B') {
-        // Walk each half to its original shoulder match. Leave one stitch
-        // plain either side of the shoulder. Build up ease from A and
-        // level it out over the upper front. Share the back ease down to B.
+      if (cap && !plan.sleevePitch && !fineCap) continue;
+      if (cap && plan.sleevePitch !== 'E') {
+        // Walk each upper run between its original matches. Apply the
+        // profile to its own excess, leaving lower runs below the pitches
+        // to the sewing plan (including Müller's side panel).
         plan.seams.forEach((run, si) => {
-          if (run.join !== 'armhole' || run.b !== sleeve) return;
-          const front = unmirrored(run.a) === 'forepart';
+          if (run.b !== sleeve || !upper.has(run)) return;
+          const front = isCoatFront(run.a);
           const body = flatPanels[panels.indexOf(run.a)]!;
           const pairs = chosen[si]!.map(k => run.pairs[k]!);
           if (pairs.length < 3) return;
@@ -211,20 +238,30 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
             walk.push(walk[i - 1]! + dist(body[pairs[i - 1]![0]]!, body[pairs[i]![0]]!));
           }
           const total = walk.at(-1)!;
-          const start = front ? 0 : walk[1]!;
-          const end = front ? walk.at(-2)! : total;
+          // Preserve the plain intervals of the coarser control in the
+          // refined control. The taper trial eases right up to the match.
+          const taper = plan.frontEase === 'fine-taper';
+          const stride = fineCap ? KEEP : 1;
+          const last = Math.floor((walk.length - 2) / stride) * stride;
+          const start = front || taper ? 0 : walk[stride]!;
+          const end = front && !taper ? walk[last]! : total;
           spreadEase(flatPanels[panel]!, pairs.map(pair => pair[1]), length =>
             walk.map(x => {
               const t = Math.max(0, Math.min(1, (x - start) / (end - start)));
               // Integrate a linearly increasing rate from 0.4 to 1.6.
               // This puts 65% of the rear ease in the half nearest B.
               const rearShare = plan.easeTowardB ? t * (0.4 + 0.6 * t) : t;
-              const share = front ? (plan.frontEase === 'toward-shoulder' ? t * t * t : frontCapEase(t)) : rearShare;
+              // Build continuously to the shoulder on the front, with
+              // a lighter start at A. The rear rate falls from 1.5 to
+              // 0.5 times its mean. Each integral ends at one.
+              const share = taper ? (front ? t*t*(0.3 + 0.7*t) : t*(1.5 - 0.5*t))
+                : front ? (plan.frontEase ? t * t * t : frontCapEase(t)) : rearShare;
               return (x + (length - total) * share) / length;
             }));
         });
         continue;
       }
+      if (!plan.sleevePitch && !plan.walkUndersleeve) continue;
       const indices: number[] = [], lengths: number[] = [];
       let junction = 0, pitch = 0;
       for (const piece of cap ? ['forepart', 'back'] : ['back', 'forepart']) {
@@ -298,8 +335,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     return [{ ia, ib, stitches }];
   });
 
+  const sampled = plan.seams.map((s, si) => chosen[si]!.map(k => s.pairs[k]!));
   plan.panels.forEach((panel, pi) => {
     const pts = flatPanels[pi]!;
+    if (unmirrored(panel.label) === 'garter') pts.forEach((_, i) => pinned[pi]!.add(i));
     for (const i of panel.ventEdge ?? []) pinned[pi]!.add(i);
     for (const i of panel.underlap ?? []) pinned[pi]!.add(i);
     // The comparison mesh preserves the stitch plan and roll sampling.
@@ -307,7 +346,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const comparison = outerSpacing === 'comparison';
     const coarse = panel.label.includes('collar') || pleats[panel.label]?.length ? 0.5
       : folds[panel.label]?.length ? 0.75 : 1;
-    const pitch = comparison ? coarse : outerSpacing;
+    // Keep the finer crown sampling local. The rest of the jacket,
+    // especially the folded collar, keeps the selected mesh spacing.
+    const pitch = comparison ? coarse : fineCap && unmirrored(panel.label) === 'topsleeve'
+      ? Math.min(outerSpacing, 0.375) : outerSpacing;
     const [spacing, keep] = isFine(panel.label) ? [Math.min(pitch, FINE_SPACING), 1] : [pitch, KEEP];
     const foldSpacing = comparison ? Math.min(spacing, 0.5) : spacing;
     const n = pts.length;
@@ -321,6 +363,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const outside = new Set<number>();
     for (const d of panel.darts) {
       if (d.apex !== undefined) pinned[pi]!.add(d.apex);
+      // Keep the V between the last two stitches. A triangle across it
+      // would hold the dart open at the tip.
+      if (plan.fallBelowKnee && (d.from + d.to) % 2 === 0) pinned[pi]!.add((d.from + d.to) / 2);
       if (d.omitTip) outside.add((d.from + d.to) / 2);
       for (let k = 1; d.from + k < d.to - k && dist(pts[d.from + k]!, pts[d.to - k]!) < 1e-4; k += 1) {
         bridge.add(d.from + k).add(d.to - k);
@@ -354,19 +399,35 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const lastK = order[order.length - 1];
     if (first !== undefined && lastK !== undefined && first !== lastK && !held(lastK) && dist(pts[first]!, pts[lastK]!) < MIN_OUTLINE_GAP * spacing) order.pop();
 
+    // LAB cuts both lips along the same straight line. Open a narrow gap
+    // for triangulation only, otherwise each stitch produces a twin on
+    // the opposite lip. Restore the drafted coordinates in the rest mesh.
+    const boundary = [...pts];
+    plan.seams.forEach((seam, si) => {
+      if (seam.join !== 'pocket' || seam.a !== panel.label || seam.b !== panel.label) return;
+      const pairs = sampled[si]!;
+      const a = pts[pairs[0]![0]]!, b = pts[pairs.at(-1)![0]]!;
+      const length = dist(a, b);
+      if (!length || !pairs.every(([, i]) => {
+        const p = pts[i]!;
+        return Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) < 1e-6 * length;
+      })) return;
+      for (const [i] of pairs) boundary[i] = { x: pts[i]!.x, y: pts[i]!.y + 0.01 };
+    });
+
     // An outline vertex lying on another stretch of the outline, a pocket's two lips meeting
     // at the mouth's inner end, gets a twin on that stretch, parted below like any pinch.
     const twins: [number, number][] = [];
     for (let a = 0; a < order.length; a += 1) {
       for (let s = 0; s < order.length; s += 1) {
         const t = (s + 1) % order.length;
-        const [p, q, r] = [pts[order[a]!]!, pts[order[s]!]!, pts[order[t]!]!];
+        const [p, q, r] = [boundary[order[a]!]!, boundary[order[s]!]!, boundary[order[t]!]!];
         if (dist(p, q) > 1e-4 && dist(p, r) > 1e-4 && distanceToSegment(p, q, r) < 1e-6) twins.push([s + 1, order[a]!]);
       }
     }
-    // A twin has no plan index: a negative one, which no seam names.
+    // Use negative ids for twins so they cannot collide with plan indices.
     for (const [at, i] of twins.sort((x, y) => y[0] - x[0])) order.splice(at, 0, -1 - i);
-    const outline = order.map((i) => ({ ...pts[i < 0 ? -1 - i : i]! }));
+    const outline = order.map((i) => ({ ...boundary[i < 0 ? -1 - i : i]! }));
     for (let a = 0; a < outline.length; a += 1) {
       for (let b = a + 1; b < outline.length; b += 1) {
         if (dist(outline[a]!, outline[b]!) < 1e-4) {
@@ -390,6 +451,32 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         }
       }
     }
+
+    // At a pocket mouth the twin splits one sewn edge. Split the
+    // opposite lip at the same fraction and stitch the two new points.
+    let nextIndex = n;
+    if (twins.length) plan.seams.forEach((s, si) => {
+      if (s.join !== 'pocket' || s.a !== panel.label || s.b !== panel.label) return;
+      const pairs = sampled[si]!;
+      for (let k = pairs.length - 1; k > 0; k--) {
+        const a = pairs[k - 1]!, b = pairs[k]!;
+        for (const side of [0, 1] as const) {
+          const from = order.indexOf(a[side]), to = order.indexOf(b[side]);
+          const mid = (from + to) / 2;
+          if (Math.abs(from - to) !== 2 || order[mid]! >= 0) continue;
+          const twin = order[mid]!;
+          const t = dist(outline[from]!, outline[mid]!) / dist(outline[from]!, outline[to]!);
+          const u = order.indexOf(a[1 - side]!), v = order.indexOf(b[1 - side]!);
+          if (Math.abs(u - v) !== 1) continue;
+          const index = nextIndex++;
+          const point = lerp(outline[u]!, outline[v]!, t);
+          order.splice(Math.max(u, v), 0, index);
+          outline.splice(Math.max(u, v), 0, point);
+          pairs.splice(k, 0, side === 0 ? [twin, index] : [index, twin]);
+          break;
+        }
+      }
+    });
 
     // Interior: creases, ties, then a hex grid clear of all of them.
     const pressedLines = creases[panel.label] ?? [];
@@ -454,6 +541,23 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       t.at.flatMap(([a, b]) => [...(t.a === panel.label ? [a] : []), ...(t.b === panel.label ? [b] : [])]),
     );
     const anchors = ventHeads.flatMap(head => head.ia === pi ? head.stitches : []);
+    // Sample the bend on both sides of a straight lapel break. Align
+    // stations so the longitudinal edges survive Delaunay triangulation.
+    if (isCoatFront(panel.label)) turned.forEach((axis, index) => {
+      if (axis.length !== 2) return;
+      const [a, b] = [axis[0]!, axis[1]!];
+      const step = ROW_PITCH / dist(a, b);
+      const dx = (a.y - b.y) * step, dy = (b.x - a.x) * step;
+      for (const p of lines[pressedLines.length + index]!) {
+        if (dist(a, p) > dist(a, b) * ROLL_END + foldSpacing) continue;
+        for (let j = 1; j <= ROW_COUNT; j++) {
+          const pair = [-j, j].map(k => ({ x: p.x + k * dx, y: p.y + k * dy }));
+          if (pair.some(q => !insidePolygon(outline, q) || distanceToPolygon(outline, q) < ROW_PITCH ||
+            ties.some(t => dist(flat(t), q) < ROW_PITCH))) break;
+          supports.push(...pair);
+        }
+      }
+    });
     const fixed: Point[] = [...lines.flat(), ...ties.map(flat), ...anchors.map(a => a.point), ...supports];
     // Starting at minX on both sides gives a different grid phase on
     // the two shoulders. Reflect the grid, keeping each panel's own cuts.
@@ -478,8 +582,23 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         grid.push(...extra);
       }
     }
+    // Halve the grid pitch in the upper sleeve near the crown. Keep
+    // the original grid beyond the band and avoid slivers at its edge.
+    if (fineCap && unmirrored(panel.label) === 'topsleeve') {
+      const crown = plan.seams.flatMap(s => s.join === 'armhole' && s.b === panel.label
+        ? s.pairs.map(([, v]) => pts[v]!) : []);
+      const near = (g: Point) => crown.some(p => dist(p, g) < 1.6);
+      const h = spacing / 2;
+      const outside = grid.filter(g => !near(g));
+      const extra = sample(h).filter(g => near(g) && distanceToPolygon(outline, g) > STAND_OFF * h &&
+        fixed.every(p => dist(p, g) > STAND_OFF * h) && outside.every(p => dist(p, g) > 0.8 * h));
+      grid.splice(0, grid.length, ...outside, ...extra);
+    }
     const interior = [...fixed, ...grid];
     const { vertices, vertexOf: outlineVertex, triangles, missingOutlineEdges } = triangulateInside(outline, interior);
+    order.forEach((i, k) => {
+      if (i >= 0 && i < n && boundary[i] !== pts[i]) vertices[outlineVertex[k]!] = pts[i]!;
+    });
     missing[panel.label] = missingOutlineEdges;
 
     const base = rest.length / 2;
@@ -514,8 +633,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   const seams: MeshSeam[] = plan.seams.map((s, si) => {
     const ia = panels.indexOf(s.a);
     const ib = panels.indexOf(s.b);
-    const pairs = chosen[si]!
-      .map((k) => s.pairs[k]!)
+    const pairs = sampled[si]!
       .map(([a, b]) => [vertexOf[ia]!.get(a)!, vertexOf[ib]!.get(b)!] as const)
       .filter(([a, b]) => a !== b);
     return { ...(s.construction && { construction: s.construction }), join: s.join, a: s.a, b: s.b, pairs, lengthA: s.lengthA * scale, lengthB: s.lengthB * scale };
@@ -557,6 +675,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         return [{ edge, underlap: lap.map(i => vertexOf[ib]!.get(i)!) }];
       }),
     }),
+    ...(plan.fallBelowKnee && { fallBelowKnee: plan.fallBelowKnee }),
     rest: Float64Array.from(rest),
     faces: Uint32Array.from(faces),
     panelOf: Uint16Array.from(panelOf),

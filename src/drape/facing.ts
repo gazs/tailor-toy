@@ -1,5 +1,7 @@
+import { CLOTH_INCHES } from './clothThickness';
 import { unmirrored } from '../draft/sewingPlan';
 import { apply, reflectAcross } from '../geom/mat';
+import { distanceToSegment } from '../geom/triangulate';
 import type { Point } from '../geom/types';
 import type { FacingCut } from './garments';
 import type { DrapeMesh } from './mesh';
@@ -10,41 +12,73 @@ export interface Facing {
    * sewn and turned, interior pad stitches share the same motion. */
   readonly source: number[];
   readonly faces: Uint32Array;
+  /** Three topcloth samples per roll stitch and the oriented edge of the fall. */
+  readonly roll?: readonly [fall: number, crown: number, stand: number, a: number, b: number][];
   readonly rim: [number, number][];
   readonly flat: Float32Array;
   readonly facingId: Float32Array;
   readonly shellFaces: Uint8Array;
+  /** Canvas between the shell and facing, inches per facing vertex. */
+  readonly interlining?: Float32Array;
 }
 
 /** Cut a matching layer using the shell's stitch nodes. Edges shared
  * by two triangles cancel, leaving just the perimeter to turn under. */
-function cutLayer(m: DrapeMesh, include: (v: number) => boolean): Facing {
+function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Array): Facing {
   const count = m.panelOf.length;
   const ids = new Map<number, number>();
-  const faces: number[] = [];
-  const boundary = new Map<number, [number, number]>();
+  const source: number[] = [], faces: number[] = [];
   const shellFaces = new Uint8Array(m.faces.length / 3);
+  const index = (v: number, part: number) => {
+    const key = part * count + v;
+    if (!ids.has(key)) ids.set(key, source.push(v) - 1);
+    return ids.get(key)!;
+  };
+  // A folded collar shares stitch positions but needs independent normals
+  // on each side of the roll. Averaging them can bury the cloth in the felt.
+  const fold = new Set<number>();
+  if (fall) for (const [a, b] of m.foldEdges) {
+    fold.add(a * count + b);
+    fold.add(b * count + a);
+  }
+  const edges: [number, number][] = [];
   for (let i = 0; i < m.faces.length; i += 3) {
     const a = m.faces[i]!, b = m.faces[i + 1]!, c = m.faces[i + 2]!;
     if (!include(a) || !include(b) || !include(c)) continue;
     shellFaces[i / 3] = 1;
+    const stand = fall && !(fall[a] && fall[b] && fall[c]) ? 1 : 0;
     for (let k = 0; k < 3; k++) {
       const v = m.faces[i + k]!, w = m.faces[i + (k + 1) % 3]!;
-      if (!ids.has(v)) ids.set(v, ids.size);
-      faces.push(ids.get(v)!);
-      if (!boundary.delete(w * count + v)) boundary.set(v * count + w, [v, w]);
+      faces.push(index(v, stand));
+      if (fall && !stand && fold.has(v * count + w)) edges.push([v, w]);
     }
   }
-  const source = [...ids.keys()];
+  const roll: [number, number, number, number, number][] = [];
+  const seen = new Set<number>();
+  for (const [v, w] of edges) {
+    const a = index(v, 0), b = index(w, 0);
+    const u = index(v, 1), t = index(w, 1);
+    const c = index(v, 2), d = index(w, 2);
+    faces.push(b, a, c, b, c, d, d, c, u, d, u, t);
+    if (!seen.has(v)) roll.push([a, c, u, a, b]);
+    if (!seen.has(w)) roll.push([b, d, t, a, b]);
+    seen.add(v);
+    seen.add(w);
+  }
+  const boundary = new Map<number, [number, number]>();
+  for (let i = 0; i < faces.length; i += 3) for (let j = 0; j < 3; j++) {
+    const a = faces[i + j]!, b = faces[i + (j + 1) % 3]!;
+    if (!boundary.delete(b * source.length + a)) boundary.set(a * source.length + b, [a, b]);
+  }
   const flat = new Float32Array(2 * source.length);
-  const rim = [...boundary.values()].map(([a, b]): [number, number] => [ids.get(a)!, ids.get(b)!]);
+  const rim = [...boundary.values()];
   // Distinguish overlapping lapels, but keep the topcollar continuous
   // across the centre seam of its two underlying panels.
   const facingId = Float32Array.from(source, (v) => {
     const panel = m.panels[m.panelOf[v]!]!;
     return panel.includes('collar') ? 3 : panel === unmirrored(panel) ? 1 : 2;
   });
-  return { source, facingId, faces: Uint32Array.from(faces), flat, shellFaces, rim };
+  return { source, roll, facingId, faces: Uint32Array.from(faces), flat, shellFaces, rim };
 }
 
 /** Both lapels cut separately from the fronts. Use the same triangulation
@@ -110,14 +144,14 @@ export function cutFacings(m: DrapeMesh, cut: FacingCut, roll: Float32Array, onC
   return facing;
 }
 
-/** Cut the turned fall, leaving the stand on the neck. The centre back
+/** Cut the topcloth continuously across the roll to the neckline. The centre back
  * of the collar sets the grain. Its free end meets the back at the nape. */
 export function cutTopcollar(m: DrapeMesh, faced: Uint8Array, cloth: Float32Array) {
   const piece = Object.keys(m.folds).find((label) => label.includes('collar') && label === unmirrored(label));
   if (!piece) return;
   const centre = m.seams.find((s) => s.a === piece && s.join === 'centreBackSeam');
   if (!centre || centre.pairs.length < 2) return;
-  const layer = cutLayer(m, (v) => !!faced[v] && unmirrored(m.panels[m.panelOf[v]!]!) === piece);
+  const layer = cutLayer(m, (v) => unmirrored(m.panels[m.panelOf[v]!]!) === piece, faced);
   const matches: ((p: Float32Array) => void)[] = [];
   const rest = m.rest;
   const at = (v: number) => ({ x: rest[2 * v]!, y: rest[2 * v + 1]! });
@@ -173,12 +207,28 @@ export function cutTopcollar(m: DrapeMesh, faced: Uint8Array, cloth: Float32Arra
       }
     });
   }
-  return { ...layer, piece, match: (p: Float32Array) => matches.forEach((apply) => apply(p)) };
+  // The topcloth turns under the perimeter before the felt begins.
+  // Interpolate distance in the paper pattern, independent of drape.
+  // The two halves join at centre back, with no return down that seam.
+  const cb = new Set(centre.pairs.flat());
+  const hem = layer.rim.map(([a,b]) => [layer.source[a]!, layer.source[b]!] as const)
+    .filter(([a,b]) => a !== b && !(cb.has(a) && cb.has(b)));
+  const returnWidth = 0.25; // estimated inches
+  const felt = new Float32Array(m.panelOf.length);
+  for (const v of new Set(layer.source)) {
+    const q = at(v);
+    let d = Infinity;
+    for (const [a,b] of hem) if (m.panelOf[a] === m.panelOf[v])
+      d = Math.min(d, distanceToSegment(q, at(a), at(b)));
+    // The material boundary in the cloth shader is 0.5.
+    felt[v] = Math.min(1, d / (2 * returnWidth));
+  }
+  return { ...layer, piece, felt, match: (p: Float32Array) => matches.forEach((apply) => apply(p)) };
 }
 
 /** The right side of the facing is opposite the shell's right side.
  * Offset by a cloth thickness and close the seam back to the shell. */
-export function withFacing(shell: Surface & { flat: Float32Array; insideOut: Uint8Array }, facing: Facing, colour: readonly number[], sew: boolean) {
+export function withFacing(shell: Surface & { flat: Float32Array; insideOut: Uint8Array }, facing: Facing, colour: readonly number[], sew: boolean, thickness = CLOTH_INCHES) {
   const n = shell.positions.length / 3, start = n + facing.source.length;
   // Turn the facing print down the rim. Interpolating to the shell's
   // unrelated grain crosses several stripes in a fraction of a millimetre.
@@ -218,8 +268,23 @@ export function withFacing(shell: Surface & { flat: Float32Array; insideOut: Uin
     };
     facing.source.forEach((v, i) => copy(v, n + i));
     vertexNormals(p.subarray(3 * n, 3 * start), facing.faces, normals);
+    // Bisect the two unit normals. Near a closed fold use the outward
+    // direction perpendicular to its edge, where the normals cancel.
+    for (const [i, crown, stand, a, b] of facing.roll ?? []) {
+      const unit = (v: number) => {
+        const x = normals[3*v]!, y = normals[3*v+1]!, z = normals[3*v+2]!;
+        const length = Math.hypot(x, y, z) || 1;
+        return [x / length, y / length, z / length] as const;
+      };
+      const [u, v, w] = unit(i), [r, s, t] = unit(stand);
+      const j = 3 * (n + a), k = 3 * (n + b);
+      const x = p[k]! - p[j]!, y = p[k+1]! - p[j+1]!, z = p[k+2]! - p[j+2]!;
+      const out = [y*w-z*v, z*u-x*w, x*v-y*u];
+      const closed = u*r + v*s + w*t < -0.85;
+      normals.set(closed ? out : [u+r, v+s, w+t], 3*crown);
+    }
     for (let k = 0; k < normals.length; k += 3) {
-      const h = (0.6 / 25.4) / (Math.hypot(normals[k]!, normals[k + 1]!, normals[k + 2]!) || 1);
+      const h = (thickness + (facing.interlining?.[k / 3] ?? 0)) / (Math.hypot(normals[k]!, normals[k + 1]!, normals[k + 2]!) || 1);
       for (let j = 0; j < 3; j++) p[3 * n + k + j] = p[3 * n + k + j]! + h * normals[k + j]!;
     }
     for (const [i, j] of edge) copy(facing.source[i]!, j);

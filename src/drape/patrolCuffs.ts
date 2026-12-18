@@ -1,0 +1,90 @@
+import type { DrapeMesh } from './mesh';
+
+// Diagram 71. Measure up from each sloping cuff edge in the flat cut.
+// Register the two halves at their sewn edges so the trim follows the
+// sleeve through folds, and use the same coordinates on the other arm.
+const height = 8;
+export function patrolCuffCoordinates(mesh: DrapeMesh, source: readonly number[], size: number) {
+  const { rest, seams, panels, panelOf } = mesh;
+  const uv = new Float32Array(3 * size);
+  const x = (v: number) => rest[2 * v]!;
+  const y = (v: number) => rest[2 * v + 1]!;
+  for (const side of ['', ' mirrored']) {
+    const seam = (join: 'forearmSeam' | 'hindarmSeam') =>
+      seams.find(s => s.join === join && s.a === 'topsleeve' + side)?.pairs;
+    const fore = seam('forearmSeam'), hind = seam('hindarmSeam');
+    if (!fore?.length || !hind?.length) continue;
+    for (const half of [0, 1] as const) {
+      const panel = panels.indexOf((half ? 'undersleeve' : 'topsleeve') + side);
+      const f = fore.at(-1)![half], h = hind.at(-1)![half];
+      const dx = x(h) - x(f), dy = y(h) - y(f);
+      const width = Math.hypot(dx, dy);
+      const above = (v: number) => ((y(v) - y(f)) * dx - (x(v) - x(f)) * dy) * Math.sign(dx) / width;
+      // Follow the curved forearm and hindarm instead of projecting the
+      // point onto a rectangle that would drift around the wrist.
+      const edge = (pairs: typeof fore) => {
+        const row = pairs.map(pair => pair[half]).reverse();
+        return (d: number) => {
+          const i = row.findIndex(v => above(v) >= d);
+          if (i <= 0) return x(row[0]!);
+          const a = row[i - 1]!, b = row[i]!;
+          return x(a) + (x(b) - x(a)) * (d - above(a)) / (above(b) - above(a));
+        };
+      };
+      const front = edge(fore), back = edge(hind);
+      source.forEach((v, i) => {
+        if (panelOf[v] !== panel) return;
+        const d = above(v);
+        const left = front(Math.min(height, d)), right = back(Math.min(height, d));
+        uv[3*i] = Math.max(0, Math.min(1, (x(v) - left) / (right - left)));
+        uv[3*i+1] = Math.max(0.1, 1 - d / height);
+        uv[3*i+2] = half ? -1 : 1;
+      });
+    }
+  }
+  return uv;
+}
+
+// Use the same fabric modulation as the pocket welts. The first half
+// carries the mitre on the outer arm, the return is straight underneath.
+export function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: number) {
+  const atlas = document.createElement('canvas');
+  const resolution = 64, width = 6.5, rise = 2.5;
+  atlas.width = 2 * width * resolution;
+  atlas.height = height * resolution;
+  const ctx = atlas.getContext('2d')!;
+  ctx.scale(resolution, resolution);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 2 * width, height);
+  const edge = new Path2D();
+  edge.moveTo(-1, height - rise);
+  edge.lineTo(0, height - rise);
+  edge.bezierCurveTo(1.3, height - rise, 2.65, 3.55, 3.12, height - 6);
+  edge.lineTo(3.38, height - 6);
+  edge.bezierCurveTo(3.85, 3.55, 5.2, height - rise, width, height - rise);
+  edge.lineTo(2 * width + 1, height - rise);
+  const cuff = new Path2D(edge);
+  cuff.lineTo(2 * width + 1, height + 1);
+  cuff.lineTo(-1, height + 1);
+  cuff.closePath();
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = resolution * 0.1;
+  ctx.shadowOffsetY = -resolution * 0.08;
+  ctx.fillStyle = '#898989';
+  ctx.fill(cuff);
+  ctx.shadowColor = 'transparent';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#393939';
+  ctx.lineWidth = 0.085;
+  ctx.stroke(edge);
+  ctx.translate(0, 0.07);
+  ctx.strokeStyle = '#bcbcbc';
+  ctx.lineWidth = 0.06;
+  ctx.stroke(edge);
+  ctx.translate(0, 0.1);
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 0.025;
+  ctx.setLineDash([0.08, 0.045]);
+  ctx.stroke(edge);
+  return { atlas, uv: patrolCuffCoordinates(mesh, source, size) };
+}

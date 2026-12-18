@@ -1,4 +1,4 @@
-import { clothChoices } from './fabrics';
+import { clothChoices, LINING_RGB } from './fabrics';
 import { fabricPNG, SWATCH_INCHES } from './fabricTile';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { rgb, vertexNormals, type Surface, type Fabric } from './glView';
@@ -87,7 +87,7 @@ export function drapeUSDZ(layers: SnapshotLayer[]): Blob {
       if (!triangles) continue;
       for (let i = 0; i < triangles.length; i += 3) {
         const a = triangles[i]!, b = triangles[i+1]!, c = triangles[i+2]!;
-        const colour = solid ?? colours.subarray(3*a, 3*a+3).join(',');
+        const colour = surface.tailoring?.[a] === 2 ? 'lining' : solid ?? colours.subarray(3*a, 3*a+3).join(',');
         let group = groups.get(colour);
         if (!group) groups.set(colour, group = []);
         // The viewer treats the back face as the outside of an unturned
@@ -101,7 +101,8 @@ export function drapeUSDZ(layers: SnapshotLayer[]): Blob {
     // neither travel in the file nor affect the bounds Quick Look uses.
     for (const [colour, triangles] of groups) {
       const { flat } = surface;
-      const selected = flat && fabric && clothChoices.find(([, cloth]) => cloth === fabric)?.[0];
+      const isLining = colour === 'lining';
+      const selected = !isLining && flat && fabric && clothChoices.find(([, cloth]) => cloth === fabric)?.[0];
       if (selected) garments.push({ part: parts.length, selected });
       const uv: string[] = [];
       const indices = new Map<number, number>();
@@ -141,13 +142,13 @@ export function drapeUSDZ(layers: SnapshotLayer[]): Blob {
         }
       }
       const id = parts.length;
-      const gloss = surface.gloss?.[triangles[0]!] ?? 0;
+      const gloss = isLining ? 0.55 : surface.gloss?.[triangles[0]!] ?? 0;
       const solidMaterial = selected ? '' : `
     def Material "Material${id}" {
         token outputs:surface.connect = </Drape/Material${id}/Shader.outputs:surface>
         def Shader "Shader" {
             uniform token info:id = "UsdPreviewSurface"
-            color3f inputs:diffuseColor = (${colour.split(',').map(Number).map(linear)})
+            color3f inputs:diffuseColor = (${(isLining ? LINING_RGB : colour.split(',').map(Number)).map(linear)})
             float inputs:roughness = ${gloss ? (1 - gloss).toFixed(2) : 0.78}
             token outputs:surface
         }

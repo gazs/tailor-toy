@@ -117,7 +117,7 @@ function darts(p: WestEndPoints): FoldSpec<WestEndPointId>[] {
  * and Diagram 15's figures — see `westEndLounge.ts#POCKET_MOUTH_LENGTH` — and all of it
  * is on the open list.
  */
-function pocket(p: WestEndPoints): readonly (readonly [Point, Point])[] {
+export function pocket(p: WestEndPoints): readonly (readonly [Point, Point])[] {
   return flapRun(pocketMouth(p), POCKET_FLAP);
 }
 

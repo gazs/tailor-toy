@@ -1,18 +1,19 @@
 /**
- * Every committed landmark file names a draft the picker can load points for — the
+ * Every local landmark file names a draft the picker can load points for — the
  * file's `draft` key is a registered module's key or one of `LANDMARK_ALIASES`.
  */
 
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { draftPoints } from '../../scripts/dumpPoints';
 
-const FILES = execFileSync('git', ['ls-files', 'docs/sources'], { encoding: 'utf8' })
-  .split('\n')
-  .filter((f) => /landmarks[^/]*\.json$/.test(f));
+// Reference extracts are local in the public checkout. Include all available
+// landmark files, even when the corresponding scans are ignored by Git.
+const FILES = readdirSync('docs/sources', { recursive: true, encoding: 'utf8' })
+  .filter(f => /landmarks[^/]*\.json$/.test(f))
+  .map(f => 'docs/sources/' + f);
 
-describe('committed landmark files', () => {
+describe('local landmark files', () => {
   it('are found', () => expect(FILES.length).toBeGreaterThan(0));
 
   it.each(FILES)('%s names a registered draft', (file) => {

@@ -1,4 +1,6 @@
-import { MTOC_ROWS } from '../draft/sizeCharts';
+import { CPG_CORPULENT_BODY } from '../draft/measures';
+import { LADIES_JACKET_EXAMPLE_MEASURES } from '../draft/mtoc2/ladiesMeasures';
+import { cpgChestForSeat, ladiesProportions, MTOC_ROWS } from '../draft/sizeCharts';
 import type { SeamTuning } from '../draft/figures';
 import { proportionsForChest } from '../draft/proportions';
 import { CM_PER_IN as CM } from '../units';
@@ -10,6 +12,7 @@ import {
   hull,
   perimeter,
   withShoulderPads,
+  type DraftFigure,
   type Form,
   type FormSettings,
   type Level,
@@ -54,7 +57,16 @@ export const figureFields = {
 } as const;
 export type FigureKey = keyof typeof figureFields;
 type FigureValues = Record<FigureKey, number>;
-export type FigureInput = Partial<FigureValues> & { chart?: 'mtoc' | undefined };
+export type FigureInput = Partial<FigureValues> & { chart?: 'mtoc' | DraftFigure | undefined };
+
+export function figureTitle(chart: FigureInput['chart']) {
+  switch (chart) {
+    case 'women': return 'Women’s · 36″ bust';
+    case 'corpulent': return 'Corpulent · 48″ waist';
+    case 'mtoc': return 'MTOC · 36″';
+    default: return 'Standard';
+  }
+}
 
 // The MTOC jacket balances at 2″ forward of the original form. Slider
 // values are relative to that stance. Saved v1 figures use absolute inches.
@@ -76,7 +88,28 @@ function smooth(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-export function figureValues({ chart: source, ...input }: FigureInput): FigureValues {
+// The stand follows Vol. II p. 145 even where Green's individual cut
+// differs (15½″ back length on p. 131). Keep shape controls separate.
+function draftDefaults(source: FigureInput['chart'], overrides: FigureInput): FigureInput {
+  if (source === 'women') {
+    const chest = overrides.chest ?? LADIES_JACKET_EXAMPLE_MEASURES.bust;
+    const proportions = ladiesProportions(chest);
+    return { chest, ...proportions, height: 65, chestDepth: -1.25, neck: 13,
+      scyeDepth: 8, shoulderWidth: -0.5, acrossChest: 6.75,
+      thigh: 20.9 * proportions.seat / 38, seatShape: -0.5 };
+  }
+  if (source === 'corpulent') {
+    // CPG p. 12 supplies the column by seat. Diagram 2 supplies the
+    // exceptional waist and both leg lengths. Braces sit 2″ below the top.
+    const { waist, seat, sideseam, leg } = CPG_CORPULENT_BODY;
+    return { chest: cpgChestForSeat(overrides.seat ?? seat), waist, seat,
+      outsideLeg: sideseam - 2, insideLeg: leg, abdomen: 1.5 };
+  }
+  return {};
+}
+
+export function figureValues({ chart: source, ...overrides }: FigureInput): FigureValues {
+  const input = { ...draftDefaults(source, overrides), ...overrides };
   const chest = input.chest ?? 36;
   const chart = proportionsForChest(
     chest,
@@ -339,7 +372,7 @@ export function customFigure(input: FigureInput) {
   // in place so that the control does not double as a posture adjustment.
   const chestZ = section(chest).map(([, z]) => z);
   const depthChange = m.chestDepth / (Math.max(...chestZ) - Math.min(...chestZ));
-  const ribWidth = depthChange ? fit(chest, m.chest, bust + depthChange) - bust : 0;
+  let ribWidth = depthChange ? fit(chest, m.chest, bust + depthChange) - bust : 0;
   const ribShift = -Math.min(...chestZ) * depthChange;
   const pivot = base.centres(blade)[0]!.z;
   const frontWeight = (z: number) => smooth(0.5 + (z - pivot) / 4);
@@ -398,7 +431,9 @@ export function customFigure(input: FigureInput) {
     let i = 0;
     while (i < knots.length - 2 && y > knots[i + 1]!) i++;
     const t = clamp((y - knots[i]!) / (knots[i + 1]! - knots[i]!));
-    const at = (v: number[]) => mix(v[i]!, v[i + 1]!, t);
+    // Round the abdomen into the seat and ribs without a ridge at the belt.
+    const blend = input.chart === 'corpulent' && y >= seatLine && y <= chest ? smooth(t) : t;
+    const at = (v: number[]) => mix(v[i]!, v[i + 1]!, blend);
     const centre = base.centres(y).at(-1)!;
     const upper = smooth((y - chest) / (blade - chest)) * smooth((nape - y) / (nape - blade));
     const spine = smooth((y - waist) / (nape - waist));
@@ -410,6 +445,11 @@ export function customFigure(input: FigureInput) {
     const lumbarArc = input.chart === 'mtoc' && y > waist && y < chest
       ? (1 / CM) * (m.naturalWaist / 16.5) * Math.sin(Math.PI * (y - waist) / (chest - waist)) ** 2
       : 0;
+    // The source buttocks project another 5.5 mm below the MTOC tape.
+    // Taper depth from the front, keeping the tape and fork fixed. An
+    // 8 mm reduction at mid-rise lets the back recede into the thighs.
+    const below = tailored ? clamp((seatLine - y) / (seatLine - fork)) : 0;
+    const trim = (0.8 / CM) * (m.seat / 38) * 4 * below * (1 - below) / tailoredSeat.depth;
     const shift =
       lumbarArc +
       ribShift * ribs +
@@ -419,6 +459,7 @@ export function customFigure(input: FigureInput) {
       rounding(y) -
       rear * seatFront * (seatDepth - seatScale) +
       rear * seatOffset +
+      trim * seatFront +
       lower * (lumbar + m.abdomen / 2);
     const dx = m.bow * smooth((y - 9) / (knee - 9)) * smooth((fork - y) / (fork - knee));
     // Carry the width up to the underarm, then taper it away before
@@ -430,7 +471,7 @@ export function customFigure(input: FigureInput) {
       ? 0.025 * hip * Math.sin(Math.PI * Math.sqrt((seatLine - y) / (seatLine - fork))) ** 2
       : 0;
     const sx = at(anchor) + ribWidth * widthWeight - underSeat,
-      sz = at(depths) + depthChange * ribs;
+      sz = at(depths) + depthChange * ribs - trim;
     const legScale = y < fork ? at(legScales) : sx;
     // Keep each leg's medial edge away from the other as girth changes.
     const span = y < fork ? mix(1, hip, smooth((y - 9) / (fork - 9))) : sx;
@@ -481,6 +522,14 @@ export function customFigure(input: FigureInput) {
     return m.rearWidth * smooth(t / 0.4) * smooth((1 - t) / rearTaper) *
       smooth((0.65 - dz / unit) / 2.8) * smooth((x - 3 * unit) / (2.8 * unit + m.rearWidth));
   }
+  // Two rounded prominences on the front only. Fade into the rib cage
+  // below the bust and into the fixed half-chest tape above it.
+  const women = input.chart === 'women';
+  function bustProjection(x: number, h: number) {
+    const u = (Math.abs(x) / unit - 3.2) / 3.65;
+    const v = (h - chest) / (h < chest ? 4 : blade - chest);
+    return 1.7 * unit * Math.max(0, 1 - u * u - v * v) ** 2;
+  }
   function distance({ x, y, z }: Vec3) {
     const h = source(y),
       r = index(h),
@@ -498,7 +547,9 @@ export function customFigure(input: FigureInput) {
         smooth((h - blade) / ((shoulderSpan + drop) * 0.75)) *
         smooth((neck - h) / 2)
       : 0;
-    const localZ = (z - mix(a[2]!, b[2]!, t) - tip * m.shoulderPitch) / sz;
+    let localZ = (z - mix(a[2]!, b[2]!, t) - tip * m.shoulderPitch) / sz;
+    if (women && h > chest - 4 && h < blade && localZ > 0)
+      localZ -= bustProjection(x, h) * smooth(localZ / 4) / sz;
     const sx = mix(a[0]!, b[0]!, t) + mix(a[3]!, b[3]!, t) * (upperWidth(localZ) - bust);
     const lateral = mix(a[4]!, b[4]!, t);
     if (m.rearWidth) x -= Math.sign(x) * rearShift(Math.abs(x), h, z - mix(a[6]!, b[6]!, t));
@@ -519,6 +570,14 @@ export function customFigure(input: FigureInput) {
     return base.distance({ x: localX, y: h - lift, z: backZ }) * Math.sqrt(sx * sz);
   }
   const surface = { centres, distance };
+  // Fit the tape over both bust points, bridging the centre hollow.
+  if (women) {
+    for (let i = 0; i < 4; i++) {
+      const measured = perimeter(ring(surface, height(chest), 240), true);
+      ribWidth += (m.chest - measured) / (4 * L.chest.a);
+      rebuild();
+    }
+  }
   // Plumb line at the blades, then solve the curved back length. Moving
   // the waist in z does not change its tape circumference.
   const rearAt = (h: number) => Math.min(...ring(surface, height(h), 80).map((p) => p[1]));
@@ -637,6 +696,12 @@ export function customFigure(input: FigureInput) {
       out[i] = baseX + side * (shift! + move * m.shoulderWidth);
       out[i + 1] = height(h);
       out[i + 2] = z * sz! + dz! + move * m.shoulderPitch - bladeShift(x, z, h) - backFill(x, z, h);
+      if (women && h > chest - 4 && h < blade && z > 0) {
+        const projection = bustProjection(baseX, h);
+        let shiftZ = 0;
+        for (let j = 0; j < 8; j++) shiftZ = projection * smooth((z + shiftZ / sz!) / 4);
+        out[i + 2] = out[i + 2]! + shiftZ;
+      }
       if (m.rearWidth && h > chest && h < blade) {
         // Invert the same monotone map for the live bare surface.
         const u = Math.abs(out[i]!);
@@ -698,8 +763,15 @@ export function mtocStandard() {
   return (bookFigure ??= customFigure({ chart: 'mtoc', chest: 36 }));
 }
 
+const draftFigures = new Map<DraftFigure, ReturnType<typeof customFigure>>();
+export function draftFigure(chart: DraftFigure) {
+  if (!draftFigures.has(chart)) draftFigures.set(chart, customFigure({ chart }));
+  return draftFigures.get(chart)!;
+}
+
 export function formFromSettings(settings: FormSettings, tuning?: SeamTuning): Form {
   if (settings === 'plain') return formForHim();
+  if (typeof settings === 'string') return draftFigure(settings).form;
   if ('pads' in settings)
     return settings.chart === 'mtoc'
       ? dressFigure(mtocStandard().form, settings)

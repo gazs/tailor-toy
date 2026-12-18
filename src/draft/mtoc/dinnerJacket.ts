@@ -99,15 +99,14 @@ import { JACKET_POINTS, STEP, type JacketPointId } from './loungeJacket';
 import type { DraftCtx as GenericDraftCtx, DraftPoints as GenericDraftPoints, PointDef as GenericPointDef } from '../engine';
 
 /**
- * The lounge's ids, less four this draft does not have, plus three of its own.
+ * The lounge's ids, less five this draft does not have, plus three of its own.
  *
  * - **25** is dropped because this page measures the shoulder to 26 itself and neither
  *   names nor draws 25;
  * - **H** is dropped with the square that guides the lounge's gorge — this page places
  *   the gorge's far end outright, at L;
- * - **LN**, the lounge's notch, becomes **L**, which the book names;
- * - **FW**, the lounge's front edge at the waist, is 41 here: this front's button *is* at
- *   the waist and the book gives its distance out, so FW would be 41 twice over.
+ * - **LN** and **NP**, the lounge’s gorge end and notch, give way to **L** at the peak’s notch;
+ * - **FW** is omitted. The break at 41 is ¾in above the waist and the link fastens at 30.
  *
  * Added: **L**, the gorge's end and the foot of the lapel; **W**, the higher end the book
  * offers the under-arm dart; **P**, where that dart is cut through to the bottom edge if

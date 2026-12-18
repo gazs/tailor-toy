@@ -9,7 +9,7 @@ import type { Annotation } from '../../model/types';
 import type { Path, Point } from '../../geom/types';
 import { at } from '../bookGeometry';
 import { flatten } from '../../geom/path';
-import { figureIn } from '../figures';
+import { figureIn, type SeamTuning } from '../figures';
 import { patchRun } from '../pockets';
 import {
   BREAST_POCKET,
@@ -106,7 +106,7 @@ function flap(left: Point, right: Point, deep: number): Pair[] {
   return [[left, right], [right, low(right)], ...chain([...scallop(right, mid), ...scallop(mid, left).slice(1)]), [low(left), left]];
 }
 
-export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Record<string, Path>>): Annotation[] {
+export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Record<string, Path>>, t?: SeamTuning): Annotation[] {
   const folds: FoldSpec<No1DressPointId>[] = [];
   const markings: Pair[] = [];
 
@@ -124,7 +124,7 @@ export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Reco
   // corners rounded, a button on the flap's point.
   const bp = BREAST_POCKET;
   const bTop = p['BPT'].y;
-  const bw = figureIn(NO1_DRESS_STYLE_FIGURES, 'breastPocketWidth', undefined);
+  const bw = figureIn(NO1_DRESS_STYLE_FIGURES, 'breastPocketWidth', t);
   const bL = at(p['BPT'].x - bw / 2, bTop);
   const bR = at(p['BPT'].x + bw / 2, bTop);
   markings.push(

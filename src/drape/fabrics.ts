@@ -4,24 +4,44 @@ import type { Fabric } from './glView';
  * What the cloth is shown as: each panel its own colour, to tell the seams apart, or a colour and
  * stripe. Stripes run up the draft. Looks only: the cloth hangs as `controls` say.
  */
+export const LINING_RGB = [0.23, 0.21, 0.23] as const;
+
+export function liningBack(key: string, panel: string): boolean {
+  return key.includes('-waistcoat') && (panel === 'back' || panel === 'back mirrored');
+}
+
+// Diagram 71 specifies self cloth on the exposed face of the stand.
+export function feltUndercollar(key: string, panel: string): boolean {
+  return key !== 'mtoc2-no1-dress-jacket' && panel.includes('collar');
+}
+
+export const WINDOWPANE_REPEAT = 3;
+
 export const FABRICS: Record<string, { readonly name: string; readonly fabric?: Fabric }> = {
   draft: { name: 'Draft · points and guides', fabric: { colour: '#fff5da', finish: 'draft' } },
   panels: { name: 'Each panel its own colour' },
   poplin: { name: 'Pale blue poplin', fabric: { colour: '#b4cee4' } },
   navy: { name: 'Navy', fabric: { colour: '#2b3550' } },
+  tweed: { name: 'Olive herringbone tweed', fabric: { colour: '#817653', finish: 'tweed' } },
   flannel: { name: 'Mid-grey', fabric: { colour: '#8a8984', finish: 'flannel' } },
   dinner: { name: 'Dinner suit', fabric: { colour: '#222328', finish: 'barathea' } },
+  boating: { name: 'Boating stripe · navy, claret & cream', fabric: {
+    colour: '#192c49',
+    lines: { colour: '#f4e6c8', every: 1.5, width: 0.75, centre: { colour: '#96263e', width: 0.5 } },
+  } },
   chalk: { name: 'Navy, chalk stripe ¾in', fabric: { colour: '#2b3550', lines: { colour: '#bdb9b0', every: 0.75, width: 1 / 16 } } },
   pinstripe: { name: 'Charcoal, pinstripe ½in', fabric: { colour: '#3c3d41', lines: { colour: '#d4d4d4', every: 0.5, width: 1 / 32 } } },
-  windowpane: { name: 'Grey, windowpane 3in', fabric: { colour: '#7e7d79', lines: { colour: '#34466b', every: 3, width: 1 / 8, across: true } } },
+  windowpane: { name: 'Grey, windowpane 3in', fabric: { colour: '#7e7d79', lines: { colour: '#34466b', every: WINDOWPANE_REPEAT, width: 1 / 8, across: true } } },
 };
 
 // USD variant names are identifiers. Quick Look uses them as picker labels.
 export const clothChoices = [
   ['Poplin', FABRICS.poplin!.fabric!],
   ['Navy', FABRICS.navy!.fabric!],
+  ['Tweed', FABRICS.tweed!.fabric!],
   ['Flannel', FABRICS.flannel!.fabric!],
   ['Barathea', FABRICS.dinner!.fabric!],
+  ['BoatingStripe', FABRICS.boating!.fabric!],
   ['ChalkStripe', FABRICS.chalk!.fabric!],
   ['Pinstripe', FABRICS.pinstripe!.fabric!],
   ['Windowpane', FABRICS.windowpane!.fabric!],

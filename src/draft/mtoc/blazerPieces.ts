@@ -114,7 +114,7 @@ export function draftBlazerPieces(
       makePiece(flipOutline(cutLine(forepart)), { label: 'forepart' }),
     ],
     rings: { back: flipRing(back), forepart: flipRing(forepart) },
-    annotations: [...draftBlazerAnnotations(points), ...lapelFoldedOver(lapel)],
+    annotations: [...draftBlazerAnnotations(points, t), ...lapelFoldedOver(lapel)],
     points,
     edges,
     lapel,

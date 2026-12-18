@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { formForHim } from '../../src/drape/body';
 import { IN } from '../../src/drape/dress';
-import { insideCoatSleeves, shirtUnderJacket } from '../../src/drape/underJacket';
+import { insideCoatSleeves, shirtUnderJacket, trousersUnderJacket } from '../../src/drape/underJacket';
 import { threadSleeves } from '../../src/drape/layers';
 
 it('takes up air over the back, retaining the collar and tails and the original drape', () => {
@@ -67,4 +67,23 @@ it('takes up a loose shirt back below the waist only when untucked, releasing th
   const gap = form.distance({ x: x!, y: y!, z: z! });
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThan(0.5);
+});
+
+it('lets the waist yield under a coat without moving the legs or the original trouser drape', () => {
+  const form = formForHim();
+  const { waist, fork } = form.levels;
+  const positions = Float32Array.from([
+    0, waist.y, waist.z - waist.b - 1,
+    2, fork.y - 2, -4,
+  ], x => x * IN);
+  const original = positions.slice();
+  const shell = { positions, faces: new Uint32Array() };
+  const fit = trousersUnderJacket(shell, form);
+  expect(positions).toEqual(original);
+  expect(fit.bridgeLegs).toBe(true);
+  expect(fit.positions.slice(3)).toEqual(original.slice(3));
+  expect(fit.positions[1]).toBe(original[1]);
+  const gap = (p: Float32Array) => form.distance({ x: p[0]! / IN, y: p[1]! / IN, z: p[2]! / IN });
+  expect(gap(fit.positions)).toBeGreaterThan(0);
+  expect(gap(fit.positions)).toBeLessThan(gap(original));
 });

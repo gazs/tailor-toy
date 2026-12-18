@@ -35,9 +35,7 @@
  *
  * Two other things are this draft's own and worth naming up front:
  *
- * - **The bottom is a seam, not a hem.** It is set into the garter (Section B),
- *   so `BOTTOM` carries the section's ¼in rather than `TROUSER_ALLOWANCES.hem`'s
- *   nothing. The book does not say; see the source README's question list.
+ * - The bottom is drawn net where the darts close into the garter.
  * - **Four pieces.** The waistband and the garter are drafted, because the book
  *   drafts them — Sections A and B — exactly as Diagram 3's band is.
  *
@@ -50,7 +48,6 @@ import { bbox, reverseRun } from '../../geom/path';
 import type { Path, Point, Segment } from '../../geom/types';
 import { dist, normalize, scale, sub } from '../../geom/vec';
 import { makePiece } from '../../model/scene';
-import { SEAM_ALLOWANCE } from '../measures';
 import { cutLine, TROUSER_ALLOWANCES, type AllowedRing } from '../allowances';
 import { buildRun, runFrom, type SeamRun } from '../seams';
 import { joinSides, sewnFlat, type JoinEdges } from '../joins';
@@ -58,6 +55,7 @@ import { crossingDirections, TOPSIDE_WAIST_GIVE_DEG } from '../waistline';
 import {
   copy,
   withCuts,
+  netDartedEdge,
   FLIP,
   flipOutline,
   flipRing,
@@ -86,18 +84,6 @@ import {
 export type DraftedSeams = DraftedSeamsOf<PlusFoursPointId>;
 export type DraftedPieces = DraftedPiecesOf<PlusFoursPointId>;
 export type SideSeamRuns = SideSeamRunsOf<PlusFoursPointId>;
-
-/**
- * What the bottom carries.
- *
- * **A seam, because the bottom is a seam.** The leg is gathered into the garter,
- * so this edge is stitched to another piece rather than turned under — which is
- * why `TROUSER_ALLOWANCES.hem`'s nothing is the wrong default here. Diagram 8
- * states no figure; the ¼in is the one Diagram 2 states for its whole draft
- * ("allowance has been made for ¼″ seams throughout this draft") and the tailor's
- * own rule of thumb for a seam. **A judgement call**, listed in the source README.
- */
-const BOTTOM = SEAM_ALLOWANCE;
 
 /**
  * Plumb — straight down. The direction both seams run at the small, off the two
@@ -402,7 +388,7 @@ function topsideOutline(p: PlusFoursPoints, seams: DraftedSeams, seatSeam: Path)
       // The bottom, with the three cuts taken out of it. NET where the V's go: a
       // cut is not an edge of the piece, it is cloth taken out of the middle of
       // one, so insetting it would draw a sewing line round the sewing line.
-      { segments: cutBottom(p, seams['topside bottom']!, '13').segments, by: BOTTOM },
+      ...netDartedEdge(cutBottom(p, seams['topside bottom']!, '13')),
       { segments: seams['topside inseam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
       // 3 -> 7 -> 6 -> 4: the front, half of the master seat-seam curve.
       { segments: seatSeam.segments, by: TROUSER_ALLOWANCES.rise },
@@ -421,15 +407,18 @@ function undersideOutline(
   sides: SideSeamRuns,
   seatSeam: Path,
 ): AllowedRing {
+  const waist = undersideWaistEdge(p, sides).segments;
   return {
     start: copy(p['23s']),
     stretches: [
       // The dart is NET, and not because a dart is sewn net: it is not an edge of
       // the piece at all. Insetting it would draw a sewing line round a shape that
       // is already the sewing line. Same treatment as Diagram 3's.
-      { segments: undersideWaistEdge(p, sides).segments, by: TROUSER_ALLOWANCES.waist },
+      { segments: waist.slice(0, 1), by: TROUSER_ALLOWANCES.waist },
+      { segments: waist.slice(1, 3), by: 0 },
+      { segments: waist.slice(3), by: TROUSER_ALLOWANCES.waist },
       { segments: seams['underside side seam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
-      { segments: cutBottom(p, seams['underside bottom']!, '28').segments, by: BOTTOM },
+      ...netDartedEdge(cutBottom(p, seams['underside bottom']!, '28')),
       { segments: seams['underside inseam']!.segments, by: TROUSER_ALLOWANCES.longSeam },
       // 3x -> 20 -> 22 -> 23s: the seat seam, the other half of the master curve.
       { segments: reverseRun(seatSeam).segments, by: TROUSER_ALLOWANCES.rise },
@@ -580,7 +569,7 @@ export const {
  * The optional front extension — *"an extension of 2¼″ is shown by the dash lines:
  * this is sometimes adopted"* — is left off, being the book's own option.
  */
-function waistband(p: PlusFoursPoints): Path {
+export function waistband(p: PlusFoursPoints): Path {
   const { arrivalAt5 } = bandEndGeometry(p['wb0'], p['wb1']);
   const span = dist(p['wb4'], p['wb5']);
   const farEdge = fitThrough([copy(p['wb4']), copy(p['wb5'])], {
@@ -616,7 +605,7 @@ function waistband(p: PlusFoursPoints): Path {
  * 2. the **tab**, 1½in of parallel;
  * 3. a **gable**, ½in to a point on the centre line.
  */
-function garter(p: PlusFoursPoints): Path {
+export function garter(p: PlusFoursPoints): Path {
   const along = normalize(sub(p['g1'], p['g2']));
 
   // ONE edge is drawn, and the other is its exact mirror in the strip's centre line

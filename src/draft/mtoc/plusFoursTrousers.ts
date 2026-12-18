@@ -371,7 +371,7 @@ export const PLUS_FOURS_POINTS: readonly PointDef[] = [
     book: 'Square down from 1 to locate 8 and 9. 8 from 1 is ½ leg measure.',
     reading:
       'Down the leg centre by half the leg: **the small — the line the garter buttons on**, and the reason the fraction is a half. Ch IV\'s guide to the proportionate figure puts the knee "2″ less than half length of leg" from the fork and the small "2″ to 2½″ below knee", so ½ leg lands on the small, and the leg\'s width here is taken from the **small measure** rather than from a knee. Diagram 2\'s **17** is the knee line, two inches higher; this draft has no knee line at all, because it needs none. **And this fraction stands in for a measure the book expects the cutter to take**: Ch VII\'s plus-fours section (p. 42) says the usual way is to proceed as for trousers *"with the addition of a measure from fork to small on the inside leg"*, and the sibling Riding Breeches draft offers both routes in the same breath — *"12 from 11 is ½ leg less 2″ (or length taken to knee)"*. Diagram 8 gives only the proportional one, so that is what is implemented; whether it should take the measured span instead is listed for the tailor.',
-    resolve: (c) => down(c.p('1'), c.m.leg / 2),
+    resolve: (c) => down(c.p('1'), c.m.forkToSmall ?? c.m.leg / 2),
   },
   {
     id: '9',
@@ -379,7 +379,7 @@ export const PLUS_FOURS_POINTS: readonly PointDef[] = [
     book: '9 from 8 may be made 8″ to 11″, according to style desired.',
     reading:
       'Further down the leg centre by the **fall-over** — the surplus length that hangs below the band and folds back over it, which is what a plus-*four* is named for. Ch VII, p. 42 names it from the measuring side: *"a certain amount, decided by the taste of cutter or customer, is allowed beyond the small when cutting"* — so 9 is 8 plus a taste figure, which is exactly what "8″ to 11″, according to style desired" is. Closed at `FALL_OVER_DROP`. Diagram 2 has no counterpart: its bottom line is the floor.',
-    resolve: (c) => down(c.p('8'), FALL_OVER_DROP),
+    resolve: (c) => down(c.p('8'), c.m.overlap ?? FALL_OVER_DROP),
   },
   {
     id: '10',

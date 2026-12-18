@@ -64,16 +64,43 @@ export function seatTuck(guide: ReturnType<typeof tuckTargets>, trousers: Float3
 }
 
 /** Project a horizontal ray in form inches and return solver metres. */
-function onForm(form: Form, x: number, y: number, z: number, gap: number) {
-  const centre = form.centres(y)[0]!.z;
+function onForm(form: Form, x: number, y: number, z: number, gap: number, leg = false) {
+  const centres = form.centres(y);
+  const centre = leg && x > 0 ? centres.at(-1)! : centres[0]!;
+  const cx = leg ? centre.x : 0;
   // Stop at the shirt surface. The waistband is drawn over it.
 
   let lo = 0,
     hi = 1.5;
   for (let i = 0; i < 14; i++) {
     const k = (lo + hi) / 2;
-    if (form.distance({ x: x * k, y, z: centre + (z - centre) * k }) < gap) lo = k;
+    if (form.distance({ x: cx + (x - cx) * k, y, z: centre.z + (z - centre.z) * k }) < gap) lo = k;
     else hi = k;
   }
-  return [x * hi * IN, y * IN, (centre + (z - centre) * hi) * IN];
+  return [(cx + (x - cx) * hi) * IN, y * IN, (centre.z + (z - centre.z) * hi) * IN];
+}
+
+/** Lifting the sewn band to its drafted height can put the pin targets
+ * inside the back of the figure. Keep the lift and any existing ease. */
+export function bandTargets(form: Form, positions: Float32Array, vertices: number[], lift: number) {
+  const targets = new Float32Array(3 * vertices.length);
+  vertices.forEach((v, k) => {
+    const x = positions[3*v]!, y = positions[3*v+1]! + lift, z = positions[3*v+2]!;
+    const at = { x: x / IN, y: y / IN, z: z / IN };
+    const gap = 0.035;
+    targets.set(form.distance(at) < gap ? onForm(form, at.x, at.y, at.z, gap) : [x, y, z], 3*k);
+  });
+  return targets;
+}
+
+/** Buckle each garter around its own leg, just clear of the skin. */
+export function garterTargets(form: Form, positions: Float32Array, mesh: DrapeMesh, height: number) {
+  const vertices: number[] = [];
+  for (const seam of mesh.seams) {
+    if (seam.join !== 'garter') continue;
+    for (const [v] of seam.pairs) if (vertices.at(-1) !== v) vertices.push(v);
+  }
+  const targets = Float32Array.from(vertices.flatMap(v =>
+    onForm(form, positions[3*v]! / IN, height, positions[3*v+2]! / IN, 0.08, true)));
+  return { vertices, targets };
 }

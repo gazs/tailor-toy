@@ -47,8 +47,8 @@ import { draftLabJacketAnnotations } from './loungeJacketAnnotations';
  * *"includes 1/4" seams in the usual places."* — the first line of the sheet, and the
  * whole allowance rule for this draft.
  *
- * So the drafted outline is the line the cloth is **cut** on and the sewing line is a
- * quarter inch inside it, which is exactly what `allowances.ts` models. The waist check at
+ * The cutter confirmed the back and front neck curves are net. The shoulders
+ * and vertical joining seams carry the quarter inch. The waist check at
  * the foot of the notes says the same thing from the other end: it sums drafted spans and
  * then takes off *"4 seams: 1""*, which only makes sense if the drafted spans include them.
  *
@@ -136,7 +136,8 @@ function backOutline(p: LabJacketPoints, edges: Readonly<Record<string, Path>>):
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      // Both neck curves are net. The shoulder still carries its seam.
+      { segments: edges['back neck']!.segments, by: FINISHED_EDGE },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // NET. Not a seam: it is the quarter inch by which the side seam's allowance stands
@@ -144,7 +145,7 @@ function backOutline(p: LabJacketPoints, edges: Readonly<Record<string, Path>>):
       { segments: edges['back step']!.segments, by: 0 },
       { segments: edges['back side seam']!.segments, by: A },
       { segments: edges['back hem']!.segments, by: FINISHED_EDGE },
-      // The one net edge on the back: the centre back is not a seam.
+      // The centre back is cut whole.
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
   };
@@ -193,7 +194,7 @@ function forepartOutline(p: LabJacketPoints, edges: Readonly<Record<string, Path
       { segments: edges['forepart hem']!.segments, by: FINISHED_EDGE },
       { segments: edges['front edge']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
-      { segments: edges['gorge']!.segments, by: A },
+      { segments: edges['gorge']!.segments, by: FINISHED_EDGE },
     ],
   };
 }

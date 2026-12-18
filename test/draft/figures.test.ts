@@ -70,11 +70,21 @@ describe('declared figures', () => {
   // sweep reports every window in one pass — so does this.
   it('builds at every declared figure\'s two extremes, so no slider throws in the tailor\'s hands', () => {
     const throws: string[] = [];
+    const inert: string[] = [];
     for (const mod of DRAFT_MODULES) {
       for (const f of mod.figures ?? []) {
+        // The erect, stooping and stocky adjustments multiply a body
+        // alteration. At the neutral example every multiplier gives zero.
+        const posture = /^(erect|stoop|stocky)/.exec(f.key)?.[1];
+        const m = posture ? { ...mod.exampleMeasures, [posture]: 0.25 } : mod.exampleMeasures;
+        let first: string | undefined;
         for (const v of [f.min, f.max]) {
           try {
-            mod.draft(mod.exampleMeasures, { [f.key]: v });
+            const draft = mod.draft(m, { [f.key]: v });
+            // Piece ids change every time, even on an identical cut.
+            const drawing = JSON.stringify([draft.pieces.map(p => p.path), draft.sewingLines, draft.annotations]);
+            if (drawing === first) inert.push(mod.key + '/' + f.key);
+            first = drawing;
           } catch (e) {
             throws.push(
               `${mod.key}/${f.key} does not build at ${v}: ${e instanceof Error ? e.message : String(e)}`,
@@ -83,6 +93,7 @@ describe('declared figures', () => {
         }
       }
     }
+    expect(inert, 'Moving a declared control should change a cut or a marking').toEqual([]);
     expect(
       throws,
       `${throws.length} declared extreme(s) do not build — narrow the range to what ` +

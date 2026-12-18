@@ -18,9 +18,8 @@
  *   *"From a point midway between 7 and 8 strike a guide line to 15; then draw the back
  *   shoulder seam to 8, as indicated"* — a guide struck *to* 15 is a statement about the
  *   direction the seam arrives in there;
- * - **the front scye at 26 and at 19** is the extremum rule. 26 is the front of scye, the
- *   furthest forward the armhole reaches, so the run is plumb through it; 19 is the bottom
- *   of it, so the run is level through it. Neither had to be chosen;
+ * - **the front scye at 19** is level at the bottom of the armhole. At 26
+ *   the traced run has already turned back toward the underarm;
  * - **the skirt's contour at 40** is the book's own pair of guide lines: 38–39 and 39–36
  *   are drawn *"for the shaping of the skirt"*, so the contour leaves 38 along the first
  *   and arrives at 36 along the second, and rounds the corner through 40.
@@ -40,8 +39,10 @@
  * is the two turnings; what is left over is the ease the maker works in.
  */
 
-import { reverseRun } from '../../geom/path';
-import type { Path } from '../../geom/types';
+import { shapeBetween } from '../../geom/shaper';
+import { add, sub, cross, scale, lerp } from '../../geom/vec';
+import { endTangent, reverseRun } from '../../geom/path';
+import type { Path, Point, Segment } from '../../geom/types';
 import { buildRun, type SeamRun } from '../seams';
 import { placeRulerPortion } from '../armholeRuler';
 import { lapelEdgeStretches } from './loungeJacketSeams';
@@ -572,68 +573,49 @@ export function forepartShoulder(p: MorningPoints, t?: SeamTuning): SeamRun<Morn
  * the run is level through it. A curve at its own extremum runs parallel to the axis it is
  * the extremum of, and that fixes the tangent there without a slider.
  *
- * **25 → 26 is ONE bow and takes the ½in as a depth off its chord.** Drafted as two
- * stretches meeting at SH with the curvature run out — which is how Diagram 15's own front
- * scye is built — this run leaves 25 bending the wrong way and reverses a third of the way
- * down: an S in an armhole, and the tailor read it off the drawn piece before any comb
- * did. The cause is that the two ends over-determine it: leaving 25 along the chord and
- * arriving at SH flat leaves nowhere for the hollow to come from but a wiggle. Taken as a
- * depth the run is one bow from the shoulder point to the front of scye, which is what the
- * engraving draws and what *"hollowing about ½″"* says.
+ * Keep the traced shoulder direction within the two half-chords' available
+ * turn. A wider back can put the first chord beyond the traced bearing.
  */
 export function frontScye(p: MorningPoints, t?: SeamTuning): SeamRun<MorningPointId> {
-  const at26 = (figure('frontScyeAt26', t) * Math.PI) / 180;
-  const atStep = (figure('frontScyeAtTheStep', t) * Math.PI) / 180;
+  const bearing = (a: Point, b: Point) => Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI;
+  const first = bearing(p['25'], p.SH), second = bearing(p.SH, p['26']);
+  // Allow at most a quarter of the turn above SH. This leaves
+  // room for the tangent at SH to stay ahead of the second chord.
+  const departure = Math.max(first + 1, Math.min(figure('frontScyeAt25', t), first + (first - second) / 4));
+  const upper = buildRun(p, '25', [{
+    kind: 'curve', to: 'SH', shape: [
+      { kind: 'tangent', end: 'start', dir: offPlumb(departure) },
+      { kind: 'flat', end: 'end' },
+    ],
+  }]);
+  const at26 = offPlumb(-figure('frontScyeAt26', t));
+  const step = figure('frontScyeAtTheStep', t) * Math.PI / 180;
+  const level = { x: -1, y: 0 };
   return buildRun(p, '25', [
-    // "hollowing about 1/2in" is a POINT on the run, not a shape between two: SH is where
-    // the half inch is measured, halfway along the 25->26 chord. Diagram 15 states the
-    // same figure the same way and gives its own point a number (29).
-    {
-      kind: 'curve',
-      to: 'SH',
-      shape: [
-        // The direction the run LEAVES the shoulder point, traced off the plate — NOT the
-        // 25->26 chord, which puts an S in the armhole. A run that leaves along its own chord and is then asked to reach
-        // SH — half an inch off that chord — with its curvature run out has nowhere to
-        // find the hollow but a wiggle, and the tailor reads the reversal off the drawn
-        // piece. Leaving 25 well ahead of the chord, as the drawing does, the run is
-        // already past the half inch and bends back the whole way: one sign of curvature.
-        { kind: 'tangent', end: 'start', dir: offPlumb(figure('frontScyeAt25', t)) },
-        // Curvature run out at the hollow, which leaves the stretch below it free to
-        // gather the turn the corner into 19 needs. The lounge's own reasoning at its 29.
-        { kind: 'flat', end: 'end' },
-      ],
-    },
-    {
-      kind: 'curve',
-      to: '26',
-      shape: [
-        { kind: 'smooth', end: 'start' },
-        // Travelling DOWN and leaning back: by 26 the run has already turned away from
-        // its own fullest point, which the trace puts at 0.58 of the chord.
-        { kind: 'tangent', end: 'end', dir: { x: -Math.sin(at26), y: -Math.cos(at26) } },
-      ],
-    },
-    {
-      kind: 'curve',
-      to: '19',
-      shape: [
-        { kind: 'smooth', end: 'start' },
-        // Level: 19 is the bottom of the armhole.
-        { kind: 'tangent', end: 'end', dir: { x: -1, y: 0 } },
-      ],
-    },
-    {
-      kind: 'curve',
-      to: 'SF',
-      shape: [
-        { kind: 'smooth', end: 'start' },
-        // Travelling UP out of the bottom of the armhole and still leaning back — the
-        // underarm sweeps rather than turning a corner into the step.
-        { kind: 'tangent', end: 'end', dir: { x: -Math.sin(atStep), y: Math.cos(atStep) } },
-      ],
-    },
+    { kind: 'placed', to: 'SH', segments: upper.segments },
+    { kind: 'placed', to: '26', segments: bow(p.SH, p['26'], endTangent(p['25'], upper.segments), at26) },
+    { kind: 'placed', to: '19', segments: bow(p['26'], p['19'], at26, level) },
+    { kind: 'placed', to: 'SF', segments: bow(p['19'], p.SF, level, { x: -Math.sin(step), y: Math.cos(step) }) },
   ]);
+}
+
+// On long scyes and narrow underarms the clothoid can run out of turn.
+// A quadratic through the tangent intersection stays convex and meets both
+// bearings. Express it as a cubic for the same path operations as the ruler.
+function bow(a: Point, b: Point, from: Point, to: Point): Segment[] {
+  const curve = shapeBetween(a, b, [
+    { kind: 'tangent', end: 'start', dir: from },
+    { kind: 'tangent', end: 'end', dir: to },
+  ]);
+  if (curve.report.converged) return curve.segments;
+  const turn = cross(from, to);
+  const startArm = cross(sub(b, a), to) / turn;
+  const endArm = cross(from, sub(b, a)) / turn;
+  if (Math.abs(turn) < 1e-9 || startArm <= 0 || endArm <= 0) {
+    throw new Error('Morning coat armhole: the tangents cannot meet in a single bow');
+  }
+  const corner = add(a, scale(from, startArm));
+  return [{ kind: 'cubic', c1: lerp(a, corner, 2 / 3), c2: lerp(b, corner, 2 / 3), to: b }];
 }
 
 /**

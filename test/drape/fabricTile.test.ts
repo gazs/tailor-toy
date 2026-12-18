@@ -1,3 +1,4 @@
+import { FABRICS } from '../../src/drape/fabrics';
 import { expect, it } from 'vitest';
 import { fabricTile } from '../../src/drape/fabricTile';
 
@@ -24,5 +25,18 @@ it('keeps the stripe count when garments share three-inch texture coordinates', 
     }, 3);
     const row = Array.from({ length: size }, (_, i) => pixels[i*4]! > 128);
     expect(row.filter((on, i) => on && !row[(i+1) % size])).toHaveLength(3/every);
+  }
+});
+
+it('repeats the cream-edged claret boating stripe twice on a three-inch navy swatch', () => {
+  const { pixels, size } = fabricTile(FABRICS.boating!.fabric!, 3);
+  function colour(inches: number) {
+    const i = 4 * Math.floor(inches * size / 3);
+    const [r, g, b] = [pixels[i]!, pixels[i+1]!, pixels[i+2]!];
+    return g > 140 ? 'cream' : r > b ? 'claret' : 'navy';
+  }
+  for (const x of [0, 1.5]) {
+    expect([0, 0.23, 0.31, 0.4, 0.75, 1.19, 1.4].map(d => colour(x + d)))
+      .toEqual(['claret', 'claret', 'cream', 'navy', 'navy', 'cream', 'claret']);
   }
 });
