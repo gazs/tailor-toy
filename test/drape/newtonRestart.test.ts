@@ -271,3 +271,33 @@ it('resumes a fitting cut with gravity active and dressing guides released', asy
   expect((await resumed.positions()).every(Number.isFinite)).toBe(true);
   resumed.destroy();
 });
+
+it('recomputes a finite runaway step without advancing time or poisoning the next solve', () => {
+  const cache = new NewtonMatrixCache();
+  const acquire = vi.spyOn(cache, 'acquire');
+  const input = { ...setup, quick: true, settle: true, alreadyDressed: true };
+  const frames: Float64Array[] = [];
+  const live = createNewtonDrape(input, cloth, NEWTON_SCHEDULE, undefined, p => frames.push(p.slice()), cache);
+  const reference = createNewtonDrape({ ...input, factorBackend: 'typescript' }, cloth, NEWTON_SCHEDULE);
+  const matrix: ReturnType<NewtonMatrixCache['acquire']>['matrix'] = acquire.mock.results[0]!.value.matrix;
+  // A faulty finite energy can pass the descent test even for a kilometre
+  // displacement. Inject both faults before the trial is committed.
+  vi.spyOn(matrix.assembly!, 'membrane').mockReturnValueOnce(1e45);
+  const badSolve = vi.spyOn(matrix, 'solve').mockImplementationOnce((b: Float64Array) => b.map(x => Math.sign(x) * 4900));
+  for (let i = 0; i < 5; i++) {
+    live.step();
+    reference.step();
+    expect(live.time).toBe(reference.time);
+    expect(live.snapshot()).toEqual(reference.snapshot());
+    expect(live.diagnostics().maxSpeed).toBe(reference.diagnostics().maxSpeed);
+  }
+  expect(badSolve).toHaveBeenCalledOnce();
+  expect(live.diagnostics().retriedStep).toBeDefined();
+  expect(frames.length).toBeGreaterThan(0);
+  expect(frames.every(p => p.every(x => Math.abs(x) < 1))).toBe(true);
+  live.destroy();
+  reference.destroy();
+  const next = createNewtonDrape(input, cloth, NEWTON_SCHEDULE, undefined, undefined, cache);
+  expect(next.diagnostics().reusedMatrix).toBe(false);
+  next.destroy();
+});

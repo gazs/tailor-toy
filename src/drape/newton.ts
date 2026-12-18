@@ -237,6 +237,8 @@ interface NewtonDrape extends AdjustableDrape {
   snapshot(): Float32Array;
   diagnostics(): ReturnType<Drape['diagnostics']> & {
     newtonIterations: number;
+    retriedStep?: number;
+    backend: 'wasm' | 'typescript';
     factorisations: number;
     skippedBending: number;
     /** Number of 3×3 Schur complement updates per factorisation. */
@@ -507,8 +509,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const curves = crownWindows(setup.seamBending ?? [], (a, b) => edgeFace.has(edgeKey(a, b)));
   for (const { ids } of curves) links.push(ids[0]!, ids[2]!, ids[0]!, ids[3]!, ids[1]!, ids[3]!);
   const edges = Uint32Array.from(links);
-  const lease = cache?.acquire(n, faces, edges, H, setup.factorBackend, setup.settle);
-  const matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend, setup.settle);
+  let lease = cache?.acquire(n, faces, edges, H, setup.factorBackend, setup.settle);
+  let matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend, setup.settle);
   for (const { ids, slots } of curves) {
     for (let i = 1; i < 4; i++) for (let j = 0; j < i; j++) slots.push(matrix.slot(ids[i]!, ids[j]!));
   }
@@ -607,7 +609,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const previous = new Float64Array(N);
   // Refresh even on a cache hit: identical connectivity can carry new material,
   // rest geometry or crease weights.
-  const assembly = matrix.assembly;
+  let assembly = matrix.assembly;
   function uploadPattern() {
     if (!assembly) return;
     for (let v = 0; v < n; v++) assembly.contactStiffness[v] = FORM_STIFFNESS * area[v]!;
@@ -622,10 +624,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     assembly.hingeSlots.set(hingeSlots);
   }
   let hingesChanged = true;
-  const grad = assembly?.grad ?? new Float64Array(N);
-  // solve() returns a separate direction, so its WASM workspace is free
-  // for trial positions until the next derivative evaluation.
-  const trial = assembly?.positions ?? new Float64Array(N);
+  let grad = assembly?.grad ?? new Float64Array(N);
+  // The WASM solve returns a view of the same memory used for assembly
+  // positions. Keep the line search independent of both native work buffers.
+  const trial = new Float64Array(N);
+  const direction = new Float64Array(N);
+  let retriedStep: number | undefined;
   let nonnegativeBending = false;
   let skippedBending = 0;
   const dist = new Float64Array(n);
@@ -1434,7 +1438,27 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       factorPhase = undefined;
       lastIterations = 0;
     } else {
-      solveStep(ph, !!preview);
+      if (!solveStep(ph, !!preview)) {
+        // Retry before advancing time, computing velocity or recording sewing.
+        // Symbolic ordering and slots depend only on the unchanged mesh.
+        X.set(previous);
+        samplesAtX = 'none';
+        factorPhase = undefined;
+        if (!assembly || setup.factorBackend) throw new Error('Unstable Newton step');
+        matrix.dispose();
+        lease = undefined; // never put the failed factor back in the cache
+        matrix = new BlockCholesky(n, faces, edges, H, 'typescript', setup.settle);
+        assembly = undefined;
+        search = undefined;
+        grad = new Float64Array(N);
+        retriedStep = steps + 1;
+        if (!solveStep(ph, !!preview)) {
+          X.set(previous);
+          samplesAtX = 'none';
+          factorPhase = undefined;
+          throw new Error('Unstable Newton step after retry');
+        }
+      }
       eePairs = 0;
       if (collarEdges) for (const hit of contacts) if (hit.edgeFraction !== undefined) eePairs++;
       vtPairs = (packedContacts?.length ?? 0) / CONTACT_STRIDE + contacts.length - eePairs;
@@ -1463,7 +1487,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     steps += 1;
   }
 
-  function solveStep(ph: Phase, preview: boolean): void {
+  function solveStep(ph: Phase, preview: boolean): boolean {
+    // Allow the incoming motion plus at least a full implicit gravity step
+    // (39 cm at the standard timestep). Sewing can move whole unjoined panels.
+    const reach = preview ? maxSpeed * ph.h + Math.max(0.5, GRAVITY * ph.h * ph.h) : Number.MAX_VALUE;
     findContacts(X);
     // Friction's normal force and direction, from where the step starts.
     probe(X, true);
@@ -1487,14 +1514,13 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     iterations: for (; it < limit; it += 1) {
       const assemble = it !== 0 || !reuse;
       const E = evaluate(X, ph, assemble ? 'hessian' : 'gradient');
+      if (!Number.isFinite(E)) return false;
       // A zero right-hand side gives a zero correction for every factor.
       if (grad.every(value => value === 0)) break;
       if (assemble) matrix.factor(() => evaluate(X, ph, 'hessian'));
       if (it === 0) factorPhase = ph;
       const solution = matrix.solve(grad);
-      // The line search only evaluates energies. Reuse the gradient for
-      // the direction before trial positions overwrite the solve workspace.
-      const p = grad;
+      const p = direction;
       let pmax = 0;
       let slope = 0;
       for (let i = 0; i < N; i += 1) {
@@ -1503,6 +1529,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         slope += grad[i]! * delta;
         p[i] = delta;
       }
+      if (!Number.isFinite(pmax) || !Number.isFinite(slope)) return false;
       if (pmax < TOLERANCE || !(slope < 0)) break;
       let alpha = 1;
       let rejected = 2;
@@ -1531,6 +1558,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
             for (let i = 0; i < N; i++) trial[i] = X[i]! + alpha * p[i]!;
           }
           factorPhase = undefined;
+          // The contact model is local. Even a finite, energy-decreasing
+          // candidate cannot move the dressed cloth metres in a single step.
+          // Check the actual projected coordinates, not just the direction.
+          for (let i = 0; i < N; i++) {
+            if (!(Math.abs(trial[i]! - previous[i]!) <= reach)) return false;
+          }
           X.set(trial);
           samplesAtX = haveDistances ? 'distances' : 'none';
           onIterate?.(X);
@@ -1553,6 +1586,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       }
     }
     lastIterations = it;
+    return true;
   }
 
   return {
@@ -1649,7 +1683,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     snapshot: () => Float32Array.from(X),
     // Through a timer, so a caller looping on step and positions lets the page draw.
     positions: () => new Promise((resolve) => setTimeout(() => resolve(Float32Array.from(X)), 0)),
-    diagnostics: () => ({ maxSpeed, vtPairs, eePairs, newtonIterations: lastIterations, factorisations: matrix.factorisations, skippedBending, blockUpdates: matrix.blockUpdates, storedTargets: matrix.storedTargets, targetBytes: matrix.targetBytes, reusedMatrix: lease?.reused ?? false }),
+    diagnostics: () => ({ maxSpeed, vtPairs, eePairs, backend: assembly ? 'wasm' : 'typescript', ...(retriedStep && { retriedStep }), newtonIterations: lastIterations, factorisations: matrix.factorisations, skippedBending, blockUpdates: matrix.blockUpdates, storedTargets: matrix.storedTargets, targetBytes: matrix.targetBytes, reusedMatrix: lease?.reused ?? false }),
     destroy() {
       if (!released) lease?.release();
       released = true;

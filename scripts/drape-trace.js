@@ -6,7 +6,7 @@
   const flags = new URLSearchParams(location.search);
   const state = { worker: 'starting', geometry: '', graphics: '', error: '' };
   let step = 0, draws = 0, lastStep = 0;
-  const mode = flags.has('js') ? 'JS' : flags.has('pace') ? 'Paced' : 'Live';
+  let mode = flags.has('js') ? 'JS' : flags.has('pace') ? 'Paced' : 'Live';
   const seconds = () => (performance.now() / 1000).toFixed(1);
   function show() {
     panel.textContent = [
@@ -31,6 +31,8 @@
       this.addEventListener('message', ({data}) => {
         if (data.type !== 'positions') return;
         step++;
+        if (data.diagnostics.backend && !flags.has('pace')) mode = data.diagnostics.backend === 'wasm' ? 'WASM' : 'JS';
+        if (data.diagnostics.retriedStep) state.error = 'Retried step ' + data.diagnostics.retriedStep + ' in TypeScript';
         state.worker = 'Solver cm ' + extent(data.positions,100) + ' v ' + data.diagnostics.maxSpeed.toPrecision(3);
       });
       this.addEventListener('error', e => fail('Worker ' + e.message));
