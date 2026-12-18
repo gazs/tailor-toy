@@ -693,20 +693,31 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     readonly friction: number;
   }
 
+  // Keep the derivative pass separate from speculative backtracking.
+  // Its positions and contacts are fixed for the entire assembly.
+  function derivativesAt(P: Float64Array, ph: Phase, assemble: boolean): number {
+    grad.fill(0);
+    if (assemble) matrix.clear();
+    probe(P, true);
+    const vertex = vertexEnergy(P, ph, true, assemble);
+    assembly?.positions.set(P);
+    const stretch = assembly
+      ? assembly.membrane(true, assemble, cloth.mu, cloth.lm, cloth.threads ?? 0, THREAD_ONSET)
+      : membrane(P, true, assemble);
+    const bendEnergy = assembly ? assembly.bending(true, assemble) : bending(P, true, assemble);
+    const collision = contact(P, true, assemble);
+    return springs(vertex + stretch + bendEnergy + collision, P, ph, true, assemble);
+  }
+
   // A gradient-only evaluation must leave the existing factor intact.
   function evaluate(P: Float64Array, ph: Phase, mode: 'energy' | 'gradient' | 'hessian', project = false, ceiling?: number): number {
-    const derivatives = mode !== 'energy';
-    const assemble = mode === 'hessian';
-    if (derivatives) {
-      grad.fill(0);
-      if (assemble) matrix.clear();
-    }
     if (hingesChanged) {
       nonnegativeBending = hingeWeight.every(w => w >= 0);
       assembly?.rest.set(hingeRest);
       assembly?.bend.set(hingeWeight);
       hingesChanged = false;
     }
+    if (mode !== 'energy') return derivativesAt(P, ph, mode === 'hessian');
     const defer = ceiling !== undefined && nonnegativeBending && H > 0;
     if (defer) {
       // Backtracking never projects. Probe the preceding trial's contacts
@@ -715,12 +726,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         const i = 3 * v;
         dist[v] = dist[v]! < HALF_CLOTH ? clothDistance(v, P[i]!, P[i + 1]!, P[i + 2]!) : Infinity;
       }
-    } else probe(P, derivatives, project);
-    let E = vertexEnergy(P, ph, derivatives, assemble);
+    } else probe(P, false, project);
+    let E = vertexEnergy(P, ph, false, false);
     if (assembly && P !== assembly.positions) assembly.positions.set(P);
     const stretch = assembly
-      ? assembly.membrane(derivatives, assemble, cloth.mu, cloth.lm, cloth.threads ?? 0, THREAD_ONSET)
-      : membrane(P, derivatives, assemble);
+      ? assembly.membrane(false, false, cloth.mu, cloth.lm, cloth.threads ?? 0, THREAD_ONSET)
+      : membrane(P, false, false);
     E += stretch;
 
     // Omitting nonnegative bending gives a lower bound even after rounding:
@@ -758,9 +769,9 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         }
       }
     }
-    E += assembly ? assembly.bending(derivatives, assemble) : bending(P, derivatives, assemble);
-    E += contactEnergy ?? contact(P, derivatives, assemble);
-    return springs(E, P, ph, derivatives, assemble);
+    E += assembly ? assembly.bending(false, false) : bending(P, false, false);
+    E += contactEnergy ?? contact(P, false, false);
+    return springs(E, P, ph, false, false);
   }
 
   function vertexEnergy(P: Float64Array, ph: Phase, derivatives: boolean, assemble: boolean): number {
