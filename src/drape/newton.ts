@@ -227,10 +227,11 @@ export interface WorkerDrape extends AdjustableDrape {
   adjustFigure(input: import('./customFigure').FigureInput): void;
   readonly fitting: PatternFitting;
   /** Queue one step and return its result in a single round trip. */
-  stepAndPositions(): Promise<Float32Array>;
+  stepAndPositions(interactive?: boolean): Promise<Float32Array>;
 }
 
 interface NewtonDrape extends AdjustableDrape {
+  step(interactive?: boolean): void;
   adjustForm(distance: NewtonSetup['distance']): void;
   /** Absolute flat x,y in metres in the original vertex order. Seams and figure stay fixed. */
   adjustPattern(rest: Float64Array): void;
@@ -1406,7 +1407,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     factorPhase = undefined;
   }
 
-  function step(): void {
+  function step(interactive = false): void {
     if (released) throw new Error('Drape has been destroyed');
     if (stationary) {
       steps++;
@@ -1449,7 +1450,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       factorPhase = undefined;
       lastIterations = 0;
     } else {
-      if (!solveStep(ph, !!preview)) {
+      if (!solveStep(ph, !!preview, interactive)) {
         // Retry before advancing time, computing velocity or recording sewing.
         // Symbolic ordering and slots depend only on the unchanged mesh.
         X.set(previous);
@@ -1463,7 +1464,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         search = undefined;
         grad = new Float64Array(N);
         retriedStep = steps + 1;
-        if (!solveStep(ph, !!preview)) {
+        if (!solveStep(ph, !!preview, interactive)) {
           X.set(previous);
           samplesAtX = 'none';
           factorPhase = undefined;
@@ -1498,7 +1499,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     steps += 1;
   }
 
-  function solveStep(ph: Phase, preview: boolean): boolean {
+  function solveStep(ph: Phase, preview: boolean, interactive: boolean): boolean {
     // Allow the incoming motion plus at least a full implicit gravity step
     // (39 cm at the standard timestep). Sewing can move whole unjoined panels.
     const reach = preview ? maxSpeed * ph.h + Math.max(0.5, GRAVITY * ph.h * ph.h) : Number.MAX_VALUE;
@@ -1521,7 +1522,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       && ph.friction === factorPhase.friction && ph.guide === factorPhase.guide && ph.divide === factorPhase.divide;
     factorPhase = undefined;
     let it = 0;
-    const limit = setup.quick && setup.settle ? (preview ? 2 : 3) : MAX_ITERATIONS;
+    // Return after one energy-checked correction while editing. The next
+    // ordinary step resumes convergence with the latest targets.
+    const limit = interactive && steps * ph.h >= schedule.sew + schedule.release ? 1
+      : setup.quick && setup.settle ? (preview ? 2 : 3) : MAX_ITERATIONS;
     iterations: for (; it < limit; it += 1) {
       const assemble = it !== 0 || !reuse;
       const E = evaluate(X, ph, assemble ? 'hessian' : 'gradient');
@@ -1577,7 +1581,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
           }
           X.set(trial);
           samplesAtX = haveDistances ? 'distances' : 'none';
-          onIterate?.(X);
+          // A single correction is already returned in the step result.
+          if (limit > 1) onIterate?.(X);
           // During sewing the line search can shrink a large direction to
           // almost no motion. Keep the accepted correction, but avoid another
           // factorisation for a sub-tolerance move with little energy gain.
@@ -1711,7 +1716,7 @@ export type ToWorker =
   | { type: 'step' }
   | { type: 'pin'; vertices: readonly number[]; targets: Float32Array; stiffness: number; slackLengths?: Float32Array }
   | { type: 'turn'; positions: Float32Array; sides?: Int8Array }
-  | { type: 'positions' | 'stepAndPositions' };
+  | { type: 'positions' | 'stepAndPositions'; interactive?: boolean };
 /** Each command gets a positions result or a ready acknowledgement after any frames. */
 export type FromWorker =
   | { type: 'ready' }
@@ -1757,9 +1762,9 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
   let time = setup.alreadyDressed ? schedule.sew + 2 * schedule.release : 0;
   let diagnostics: ReturnType<Drape['diagnostics']> = { maxSpeed: 0, vtPairs: 0, eePairs: 0 };
   const waiting: { resolve(p: Float32Array): void; reject(e: Error): void }[] = [];
-  function requestPositions(type: 'positions' | 'stepAndPositions'): Promise<Float32Array> {
+  function requestPositions(type: 'positions' | 'stepAndPositions', interactive = false): Promise<Float32Array> {
     return new Promise((resolve, reject) => {
-      post({ type });
+      post(interactive ? { type, interactive } : { type });
       waiting.push({ resolve, reject });
     });
   }
@@ -1795,7 +1800,7 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
     pin: (vertices, targets, stiffness, slackLengths) => post({ type: 'pin', vertices, targets, stiffness, ...(slackLengths && { slackLengths }) }),
     turn: (positions, sides) => post({ type: 'turn', positions, ...(sides === undefined ? {} : { sides }) }),
     positions: () => requestPositions('positions'),
-    stepAndPositions: () => requestPositions('stepAndPositions'),
+    stepAndPositions: interactive => requestPositions('stepAndPositions', interactive),
     diagnostics: () => diagnostics,
     destroy() {
       if (destroyed) return;

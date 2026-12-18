@@ -19,12 +19,13 @@ export function pinchGrip(p: Float32Array, a: number, b: number) {
 
 /** Limit the spring's reach each step, not the distance between picks.
  * If the form blocks either point, its pulling force stays bounded. */
-export function gripStep(p: Float32Array, held: readonly number[], goal: Float32Array) {
+export function gripStep(p: Float32Array, held: readonly number[], goal: Float32Array, dragging = false) {
   const next = goal.slice();
   held.forEach((v, i) => {
     const a = 3 * v, b = 3 * i;
     const distance = Math.hypot(goal[b]! - p[a]!, goal[b+1]! - p[a+1]!, goal[b+2]! - p[a+2]!);
-    const reach = IN / 2;
+    // Keep pinches and unattended pins gentle even when widely separated.
+    const reach = dragging && held.length === 1 ? 1.5 * IN : IN / 2;
     if (distance > reach) {
       for (let k = 0; k < 3; k++) {
         const x = p[a+k]!;
@@ -37,15 +38,14 @@ export function gripStep(p: Float32Array, held: readonly number[], goal: Float32
 
 /** Bounded preview parameters in the renderer's inches, without changing the solver state. */
 export function gripPreview(p: Float32Array, held: readonly number[], goal: Float32Array) {
+  const next = gripStep(p, held, goal, true);
   const centres = new Float32Array(held.length * 3), deltas = new Float32Array(centres.length);
   held.forEach((v, i) => {
     const at = 3 * v, to = 3 * i;
     for (let k = 0; k < 3; k++) {
       centres[to + k] = p[at + k]! / IN;
-      deltas[to + k] = goal[to + k]! / IN - centres[to + k]!;
+      deltas[to + k] = (next[to + k]! - p[at + k]!) / IN;
     }
-    const length = Math.hypot(deltas[to]!, deltas[to + 1]!, deltas[to + 2]!);
-    if (length > .5) for (let k = 0; k < 3; k++) deltas[to + k] = deltas[to + k]! * .5 / length;
   });
   return { centres, deltas };
 }

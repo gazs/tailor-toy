@@ -301,3 +301,19 @@ it('recomputes a finite runaway step without advancing time or poisoning the nex
   expect(next.diagnostics().reusedMatrix).toBe(false);
   next.destroy();
 });
+
+it('limits live corrections for one step and resumes normal solving on release', () => {
+  const d = createNewtonDrape({ ...setup, alreadyDressed: true }, cloth, NEWTON_SCHEDULE);
+  try {
+    d.pin([3], Float32Array.of(.04, .04, .03), 300);
+    d.step(true);
+    expect(d.diagnostics().newtonIterations).toBe(1);
+    expect(d.snapshot()).not.toEqual(setup.start);
+    d.pin([3], new Float32Array(3), 0);
+    d.step();
+    expect(d.diagnostics().newtonIterations).toBeGreaterThan(1);
+    expect(d.snapshot().every(Number.isFinite)).toBe(true);
+  } finally {
+    d.destroy();
+  }
+});

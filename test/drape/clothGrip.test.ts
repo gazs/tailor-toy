@@ -43,3 +43,14 @@ it('previews a bounded local movement without changing the solver positions', ()
   expect(q.deltas[4]).toBeCloseTo(.25, 6);
   expect(p[1]).toBe(0);
 });
+
+it('lets a single dragged point move farther while keeping the preview and spring bounded', () => {
+  const p = Float32Array.of(0, 0, 0);
+  const goal = Float32Array.of(3 * IN, 4 * IN, 0);
+  const step = gripStep(p, [0], goal, true);
+  const preview = gripPreview(p, [0], goal);
+  expect(Math.hypot(...step)).toBeCloseTo(1.5 * IN, 6);
+  expect(preview.deltas[0]).toBeCloseTo(.9, 6);
+  expect(preview.deltas[1]).toBeCloseTo(1.2, 6);
+  expect(Math.hypot(...gripStep(p, [0], goal))).toBeCloseTo(IN / 2, 6);
+});

@@ -2028,6 +2028,7 @@ async function loop(mine: number): Promise<void> {
   let still = 0;
   let adjustmentSteps = 0;
   while (running && mine === generation && drape !== null) {
+    const interactive = !!(pendingFigure || pendingFit || pendingSleeve || adjustmentPending || (drag && !drag.grip.pending));
     if (pendingSleeve && dressed) {
       const change = pendingSleeve; pendingSleeve = undefined;
       try {
@@ -2066,10 +2067,10 @@ async function loop(mine: number): Promise<void> {
     try {
       if (positions) {
         for (const pin of grips) {
-          if (!pin.pending) drape.pin(pin.vertices, gripStep(positions, pin.vertices, pin.target), 300);
+          if (!pin.pending) drape.pin(pin.vertices, gripStep(positions, pin.vertices, pin.target, pin === drag?.grip), 300);
         }
       }
-      p = await drape.stepAndPositions();
+      p = await drape.stepAndPositions(interactive);
       if (mine !== generation) return;
       if (adjustmentPending) continue;
       if (!validPose(p)) {

@@ -51,7 +51,7 @@ const timers = {
       }
     }
     for (const [signature, label] of [
-      ['function step()', "'other'"], ['function findContacts(', "'contacts'"],
+      ['function step(', "'other'"], ['function findContacts(', "'contacts'"],
       ['function evaluate(', "mode === 'energy' ? 'lineSearch' : 'assembly'"],
       ['factor(reassemble:', "this.kernel ? 'factorWasm' : 'factorTs'"],
       ['solve(b:', "'solve'"],

@@ -70,7 +70,7 @@ scope.onmessage = ({ data: m }) => {
     adjusting = true;
   } else if (m.type === 'step' || m.type === 'stepAndPositions') {
     lastFrame = performance.now();
-    drape!.step();
+    drape!.step(m.type === 'stepAndPositions' && m.interactive);
   } else if (m.type === 'pin') {
     sewing.change(m);
     drape!.pin(m.vertices, m.targets, m.stiffness, m.slackLengths);

@@ -112,11 +112,13 @@ void main() {
     if (i >= gripCount) break;
     vec3 offset = position - gripCentre[i];
     float distance = length(offset);
-    float t = clamp(1.0 - distance / 3.0, 0.0, 1.0);
+    // Spread larger pulls over a wider patch to avoid folding the preview.
+    float radius = max(3.0, 4.0 * length(gripDelta[i]));
+    float t = clamp(1.0 - distance / radius, 0.0, 1.0);
     float weight = t * t * (3.0 - 2.0 * t);
     point += gripDelta[i] * weight;
-    if (distance > 0.00001 && distance < 3.0) {
-      vec3 gradient = offset / distance * (-2.0 * t * (1.0 - t));
+    if (distance > 0.00001 && distance < radius) {
+      vec3 gradient = offset / distance * (-6.0 * t * (1.0 - t) / radius);
       float denominator = 1.0 + dot(gradient, gripDelta[i]);
       if (abs(denominator) > 0.1) shadedNormal -= gradient * dot(gripDelta[i], shadedNormal) / denominator;
     }
