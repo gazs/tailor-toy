@@ -1666,7 +1666,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   if (!holdingFit) positions = startM;
   function createWorker(input: typeof physical, material: Cloth) {
     return newtonInWorker(girthScale, key, { ...input, quick: quickBox.checked, settle: controls.settle }, material, NEWTON_SCHEDULE, (p) => {
-      if (mine !== generation || holdingFit) return;
+      if (mine !== generation || holdingFit || !validPose(p)) return;
       positions = p;
       scheduleDraw();
     });
@@ -2014,6 +2014,12 @@ async function solveFull(worker: WorkerDrape, start: Float32Array, signal: Abort
   }
 }
 
+// A bad vertex can invalidate a whole draw, and NaN distances look stationary
+// to largestMove. Keep the last drawable pose until the next one is complete.
+function validPose(p: Float32Array) {
+  return p.length === mesh.panelOf.length * 3 && p.every(Number.isFinite);
+}
+
 async function loop(mine: number): Promise<void> {
   const restore = restorePreview;
   restorePreview = undefined;
@@ -2064,6 +2070,17 @@ async function loop(mine: number): Promise<void> {
         }
       }
       p = await drape.stepAndPositions();
+      if (mine !== generation) return;
+      if (adjustmentPending) continue;
+      if (!validPose(p)) {
+        if (adjusting) {
+          reset(undefined, true, !!fitting);
+          run(true);
+          updateRunButton();
+          return;
+        }
+        throw new Error('Invalid cloth positions. Showing the last valid fit. Reset to restart.');
+      }
     } catch (e) {
       if (mine !== generation) return;
       readout.textContent = String(e);
@@ -2073,8 +2090,6 @@ async function loop(mine: number): Promise<void> {
       finish?.();
       return;
     }
-    if (mine !== generation) return;
-    if (adjustmentPending) continue;
     if (!foldsTurned && drape.time >= NEWTON_SCHEDULE.sew) {
       p = turnTheFolds(p, drape);
       foldsTurned = true;
@@ -2110,7 +2125,7 @@ async function loop(mine: number): Promise<void> {
     if (adjusting && running && !(adjustingPattern && drape.fitting.previewing) && still < SETTLED_STEPS) {
       adjustmentSteps++;
       const limit = adjustingPattern ? 7 * SETTLED_STEPS : 2 * SETTLED_STEPS + 1;
-      if ((changed && drape.diagnostics().maxSpeed === 0) || !p.every(Number.isFinite) || adjustmentSteps >= limit) {
+      if ((changed && drape.diagnostics().maxSpeed === 0) || adjustmentSteps >= limit) {
         reset(undefined, true, !!fitting);
         run(true);
         updateRunButton();
@@ -2209,12 +2224,6 @@ async function loop(mine: number): Promise<void> {
     }
     if (running) { if (!holdingFit) scheduleDraw(); }
     else draw();
-    if (Number.isNaN(p[0])) {
-      running = false;
-      nameTag.textContent = figureName() + ' · Stopped';
-      updateRunButton();
-      finish?.();
-    }
   }
 }
 
@@ -2408,6 +2417,19 @@ let glView: ReturnType<typeof createGlView>;
 function prepareGraphics() {
   glView = createGlView(canvas, () => { if (garment) draw(); });
 }
+// Mobile browsers can reclaim the drawing context while the worker continues.
+// Recreate all GPU resources from the current pose, even after the loop stopped.
+let graphicsLost = false;
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  graphicsLost = true;
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  prepareGraphics();
+  graphicsLost = false;
+  drawnForm = null;
+  if (positions) draw();
+});
 const FORM_COLOUR = rgb('#d8cfc4');
 
 function figureKey() {
@@ -2535,6 +2557,7 @@ function draw(): void {
     cancelAnimationFrame(scheduledDraw);
     scheduledDraw = undefined;
   }
+  if (graphicsLost) return;
   const mode = frameMode();
   if (mode !== framed && !shoulderTape) {
     framed = mode;

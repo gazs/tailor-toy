@@ -782,6 +782,14 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           // Both skins share attributes and winding (the shader uses
           // gl_FrontFacing to distinguish lining from the face cloth).
           const bytes = floats.byteLength * (cloth ? 2 : 1);
+          // A single skin replaces the entire stream each frame. Give WebGL
+          // the new store in one call so an in-flight draw can keep the old
+          // positions and normals. This also covers the moving buttons.
+          if (dynamic && !cloth) {
+            gl.bufferData(gl.ARRAY_BUFFER, floats, gl.STREAM_DRAW);
+            slot.bytes = bytes;
+            return;
+          }
           if (slot.bytes !== bytes || !slot.bytes) {
             gl.bufferData(gl.ARRAY_BUFFER, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
             slot.bytes = bytes;
