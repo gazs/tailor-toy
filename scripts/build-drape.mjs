@@ -2,7 +2,7 @@
 // Vite's SSR loader runs the same TypeScript drafting and dressing code as the viewer.
 import { build, createServer } from 'vite';
 import { deepStrictEqual } from 'node:assert';
-import { copyFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 
 const server = await createServer({
   configFile: false, appType: 'custom',
@@ -106,3 +106,9 @@ await build({
   },
 });
 await copyFile('dist/drape/drape.html', 'dist/drape/index.html');
+
+// Keep diagnostics out of the normal viewer and reuse the same built bundles.
+// A classic script at the end of body runs before the deferred viewer module.
+const html = await readFile('dist/drape/index.html', 'utf8');
+const trace = await readFile(new URL('./drape-trace.js', import.meta.url), 'utf8');
+await writeFile('dist/drape/trace.html', html.replace('</body>', () => '<script>' + trace + '</script></body>'));
