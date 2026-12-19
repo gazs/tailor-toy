@@ -37,7 +37,8 @@ static void stiffness(double *K, const double *f, double length, double q, doubl
 double membrane(unsigned count, const unsigned *faces, const double *inv,
                 const double *weight, const unsigned *slots, const double *P,
                 double *grad, double *blocks, int derivatives,
-                double mu, double lm, double th, double onset) {
+                const double *material) {
+    const double mu = material[0], lm = material[1], th = material[2], onset = material[3];
     double E = 0;
     for (unsigned t = 0; t < count; ++t) {
         const unsigned *tri = faces + 3*t;

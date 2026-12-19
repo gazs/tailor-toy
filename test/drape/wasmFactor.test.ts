@@ -260,3 +260,26 @@ it('selects the thread response independently for warp and weft', () => {
     expect(kernel.values[9 * 5 + 4]).toBeCloseTo(ky, 14);
   }
 });
+
+it('preserves the production thread onset across repeated trial and derivative calls', () => {
+  const kernel = wasmFactor(Uint32Array.of(0, 3, 5, 6), Uint32Array.of(0, 1, 2, 1, 2, 2),
+    Uint32Array.of(0, 2, 3), 3, 1);
+  const a = kernel.assembly;
+  a.faces.set([0, 1, 2]);
+  a.dinv.set([1, 0, 0, 1]);
+  a.weight[0] = 1;
+  a.faceSlots.set([2, 4, 14, 8, 16, 22]);
+  const strain = 1 / 64;
+  a.positions.set([0, 0, 0, 1 + strain, 0, 0, 0, 1, 0]);
+  for (let i = 0; i < 128; i++) {
+    // Vary the material on the same matrix so stale parameters also fail.
+    a.membrane(false, false, 0, 0, 2, 0.125);
+    kernel.values.fill(0);
+    a.grad.fill(0);
+    const energy = a.membrane(true, true, 30, 6000, 2000, 0.002);
+    const elastic = (30 + 6000) * strain * strain / 2;
+    const thread = 1000 * (strain * strain - 0.002 * strain + 0.002 ** 2 / 3);
+    expect(energy).toBeCloseTo(elastic + thread, 12);
+    expect(a.grad[3]).toBeCloseTo(6030 * strain + 1000 * (2 * strain - 0.002), 12);
+  }
+});

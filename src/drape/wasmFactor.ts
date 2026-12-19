@@ -58,6 +58,7 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
   const bend = reserve(8 * hinges);
   const stiffness = reserve(8 * n);
   const packed = reserve(8 * CONTACT_STRIDE * n);
+  const materialOffset = reserve(4 * 8);
   const diagonal = reserve(4 * n);
   const rowOffset = reserve(rows.byteLength);
   const bases = TargetArray === Uint8Array ? reserve(rows.byteLength) : 0;
@@ -72,6 +73,7 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
   if (bytes > memory.buffer.byteLength) memory.grow(Math.ceil((bytes - memory.buffer.byteLength) / 65536));
   const helper = shared && parallelFactor(shared.spawn, shared, start, rows, updateStart, columns, targets, base);
   const buffer = memory.buffer;
+  const material = new Float64Array(buffer, materialOffset, 4);
   const batch = new Float64Array(buffer, packed, CONTACT_STRIDE * n);
   // One base per source block avoids chasing rows[b] through start on each pass.
   if (bases) {
@@ -151,8 +153,15 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
         }
         return energy;
       },
-      membrane: (derivatives: boolean, assemble: boolean, mu: number, lm: number, th: number, onset: number) =>
-        membrane(faces, triangles, inv, weight, faceSlots, rhs, grad, assemble ? base : 0, +derivatives, mu, lm, th, onset),
+      // Pass material values through memory. The iPhone failure reproduces
+      // when the low word of 0.002 is read as a signed integer (-755914244).
+      membrane(derivatives: boolean, assemble: boolean, mu: number, lm: number, th: number, onset: number) {
+        material[0] = mu;
+        material[1] = lm;
+        material[2] = th;
+        material[3] = onset;
+        return membrane(faces, triangles, inv, weight, faceSlots, rhs, grad, assemble ? base : 0, +derivatives, materialOffset);
+      },
       bending: (derivatives: boolean, assemble: boolean) => bending(hinges, edges, rest, bend, hingeSlots, rhs, grad, assemble ? base : 0, +derivatives),
     },
   };
