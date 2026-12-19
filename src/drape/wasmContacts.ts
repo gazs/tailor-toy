@@ -48,6 +48,7 @@ function createSearch(setup: ContactMesh, near: Set<number>[], bits: number,
     bytes += size;
     return offset;
   }
+  const settings = reserve(3 * 8);
   const positions = reserve(24 * n);
   const triangles = reserve(faces.byteLength);
   const offsets = reserve(4 * (n + 1));
@@ -68,6 +69,7 @@ function createSearch(setup: ContactMesh, near: Set<number>[], bits: number,
   }
   ensureCapacity(worker ? 2 * n : n);
   const buffer = memory.buffer;
+  new Float64Array(buffer, settings, 3).set([reach, gap, half]);
   new Uint32Array(buffer, triangles, faces.length).set(faces);
   new Uint16Array(buffer, panels, n).set(panelOf);
   if (frontLayer) new Uint8Array(buffer, layers, n).set(frontLayer);
@@ -84,10 +86,10 @@ function createSearch(setup: ContactMesh, near: Set<number>[], bits: number,
 
   return (P: Float64Array, turned: boolean) => {
     new Float64Array(memory.buffer, positions, 3 * n).set(P);
-    if (!contact_grid(n, positions, bits, heads, next, keys, reach)) return undefined;
+    if (!contact_grid(n, positions, bits, heads, next, keys, settings)) return undefined;
     const end = faces.length / 3;
     const args = [positions, triangles, panels, layers, turned ? collar : 0, pleats, +turned,
-      offsets, neighbours, bits, heads, next, keys, reach, gap, half];
+      offsets, neighbours, bits, heads, next, keys, settings];
     const lanes = worker ? 2 : 1;
     for (;;) {
       const capacity = Math.floor((memory.buffer.byteLength - output) / (stride * 8));

@@ -22,9 +22,13 @@ static int cell(double x, double reach) {
     return (int)__builtin_floor(x / reach);
 }
 
+// Keep floating-point inputs in memory, as in membrane().
+typedef struct { double reach, gap, half; } ContactSettings;
+
 // Build once, then both face ranges read exactly the same vertex chains.
 int contact_grid(unsigned n, const double (*P)[3], unsigned bits,
-                 int *heads, int *next, unsigned *keys, double reach) {
+                 int *heads, int *next, unsigned *keys, const ContactSettings *settings) {
+    const double reach = settings->reach;
     const unsigned shift = 32 - bits;
     for (unsigned i = 0; i < (1u << bits); i++) heads[i] = -1;
     for (unsigned v = 0; v < n; v++) {
@@ -48,7 +52,8 @@ unsigned find_contacts(unsigned first, unsigned end, const double (*P)[3], const
                        const signed char *collar, const unsigned char *pleat, int turned,
                        const unsigned *offset, const unsigned *near,
                        unsigned bits, const int *heads, const int *next, const unsigned *keys,
-                       double reach, double gap, double half, Contact *out, unsigned capacity) {
+                       const ContactSettings *settings, Contact *out, unsigned capacity) {
+    const double reach = settings->reach, gap = settings->gap, half = settings->half;
     const unsigned shift = 32 - bits;
     unsigned found = 0;
     for (unsigned t = first; t < end; t++) {
@@ -140,7 +145,8 @@ unsigned find_contacts(unsigned first, unsigned end, const double (*P)[3], const
 // the previous factor during gradient-only updates.
 double contact_energy(unsigned count, const Contact *contacts, const unsigned (*faces)[3],
                       const double (*P)[3], const double *stiffness, double (*grad)[3],
-                      double *blocks, const unsigned *diagonal, double E) {
+                      double *blocks, const unsigned *diagonal, const double *priorEnergy) {
+    double E = priorEnergy ? *priorEnergy : 0;
     for (unsigned i = 0; i < count; ++i) {
         const Contact *q = contacts + i;
         const unsigned *tri = faces[(unsigned)q->face];

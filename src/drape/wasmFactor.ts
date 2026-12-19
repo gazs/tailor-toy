@@ -59,6 +59,7 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
   const stiffness = reserve(8 * n);
   const packed = reserve(8 * CONTACT_STRIDE * n);
   const materialOffset = reserve(4 * 8);
+  const priorEnergy = reserve(8);
   const diagonal = reserve(4 * n);
   const rowOffset = reserve(rows.byteLength);
   const bases = TargetArray === Uint8Array ? reserve(rows.byteLength) : 0;
@@ -74,6 +75,7 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
   const helper = shared && parallelFactor(shared.spawn, shared, start, rows, updateStart, columns, targets, base);
   const buffer = memory.buffer;
   const material = new Float64Array(buffer, materialOffset, 4);
+  const running = new Float64Array(buffer, priorEnergy, 1);
   const batch = new Float64Array(buffer, packed, CONTACT_STRIDE * n);
   // One base per source block avoids chasing rows[b] through start on each pass.
   if (bases) {
@@ -148,8 +150,9 @@ function allocate(start: Uint32Array, rows: Uint32Array, updateStart: Uint32Arra
         for (let i = 0; i < data.length; i += batch.length) {
           const size = Math.min(batch.length, data.length - i);
           batch.set(data.subarray(i, i + size));
+          running[0] = energy;
           energy = contact_energy(size / CONTACT_STRIDE, packed, triangles, rhs, stiffness,
-            derivatives ? grad : 0, assemble ? base : 0, diagonal, energy);
+            derivatives ? grad : 0, assemble ? base : 0, diagonal, priorEnergy);
         }
         return energy;
       },

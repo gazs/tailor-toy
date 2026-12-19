@@ -70,3 +70,17 @@ it.each([1, 9])('accumulates %i packed contacts without touching the factor in g
   expect(a.contact(data, true, true)).toBe(0);
   expect([...a.grad]).toEqual(gradient);
 });
+
+it('carries fractional energy across batches and resets it for each trial', () => {
+  const { assembly: a } = wasmFactor(Uint32Array.of(0, 1, 2, 3, 4),
+    Uint32Array.of(0, 1, 2, 3), new Uint32Array(4), 0, 1);
+  a.faces.set([0, 1, 2]);
+  a.contactStiffness[3] = 2;
+  // Four contacts per batch, then one more. The first sum is less than one.
+  const records = new Float64Array(5 * CONTACT_STRIDE);
+  for (let i = 0; i < 5; i++) records.set([3, 0, 0.002, 0.25, 0.25, 0, 0, 1], i * CONTACT_STRIDE);
+  const contacts = a.stageContacts(records);
+  expect(a.contact(contacts, false, false)).toBeCloseTo(5 * 0.002 ** 2, 16);
+  a.positions[11] = 0.001;
+  expect(a.contact(contacts, false, false)).toBeCloseTo(5 * 0.001 ** 2, 16);
+});
