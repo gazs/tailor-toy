@@ -658,7 +658,10 @@ export function clothDetail(fabric: Fabric | undefined, thickness: number, pixel
 }
 
 export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
-  const gl = canvas.getContext('webgl2', { antialias: true, stencil: true });
+  // At 3× density a CSS pixel already covers nine fragments. Keep native
+  // resolution for the weave and seams, but skip multisampled colour/depth.
+  const antialias = (window.devicePixelRatio || 1) < 3;
+  const gl = canvas.getContext('webgl2', { antialias, stencil: true });
   if (gl === null) throw new Error('This browser has no WebGL2.');
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type)!;
@@ -907,10 +910,11 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
     draw(camera: Camera, eye: RoomEye | null = null) {
       const dpr = window.devicePixelRatio || 1;
       const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-      }
+      // Canvas dimensions are integers. Comparing them to fractional CSS
+      // products would reset the drawing buffer on every frame at some zooms.
+      const width = Math.round(w * dpr), height = Math.round(h * dpr);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

@@ -21,6 +21,12 @@ async function checkJacket(key) {
   await page.waitForFunction(() => document.querySelector('#fit-quality')?.textContent === 'Preview',
     null, { timeout: 180000 });
   const canvas = page.locator('#view');
+  await canvas.evaluate(view => {
+    const gl = view.getContext('webgl2');
+    if (view.width !== Math.round(view.clientWidth * devicePixelRatio) ||
+        view.height !== Math.round(view.clientHeight * devicePixelRatio)) throw new Error('Unexpected drawing resolution');
+    if (devicePixelRatio >= 3 && gl.getContextAttributes().antialias) throw new Error('Unexpected high-density multisampling');
+  });
   const settled = await canvas.screenshot();
   await canvas.evaluate(view => new Promise(resolve => {
     const extension = view.getContext('webgl2').getExtension('WEBGL_lose_context');
