@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Figure 01 · From photographs to a lounge jacket</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f3ee;
+        color: #233e40;
+        font: 15px/1.48 system-ui;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 1330px;
+        margin: auto;
+        padding: 26px 3vw 48px;
+      }
+      header,
+      nav,
+      .switch {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        font-weight: 400;
+        line-height: 1.12;
+        margin: 8px 0 15px;
+      }
+      h1 {
+        font-size: clamp(30px, 3vw, 52px);
+      }
+      h2 {
+        font-size: 26px;
+      }
+      small,
+      .tag {
+        font: 600 11px system-ui;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: #536d6c;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.42fr;
+        gap: 15px;
+        align-items: start;
+        margin: 18px 0;
+      }
+      article {
+        background: #fffefa;
+        border: 1px solid #d8dcd7;
+        padding: 18px;
+        border-radius: 10px;
+        min-width: 0;
+      }
+      p {
+        margin: 9px 0;
+        color: #496365;
+      }
+      a {
+        color: #00685f;
+        text-underline-offset: 3px;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        background: transparent;
+        color: #155a55;
+        border: 1px solid #9cb4b0;
+        padding: 7px 12px;
+        cursor: pointer;
+        border-radius: 6px;
+      }
+      button[aria-pressed='true'] {
+        background: #125950;
+        color: white;
+        border-color: #125950;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        text-align: center;
+        font-size: 13px;
+      }
+      .pair img,
+      canvas {
+        width: 100%;
+        display: block;
+        margin: 5px 0;
+        aspect-ratio: 0.6;
+        object-fit: cover;
+        background: #f5f5f5;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        margin: 8px 0;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #e5e7e4;
+        padding: 6px 0;
+        text-align: right;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 600;
+      }
+      #draft {
+        width: 100%;
+        display: block;
+        background: #f4f6f1;
+        border-radius: 5px;
+        margin: 9px auto;
+      }
+      label {
+        font-size: 13px;
+      }
+      input {
+        accent-color: #125950;
+      }
+      .note {
+        color: #974b23;
+      }
+      .bars {
+        border-top: 1px solid #ccd4cd;
+        padding-top: 14px;
+      }
+      details {
+        padding: 13px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      @media (max-width: 970px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .grid article:last-child {
+          grid-column: 1/-1;
+        }
+        #draft {
+          max-width: 520px;
+        }
+      }
+      @media (max-width: 620px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        main {
+          padding: 18px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <small>Figure 01 &nbsp; / &nbsp; Camera study</small><a href="photo-fit.html">Open photo fitter ↗</a>
+      </nav>
+      <header>
+        <h1>From two views to a lounge jacket</h1>
+        <div class="switch">
+          <button id="tape" aria-pressed="true">Photos + tapes</button
+          ><button id="photo" aria-pressed="false">Photos without tapes</button>
+        </div>
+      </header>
+      <p id="context" class="bars"></p>
+      <div class="grid">
+        <article>
+          <small>01 &nbsp; / &nbsp; Capture</small>
+          <h2>Input images</h2>
+          <div class="pair" id="photos"></div>
+          <p>
+            24 mm equivalent, level camera. The front is turned −10° and the right profile +10°. Both angles
+            were withheld from the fitter.
+          </p>
+          <div class="pair" id="masks"></div>
+          <p>MediaPipe person masks at 50% confidence. The front view has clear gaps beside the waist.</p>
+        </article>
+        <article>
+          <small>02 &nbsp; / &nbsp; Recovery</small>
+          <h2>Fitted mannequin</h2>
+          <div class="pair">
+            <div><canvas id="front" width="576" height="768"></canvas>Front · square</div>
+            <div><canvas id="side" width="576" height="768"></canvas>Side · square</div>
+          </div>
+          <p id="error"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Girth · cm</th>
+                <th>Image</th>
+                <th>Tape</th>
+                <th>Used</th>
+              </tr>
+            </thead>
+            <tbody id="girths"></tbody>
+          </table>
+          <p id="warning" class="note"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Shape · mm</th>
+                <th>Original</th>
+                <th>Fitted</th>
+              </tr>
+            </thead>
+            <tbody id="shape"></tbody>
+          </table>
+        </article>
+        <article>
+          <small>03 &nbsp; / &nbsp; MTOC · Diagram 15</small>
+          <h2>Lounge jacket</h2>
+          <nav>
+            <label><input type="checkbox" id="compare" checked /> Compare alternate draft in orange</label
+            ><label><input type="checkbox" id="guides" /> Construction</label>
+          </nav>
+          <svg
+            id="draft"
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Back on the left, forepart on the right"
+          ></svg>
+          <nav><a id="svg" download>Download draft SVG</a><a id="sheet" download>Save measure sheet</a></nav>
+          <p>
+            The SVG contains only the selected back and forepart. Review the balance before cutting. The sheet
+            opens in the <a href="index.html#mtoc-lounge-jacket">draft viewer</a>.
+          </p>
+        </article>
+      </div>
+      <article>
+        <h2>What reached the pattern?</h2>
+        <p id="mapping"></p>
+        <p>
+          The fitted nape-to-waist length places the waist line. The three girths set the body dimensions.
+          Half back comes from the MTOC chest chart. Coat length stays at the book’s 29 inches.
+        </p>
+        <p>
+          The mannequin’s stance and abdomen controls do not directly specify jacket alterations. Neck, erect,
+          stoop and stocky adjustments remain at zero. The sleeve lengths on the sheet are book defaults and
+          do not affect Diagram 15.
+        </p>
+        <details>
+          <summary>Inspect the remaining settings and camera estimates</summary>
+          <table>
+            <tbody id="more"></tbody>
+          </table>
+          <a href="/scripts/lounge-example/result.json" download>Full fitting record</a>
+        </details>
+      </article>
+    </main>
+    <script type="module" src="/scripts/photo-lounge.mjs"></script>
+  </body>
+</html>

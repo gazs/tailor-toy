@@ -1,0 +1,24 @@
+{
+  "kind": "measure-sheet",
+  "version": 1,
+  "customer": "Figure 01 tape",
+  "taken": "",
+  "draft": "mtoc-lounge-jacket",
+  "units": "in",
+  "measures": {
+    "naturalWaist": 15.3076842379513,
+    "fullLength": 29,
+    "xBack": 7.829050202155486,
+    "toElbow": 21,
+    "toCuff": 32,
+    "chest": 36.632401617243886,
+    "waist": 35.483470532344654,
+    "seat": 37.63824598491192,
+    "neck": 0,
+    "erect": 0,
+    "stoop": 0,
+    "stocky": 0
+  },
+  "figures": {},
+  "notes": "Synthetic figure 01 · 177.2 cm tall · 155 cm phone distance supplied · Chest, waist and seat supplied. Experimental. Check half back, length and balance."
+}
