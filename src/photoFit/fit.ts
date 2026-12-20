@@ -1,11 +1,12 @@
+import { solve } from './solve';
 import { figureValues, customFigure, figureFields, type FigureInput } from '../drape/customFigure';
-import type { Form } from '../drape/body';
+import { align, compare, surface, level, type Camera, type Hint, type View } from './camera';
 
 // Each row spans one thousandth of stature, from the crown down.
 // Horizontal coordinates are also in thousandths of stature, positive to the right.
 type Span = [number, number];
 export type Profile = Span[];
-export type Sample = { front: Profile; side: Profile; height: number };
+export type Sample = { front: Profile; side: Profile; height: number; hints?: Partial<Record<View, Hint>> };
 export type Girths = { chest: number; waist: number; seat: number };
 
 export function profile(mask: ArrayLike<number>, w: number, h: number, threshold: number): Profile {
@@ -55,30 +56,6 @@ export function estimate(s: Sample): Girths {
   return { chest: band(split, 15, 0.5), waist: band(355, 70, 0.2), seat: band(460, 80, 0.8) };
 }
 
-// Project the torso's actual collision surface. Sample radial intersections
-// rather than assuming that the back is deepest at the spine.
-function section(form: Form, y: number) {
-  const centre = form.centres(y)[0]!.z;
-  let back = Infinity,
-    front = -Infinity,
-    half = 0;
-  for (let i = 0; i <= 20; i++) {
-    const dx = Math.sin((i * Math.PI) / 20),
-      dz = Math.cos((i * Math.PI) / 20);
-    let lo = 0,
-      hi = 16;
-    for (let j = 0; j < 11; j++) {
-      const r = (lo + hi) / 2;
-      if (form.distance({ x: r * dx, y, z: centre + r * dz }) < 0) lo = r;
-      else hi = r;
-    }
-    half = Math.max(half, lo * dx);
-    back = Math.min(back, centre + lo * dz);
-    front = Math.max(front, centre + lo * dz);
-  }
-  return { back, front, half };
-}
-
 export const controls = [
   'stance',
   'round',
@@ -89,7 +66,7 @@ export const controls = [
   'lowerAbdomen',
   'seatShape',
 ] as const;
-export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes) {
+export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = true) {
   tapes ??= estimate(s);
   const defaults = figureValues({ height: s.height / 2.54, chest: tapes.chest / 2.54 });
   const input = {
@@ -107,105 +84,96 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes) {
     lowerAbdomen: 0,
     seatShape: 0,
   } satisfies FigureInput;
-  const scale = input.height / 1000;
-  function project(values: typeof input) {
-    const { form } = customFigure(values);
-    return Array.from({ length: 33 }, (_, j) => {
-      const i = 165 + j * 10;
-      return { i, ...section(form, (1000 - i) * scale) };
-    });
+  const neutral = surface(customFigure(input).form, input.height);
+  function cameras(lines: typeof neutral, previous = { front: level, side: level }) {
+    function adjust(view: View) {
+      const hint = angles ? (s.hints?.[view] ?? {}) : {};
+      return align(lines, view, s[view], previous[view], hint, angles, calibrate).camera;
+    }
+    return { front: adjust('front'), side: adjust('side') };
   }
-  const neutral = project(input);
-  function evaluate(values: typeof input, offset: number, magnification: number) {
-    const rows = (values === input ? neutral : project(values)).map(({ i, back, front, half }) => {
-      const pixel = Math.round(330 + (i - 330) * magnification + offset);
-      const [a, b] = s.side[pixel]!;
-      const w = (width(s.front[pixel]!) * scale) / (2 * magnification);
-      // Above the axilla the arms merge into the front outline.
-      const useWidth = i >= 265 && w * magnification < input.height * 0.14;
-      return {
-        i,
-        pixel,
-        back,
-        front,
-        half,
-        a: (a * scale) / magnification,
-        b: (b * scale) / magnification,
-        w,
-        useWidth,
-      };
-    });
-    const shift = rows.reduce((v, r) => v + r.a + r.b - r.back - r.front, 0) / (2 * rows.length);
-    const errors = rows.flatMap((r) => [
-      r.back + shift - r.a,
-      r.front + shift - r.b,
-      ...(r.useWidth ? [r.half - r.w] : []),
-    ]);
-    const mae = (25.4 * errors.reduce((t, x) => t + Math.abs(x), 0)) / errors.length;
-    const belly = rows.filter((r) => r.i >= 335 && r.i <= 425);
-    const bellyErrors = belly.map((r) => Math.abs(r.front + shift - r.b));
-    const backErrors = rows
-      .filter((r) => r.i >= 195 && r.i <= 425)
-      .map((r) => Math.abs(r.back + shift - r.a));
-    const bellyMax = Math.max(...bellyErrors) * 25.4;
-    const score =
-      errors.reduce((t, x) => t + Math.min(x * x, 2 * Math.abs(x)), 0) +
-      controls.reduce((t, k) => t + 0.35 * (values[k] - input[k]) ** 2, 0);
+  const current = cameras(neutral);
+  function evaluate(values: typeof input, lines: typeof neutral, c: Record<View, Camera>) {
+    const front = compare(lines, 'front', s.front, c.front),
+      side = compare(lines, 'side', s.side, c.side);
+    if (!front || !side) throw Error('Torso outside projection');
+    const mm = s.height / 100;
+
     return {
-      magnification,
-      offset,
       values,
-      rows,
-      shift,
-      mae,
-      bellyMax,
-      backMax: Math.max(...backErrors) * 25.4,
-      registration: score * magnification ** 2,
-      score:
-        score +
-        backErrors.reduce((sum, e) => sum + 2 * e * e, 0) +
-        bellyErrors.reduce((sum, e) => sum + 4 * e * e, 0),
+      front,
+      side,
+      mae: (mm * (front.absolute + side.absolute)) / (2 * (front.rows.length + side.rows.length)),
+      bellyMax: side.belly * mm,
+      backMax: side.back * mm,
     };
   }
-  // Align height independently of the pose controls, using the same
-  // registration for both the baseline and the fitted comparison.
-  // Use one isotropic image scale across both views. Stature alone
-  // gives no independent scale check, so only calibrate against tapes.
-  const scales = calibrate ? Array.from({ length: 25 }, (_, i) => 0.88 + i * 0.01) : [1];
-  const baseline = Array.from({ length: 17 }, (_, i) => 5 * i - 15)
-    .flatMap((offset) => scales.map((m) => evaluate(input, offset, m)))
-    .reduce((a, b) => (a.registration <= b.registration ? a : b));
-  let best = baseline;
-  function consider(next: typeof input) {
-    // Moving the belt must leave the nape and crotch in place.
-    const rise = next.outsideLeg - input.outsideLeg;
-    next.naturalWaist = input.naturalWaist - rise;
-    if (Math.abs(rise) > 2 || next.naturalWaist - defaults.scyeDepth < 4.1) return;
+  const dimensions: [keyof Camera, number, number, number][] = [];
+  if (angles)
+    dimensions.push(
+      ['roll', 10, -15, 15],
+      ['yaw', 10, -15, 15],
+      ['pitch', 10, -15, 15],
+      ['distance', 1, 1, 4],
+    );
+  dimensions.push(['offset', 20, -40, 60]);
+  if (calibrate) dimensions.push(['zoom', 0.05, 0.88, 1.12]);
+  const views = ['front', 'side'] as const;
+  const initial = [
+    ...controls.map(() => 0),
+    ...views.flatMap((v) => dimensions.map(([k, unit]) => (current[v][k] - level[k]) / unit)),
+  ];
+  // Reuse the expensive body surface for all camera perturbations.
+  const cache = new Map<string, typeof neutral>();
+  cache.set(controls.map(() => 0).join(), neutral);
+  function sample(x: number[]) {
+    const values = { ...input };
+    for (const [i, k] of controls.entries()) {
+      const v = input[k] + x[i]!;
+      if (v < figureFields[k][1] || v > figureFields[k][2]) return;
+      values[k] = v;
+    }
+    const rise = values.outsideLeg - input.outsideLeg;
+    values.naturalWaist -= rise;
+    if (Math.abs(rise) > 2 || values.naturalWaist - defaults.scyeDepth < 4.1) return;
+    const c = { front: { ...level }, side: { ...level } };
+    const error = x.slice(0, controls.length).map((v) => v * 2);
+    let index: number = controls.length;
+    for (const view of views)
+      for (const [key, unit, min, max] of dimensions) {
+        const value = level[key] + unit * x[index++]!;
+        c[view][key] = Math.max(min, Math.min(max, value));
+        const hint = key === 'yaw' || key === 'roll' ? s.hints?.[view]?.[key] : undefined;
+        error.push(((value - (hint ?? level[key])) / unit) * (hint === undefined ? 2 : 5));
+        error.push(((value - c[view][key]) / unit) * 40);
+      }
     try {
-      const candidate = evaluate(next, baseline.offset, baseline.magnification);
-      if (candidate.score < best.score) best = candidate;
-    } catch (error) {
+      const key = x.slice(0, controls.length).join();
+      let lines = cache.get(key);
+      if (!lines) {
+        lines = surface(customFigure(values).form, input.height);
+        if (cache.size > 14) cache.clear();
+        cache.set(key, lines);
+      }
+      const model = evaluate(values, lines, c);
+      for (const view of views)
+        for (const r of model[view].rows) {
+          const residual = (v: number) => v / Math.sqrt(1 + Math.abs(v) / 15);
+          error.push(residual(r.left - r.a), residual(r.right - r.b));
+        }
+      return { model, c, error };
+    } catch (e) {
       if (
         !(
-          error instanceof Error &&
-          /Cannot fit|Reduce the projection|Back length|must be between|Outside leg must/.test(error.message)
+          e instanceof Error &&
+          /Torso outside projection|Cannot fit|Reduce the projection|Back length|must be between|Outside leg must/.test(
+            e.message,
+          )
         )
       )
-        throw error;
+        throw e;
     }
   }
-  // Start from coupled changes as well. A higher belt by itself can
-  // worsen the fit until fullness below the belt is added.
-  for (const rise of [1, 2])
-    for (const fullness of [0.75, 1.5])
-      consider({ ...input, outsideLeg: input.outsideLeg + rise, abdomen: 0.75, lowerAbdomen: fullness });
-  for (const step of [0.75, 0.75, 0.375, 0.1875, 0.09375])
-    for (const key of controls) {
-      const start = best.values;
-      for (const sign of [-1, 1]) {
-        const v = start[key] + step * sign;
-        if (v >= figureFields[key][1] && v <= figureFields[key][2]) consider({ ...start, [key]: v });
-      }
-    }
-  return { baseline, best };
+  const { model: best, c } = solve(initial, sample);
+  return { baseline: evaluate(input, neutral, c), best };
 }

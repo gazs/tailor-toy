@@ -1,4 +1,6 @@
 import { controls, estimate, fit, profile, type Sample, type Girths } from './fit';
+import { orientation, type View } from './camera';
+import { synthetic, tapes as known, truth } from './synthetic';
 import { figureFields } from '../drape/customFigure';
 
 const el = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -8,6 +10,15 @@ const status = el('status'),
 const canvas = document.querySelector('canvas')!;
 const ctx = canvas.getContext('2d')!;
 let generation = 0;
+let worker: Worker | undefined;
+let rerun: (() => void) | undefined;
+el('correct').onchange = () => rerun?.();
+el('demo').onclick = () => {
+  const axis = el('axis').value;
+  const degrees = Number(el('degrees').value);
+  const sample = synthetic({ [axis]: degrees }, { [axis]: -degrees });
+  void run(sample, known, axis + ' ' + degrees + '° front / ' + -degrees + '° side');
+};
 
 function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
   ctx.clearRect(0, 0, 1100, 860);
@@ -21,6 +32,7 @@ function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
     ctx.fillStyle = '#e0e5e4';
     for (let i = 0; i < 605; i++) {
       const [a, b] = s[view][i]!;
+      if (!Number.isFinite(a + b)) continue;
       ctx.fillRect(x + 1.3 * a, 60 + 1.3 * i, 1.3 * (b - a), 2);
     }
     if (!fitted) continue;
@@ -31,14 +43,13 @@ function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
       ctx.setLineDash(base ? [10, 7] : []);
       for (const sign of [-1, 1]) {
         ctx.beginPath();
-        for (const r of model.rows) {
-          if (!side && !r.useWidth) {
-            ctx.stroke();
-            ctx.beginPath();
-            continue;
-          }
-          const inches = side ? model.shift + (sign === 1 ? r.front : r.back) : sign * r.half;
-          ctx.lineTo(x + (1.3 * inches * model.magnification * 2540) / s.height, 60 + 1.3 * r.pixel);
+        let last = -1;
+        for (const r of model[view].rows) {
+          const u = x + 1.3 * (sign === 1 ? r.right : r.left),
+            v = 60 + 1.3 * r.pixel;
+          if (r.pixel !== last + 10) ctx.moveTo(u, v);
+          else ctx.lineTo(u, v);
+          last = r.pixel;
         }
         ctx.stroke();
       }
@@ -47,6 +58,7 @@ function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
 }
 
 function start() {
+  worker?.terminate();
   generation++;
   save.disabled = true;
   results.replaceChildren();
@@ -54,7 +66,9 @@ function start() {
   status.textContent = 'Fitting…';
   return generation;
 }
-async function run(s: Sample, tapes?: Girths) {
+async function run(s: Sample, tapes?: Girths, demo?: string) {
+  rerun = () => void run(s, tapes, demo);
+  el('source').textContent = demo ? 'Synthetic · ' + demo : 'Uploaded photos';
   const id = start();
   el('empty').hidden = true;
   canvas.hidden = false;
@@ -63,14 +77,36 @@ async function run(s: Sample, tapes?: Girths) {
   if (id !== generation) return;
   try {
     const guess = estimate(s);
-    const { baseline, best } = fit(s, tapes);
+    const { baseline, best } = await new Promise<ReturnType<typeof fit>>((resolve, reject) => {
+      const active = (worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+      active.onmessage = ({ data }) => {
+        active.terminate();
+        if (data.error) reject(new Error(data.error));
+        else resolve(data.result);
+      };
+      active.onerror = (e) => {
+        active.terminate();
+        reject(new Error(e.message));
+      };
+      active.postMessage({ sample: s, tapes, angles: el('correct').checked });
+    });
+    if (id !== generation) return;
     draw(s, { baseline, best });
-    status.textContent = baseline.mae.toFixed(1) + ' → ' + best.mae.toFixed(1) + ' mm';
+    status.textContent =
+      'Standard → fitted · ' + baseline.mae.toFixed(1) + ' → ' + best.mae.toFixed(1) + ' mm';
     const table = document.createElement('table');
+    const keys = ['stance', 'round', 'abdomen', 'lowerAbdomen'] as const;
+    table.innerHTML = demo
+      ? '<tr><th>Setting</th><th>Fitted</th><th>Known</th></tr>'
+      : '<tr><th>Setting</th><th>Fitted</th></tr>';
     for (const k of controls) {
       const row = table.insertRow();
       row.insertCell().textContent = figureFields[k][0];
       row.insertCell().textContent = (best.values[k] * 25.4).toFixed(1) + ' mm';
+      if (demo) {
+        const knownKey = keys.find((key) => key === k);
+        row.insertCell().textContent = knownKey ? (truth[knownKey] * 25.4).toFixed(1) + ' mm' : '–';
+      }
     }
     const detail = document.createElement('p');
     detail.textContent =
@@ -78,10 +114,34 @@ async function run(s: Sample, tapes?: Girths) {
       best.backMax.toFixed(1) +
       ' mm · abdomen ' +
       best.bellyMax.toFixed(1) +
-      ' mm. Image scale ' +
-      Math.round(best.magnification * 100) +
-      '%.';
-    results.append(detail, table);
+      ' mm.';
+    const angles = document.createElement('table');
+    angles.innerHTML = '<tr><th>View</th><th>Yaw</th><th>Pitch</th><th>Roll</th></tr>';
+    for (const view of ['front', 'side'] as const) {
+      const { yaw, pitch, roll } = best[view].camera;
+      const row = angles.insertRow();
+      row.insertCell().textContent = view;
+      for (const v of [yaw, pitch, roll]) row.insertCell().textContent = v.toFixed(1) + '°';
+    }
+    results.append(angles, detail, table);
+    if (
+      !demo &&
+      [best.front.camera, best.side.camera].some(
+        (c) => Math.max(Math.abs(c.pitch), Math.abs(c.yaw), Math.abs(c.roll)) >= 14.5,
+      )
+    ) {
+      const warning = document.createElement('p');
+      warning.textContent =
+        'An angle reached the search limit. Retake the photos with the phone level and square to the body.';
+      results.prepend(warning);
+    }
+    if (demo) {
+      const error = document.createElement('p');
+      const diff =
+        (keys.reduce((sum, k) => sum + Math.abs(best.values[k] - truth[k]), 0) * 25.4) / keys.length;
+      error.textContent = 'Mean error across four known shape adjustments · ' + diff.toFixed(1) + ' mm';
+      results.prepend(error);
+    }
     for (const [label, g] of [
       ['Estimated', guess],
       ['Measured', tapes],
@@ -122,6 +182,8 @@ async function loadPose() {
   );
 }
 el('photo').onclick = async () => {
+  rerun = undefined;
+  el('source').textContent = '';
   const id = start();
   status.textContent = 'Segmenting…';
   try {
@@ -136,14 +198,17 @@ el('photo').onclick = async () => {
     if (tapes && !(chest > 0 && waist > 0 && seat > 0))
       throw Error('Enter all three tape measurements or leave them blank.');
     const pose = await loadPose();
-    async function extract(file: File) {
+    async function extract(file: File, view: View) {
       const image = await createImageBitmap(file);
       try {
         const result = pose.detect(image);
         try {
           const mask = result.segmentationMasks?.[0];
           if (!mask) throw Error('No person detected in ' + file.name);
-          return profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5);
+          return {
+            rows: profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5),
+            hint: orientation(result.landmarks[0] ?? [], image.width, image.height, view),
+          };
         } finally {
           result.close();
         }
@@ -152,10 +217,13 @@ el('photo').onclick = async () => {
       }
     }
     try {
-      const front = await extract(files[0]),
-        side = await extract(files[1]);
+      const front = await extract(files[0], 'front'),
+        side = await extract(files[1], 'side');
       if (id === generation) {
-        await run({ height, front, side }, tapes);
+        await run(
+          { height, front: front.rows, side: side.rows, hints: { front: front.hint, side: side.hint } },
+          tapes,
+        );
       }
     } finally {
       pose.close();

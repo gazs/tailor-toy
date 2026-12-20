@@ -34,6 +34,9 @@
       border-radius: 10px;
       padding: 18px;
     }
+    [hidden] {
+      display: none;
+    }
     canvas {
       width: 100%;
       display: block;
@@ -79,6 +82,14 @@
     #status {
       min-height: 24px;
     }
+    th:first-child {
+      text-align: left;
+    }
+    th:not(:first-child),
+    td:not(:first-child) {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
     td:last-child {
       text-align: right;
     }
@@ -102,6 +113,26 @@
   <h1>Silhouette fitting</h1>
   <main>
     <section>
+      <small>CAMERA TEST</small>
+      <p>
+        <select id="axis" aria-label="Camera rotation">
+          <option>roll</option>
+          <option>yaw</option>
+          <option>pitch</option>
+        </select>
+        <select id="degrees" aria-label="Front angle">
+          <option value="5">+5°</option>
+          <option value="-5">−5°</option>
+          <option value="10">+10°</option>
+          <option value="-10">−10°</option>
+          <option value="15">+15°</option>
+          <option value="-15">−15°</option>
+          <option value="0">0°</option>
+        </select>
+        <button id="demo">Fit synthetic views</button>
+      </p>
+      <label><input type="checkbox" checked id="correct" /> Correct camera angles</label>
+      <p id="source"></p>
       <p id="empty">Your torso outlines will appear here after fitting.</p>
       <canvas hidden width="1100" height="860"></canvas>
       <div style="text-align: center">
@@ -111,7 +142,7 @@
     </section>
     <aside>
       <small>CONTOUR ERROR</small>
-      <p id="status" role="status">Choose front and side photos.</p>
+      <p id="status" role="status">Try the camera test or choose two photos.</p>
       <div id="results"></div>
       <p>
         <button id="save" disabled>Save to Figures</button> &nbsp; <a href="/drape.html">Open drape ↗</a>
@@ -134,8 +165,9 @@
     </aside>
   </main>
   <footer>
-    Torso only. Error is the mean distance to sampled outline edges. The adjustments are experimental.
-    Shoulder and blade shape remain at their defaults.<br />
+    Torso only. Error is the mean distance to sampled outline edges. The adjustments are experimental. Angles
+    are estimates within ±15°. Keep the phone level when possible. Posture can resemble camera tilt. Shoulder
+    and blade shape remain at their defaults.<br />
   </footer>
   <script type="module" src="/src/photoFit/main.ts"></script>
 </html>
