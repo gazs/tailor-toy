@@ -113,6 +113,32 @@
         margin-top: 12px;
       }
     }
+    #guides {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin: 8px 0;
+    }
+    #guides span {
+      border-radius: 6px;
+      padding: 5px;
+      background: #f1f2ef;
+      text-align: center;
+      font-size: 12px;
+    }
+    #guides b {
+      display: block;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    #guides [data-state='good'] {
+      background: #dbf3e7;
+      color: #115744;
+    }
+    #guides [data-state='adjust'] {
+      background: #ffead2;
+      color: #8a4310;
+    }
   </style>
   <small>FITTING ROOM &nbsp; / &nbsp; RESEARCH</small>
   <h1>Silhouette fitting</h1>
@@ -167,9 +193,18 @@
             On a portrait phone, use the rear camera at mid-body height. Centre the full body. Photos stay in
             this tab. A new capture replaces the corresponding file.
           </p>
+          <p>
+            Aim for roll and pitch within 2° and yaw within 5° of the requested view. A dash means the reading
+            is unavailable.
+          </p>
           <button id="openPhone">Start rear camera</button>
           <button id="closePhone" hidden>Stop camera</button> <button id="clearShots">Clear photos</button>
           <video id="preview" muted playsinline hidden></video>
+          <div id="guides" hidden>
+            <span>Roll<b id="liveRoll">—</b></span>
+            <span>Pitch<b id="livePitch">—</b></span>
+            <span>Yaw est.<b id="liveYaw">—</b></span>
+          </div>
           <p id="phoneInfo"></p>
           <button id="snap" hidden>Capture front</button>
         </details>

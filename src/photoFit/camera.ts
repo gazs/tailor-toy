@@ -118,6 +118,37 @@ export function compare(lines: Surface, view: View, target: Profile, camera: Cam
 export type Tilt = Pick<Camera, 'pitch' | 'roll'>;
 export type Hint = { yaw?: number; roll?: number };
 type Landmark = { x: number; y: number; z: number; visibility?: number };
+// MediaPipe world points are in metres. Undo the image roll and pitch
+// before comparing the shoulder and hip axes to the requested view.
+// A compass heading alone cannot determine the turn relative to the wearer.
+export function torsoYaw(
+  points: Landmark[],
+  view: View,
+  tilt: Tilt = { pitch: 0, roll: 0 },
+): number | undefined {
+  const pitch = tilt.pitch * rad,
+    roll = tilt.roll * rad;
+  function axis(index: number) {
+    const a = points[index],
+      b = points[index + 1];
+    if (!a || !b || Math.min(a.visibility ?? 1, b.visibility ?? 1) < 0.4) return;
+    const x = a.x - b.x,
+      y = a.y - b.y;
+    const across = Math.cos(roll) * x + Math.sin(roll) * y;
+    const down = Math.cos(roll) * y - Math.sin(roll) * x;
+    const depth = Math.cos(pitch) * (b.z - a.z) + Math.sin(pitch) * down;
+    if (!Number.isFinite(across + depth) || Math.hypot(across, depth) < 0.08) return;
+    return Math.atan2(depth, across);
+  }
+  const shoulders = axis(11),
+    hips = axis(23);
+  if (shoulders === undefined || hips === undefined || Math.cos(shoulders - hips) < Math.cos(20 * rad))
+    return;
+  const angle = Math.atan2(Math.sin(shoulders) + Math.sin(hips), Math.cos(shoulders) + Math.cos(hips));
+  const relative = angle / rad + (view === 'side' ? 90 : 0);
+  return ((relative + 540) % 360) - 180;
+}
+
 export function orientation(l: Landmark[], w: number, h: number, view: View): Hint {
   const a = l[11],
     b = l[12],

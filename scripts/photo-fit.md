@@ -69,3 +69,9 @@ node scripts/figure-report.mjs retry-tilt-recovery.local
 ```
 
 Noisy readings add independent uniform offsets from −1° to +1° to pitch and roll in each image, round the sum to whole degrees, then clamp to ±15°. Distance, yaw and body settings remain withheld. The report checks each trial against the original figure and camera inputs before exporting it. This tests sensitivity to a simulated reference, not the accuracy of any phone.
+
+## Live alignment
+
+Roll and pitch come from the phone. Yaw is a visual estimate of how far the torso has turned from the requested view. The browser uses the shoulder and hip axes from MediaPipe world landmarks, accounting for phone tilt. A right-facing profile and a square front view each have a target of 0° in their own view. The preview refreshes pose estimates roughly three times per second and closes its camera and model when capture stops.
+
+The green guides use ±2° for pitch and roll and ±5° for yaw. These are experimental capture targets, not established accuracy bounds. Hidden landmarks or a shoulder/hip disagreement over 20° suppress the yaw reading. The final fit estimates yaw again from the captured image. No compass bearing is needed.

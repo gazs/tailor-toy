@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { align, compare, level, orientation, render, surface } from '../../src/photoFit/camera';
+import { align, compare, level, orientation, render, surface, torsoYaw } from '../../src/photoFit/camera';
 import { customFigure } from '../../src/drape/customFigure';
 import { solve } from '../../src/photoFit/solve';
 import { synthetic, tapes, truth } from '../../src/photoFit/synthetic';
@@ -64,4 +64,37 @@ describe('camera-aware silhouette fitting', () => {
     expect(best.values.seat).toBeCloseTo(truth.seat);
     expect(best.mae).toBeLessThan(2);
   }, 60000);
+});
+
+describe('person-relative yaw', () => {
+  function pose(yaw: number, pitch = 0, roll = 0) {
+    const [a, p, r] = [yaw, pitch, roll].map((n) => (n * Math.PI) / 180) as [number, number, number];
+    const pts = Array.from({ length: 25 }, () => ({ x: 0, y: 0, z: 0, visibility: 1 }));
+    for (const i of [11, 23]) {
+      const w = i === 11 ? 0.4 : 0.3;
+      pts[i] = {
+        x: w * (Math.cos(r) * Math.cos(a) - Math.sin(r) * Math.sin(p) * Math.sin(a)),
+        y: w * (Math.sin(r) * Math.cos(a) + Math.cos(r) * Math.sin(p) * Math.sin(a)),
+        z: -w * Math.cos(p) * Math.sin(a),
+        visibility: 1,
+      };
+    }
+    return pts;
+  }
+  it('measures deviation from the requested front or right-facing side view', () => {
+    for (const yaw of [-15, -5, 0, 5, 15]) {
+      expect(torsoYaw(pose(yaw, 6, -4), 'front', { pitch: 6, roll: -4 })).toBeCloseTo(yaw);
+      expect(torsoYaw(pose(yaw - 90, 6, -4), 'side', { pitch: 6, roll: -4 })).toBeCloseTo(yaw);
+    }
+    expect(Math.abs(torsoYaw(pose(90), 'side')!)).toBeCloseTo(180);
+  });
+  it('does not report a good angle for missing, hidden or twisted landmarks', () => {
+    const pts = pose(0);
+    pts[23] = pose(40)[23]!;
+    expect(torsoYaw(pts, 'front')).toBeUndefined();
+    pts[23] = pose(0)[23]!;
+    pts[11]!.visibility = 0.2;
+    expect(torsoYaw(pts, 'front')).toBeUndefined();
+    expect(torsoYaw([], 'side')).toBeUndefined();
+  });
 });

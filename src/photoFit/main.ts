@@ -1,6 +1,7 @@
+import { loadPose } from './pose';
 import { phoneCapture } from './capture';
 import { controls, estimate, fit, profile, type Sample, type Girths } from './fit';
-import { orientation, type View } from './camera';
+import { orientation, torsoYaw, type View } from './camera';
 import { synthetic, tapes as known, truth } from './synthetic';
 import { figureFields } from '../drape/customFigure';
 
@@ -193,18 +194,6 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
     status.textContent = (e as Error).message;
   }
 }
-async function loadPose() {
-  const url = '/photo-fit.local/package/vision_bundle.mjs';
-  const { FilesetResolver, PoseLandmarker } = await import(/* @vite-ignore */ url);
-  return PoseLandmarker.createFromOptions(
-    await FilesetResolver.forVisionTasks('/photo-fit.local/package/wasm'),
-    {
-      baseOptions: { modelAssetPath: '/photo-fit.local/pose.task' },
-      runningMode: 'IMAGE',
-      outputSegmentationMasks: true,
-    },
-  );
-}
 el('photo').onclick = async () => {
   rerun = undefined;
   el('source').textContent = '';
@@ -234,9 +223,12 @@ el('photo').onclick = async () => {
         try {
           const mask = result.segmentationMasks?.[0];
           if (!mask) throw Error('No person detected in ' + file.name);
+          const hint = orientation(result.landmarks[0] ?? [], image.width, image.height, view);
+          const yaw = torsoYaw(result.worldLandmarks?.[0] ?? [], view, tilt[view]);
+          if (yaw !== undefined && Math.abs(yaw) <= 25) hint.yaw = yaw;
           return {
             rows: profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5),
-            hint: orientation(result.landmarks[0] ?? [], image.width, image.height, view),
+            hint,
           };
         } finally {
           result.close();
