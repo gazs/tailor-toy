@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Silhouette fitting · Photo fit</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 4vh auto;
+      padding: 0 22px;
+      max-width: 1050px;
+      background: #f6f4ed;
+      color: #183732;
+      font: 15px/1.5 system-ui;
+    }
+    h1 {
+      font: 42px Georgia;
+      margin: 4px 0 20px;
+    }
+    small {
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+    }
+    section,
+    aside {
+      background: white;
+      border: 1px solid #dadbd1;
+      border-radius: 10px;
+      padding: 18px;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+    }
+    select,
+    button,
+    input {
+      font: inherit;
+      border: 1px solid #bdc9c3;
+      border-radius: 5px;
+      padding: 6px;
+      max-width: 100%;
+    }
+    button {
+      background: #18554a;
+      color: white;
+      cursor: pointer;
+      padding: 7px 14px;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    label {
+      display: block;
+      margin: 8px 0;
+    }
+    b {
+      font-variant-numeric: tabular-nums;
+    }
+    p {
+      margin: 10px 0;
+    }
+    summary {
+      cursor: pointer;
+    }
+    a {
+      color: #18554a;
+    }
+    footer {
+      font-size: 13px;
+      margin: 20px 0;
+    }
+    #status {
+      min-height: 24px;
+    }
+    td:last-child {
+      text-align: right;
+    }
+    table {
+      width: 100%;
+    }
+    td {
+      border-bottom: 1px solid #eee;
+      padding: 5px 0;
+    }
+    @media (max-width: 740px) {
+      main {
+        display: block;
+      }
+      aside {
+        margin-top: 12px;
+      }
+    }
+  </style>
+  <small>FITTING ROOM &nbsp; / &nbsp; RESEARCH</small>
+  <h1>Silhouette fitting</h1>
+  <main>
+    <section>
+      <p id="empty">Your torso outlines will appear here after fitting.</p>
+      <canvas hidden width="1100" height="860"></canvas>
+      <div style="text-align: center">
+        Grey silhouette &nbsp; <b style="color: #bd6020">– – Standard posture</b> &nbsp;
+        <b style="color: #00786a">━ Fitted torso</b>
+      </div>
+    </section>
+    <aside>
+      <small>CONTOUR ERROR</small>
+      <p id="status" role="status">Choose front and side photos.</p>
+      <div id="results"></div>
+      <p>
+        <button id="save" disabled>Save to Figures</button> &nbsp; <a href="/drape.html">Open drape ↗</a>
+      </p>
+      <details open>
+        <summary>Try your own photos</summary>
+        <p>
+          One person in fitted clothing, full length, arms clear of the waist. Face right in the side image.
+          Processing stays in this browser.
+        </p>
+        <label>Height (cm) <input type="number" id="height" min="140" max="213" value="175" /></label>
+        <label>Front <input type="file" accept="image/*" id="front" /></label>
+        <label>Side <input type="file" accept="image/*" id="side" /></label>
+        <p>Optional tape measurements in cm. Leave all three blank to estimate.</p>
+        <label>Chest <input id="chest" type="number" step="any" /></label>
+        <label>Waist <input id="waist" type="number" step="any" /></label>
+        <label>Seat <input id="seat" type="number" step="any" /></label>
+        <button id="photo">Segment and fit</button>
+      </details>
+    </aside>
+  </main>
+  <footer>
+    Torso only. Error is the mean distance to sampled outline edges. The adjustments are experimental.
+    Shoulder and blade shape remain at their defaults.<br />
+  </footer>
+  <script type="module" src="/src/photoFit/main.ts"></script>
+</html>

@@ -52,6 +52,7 @@ export const figureFields = {
   rearExtension: ['Extend fill down', 0, 1],
   chestDepth: ['Chest depth change', -1.5, 1.5],
   abdomen: ['Abdomen projection', -1.5, 2],
+  lowerAbdomen: ['Lower abdomen fullness', -1, 2],
   seatShape: ['Flat ↔ full seat', -1.5, 1.5],
   bow: ['Knock knees ↔ bow', -1, 1],
 } as const;
@@ -149,6 +150,7 @@ export function figureValues({ chart: source, ...overrides }: FigureInput): Figu
     rearExtension: 0,
     chestDepth: 0,
     abdomen: source === 'mtoc' ? -5 / 16 : 0,
+    lowerAbdomen: 0,
     seatShape: 0,
     bow: 0,
     ...input,
@@ -450,7 +452,13 @@ export function customFigure(input: FigureInput) {
     // 8 mm reduction at mid-rise lets the back recede into the thighs.
     const below = tailored ? clamp((seatLine - y) / (seatLine - fork)) : 0;
     const trim = (0.8 / CM) * (m.seat / 38) * 4 * below * (1 - below) / tailoredSeat.depth;
+    // Vary fullness between waist and seat independently of both tape
+    // sections. Stretch depth about the rear tangent so the lower back
+    // stays put. The same rows drive preview, contact and tape sampling.
+    const rise = clamp((waist - y) / (waist - seatLine));
+    const fullness = m.lowerAbdomen * smooth(rise / 0.26) * smooth((1 - rise) / 0.6);
     const shift =
+      fullness * 0.5 +
       lumbarArc +
       ribShift * ribs +
       bend(y) +
@@ -471,7 +479,7 @@ export function customFigure(input: FigureInput) {
       ? 0.025 * hip * Math.sin(Math.PI * Math.sqrt((seatLine - y) / (seatLine - fork))) ** 2
       : 0;
     const sx = at(anchor) + ribWidth * widthWeight - underSeat,
-      sz = at(depths) + depthChange * ribs - trim;
+      sz = at(depths) + depthChange * ribs - trim + fullness / waistSpan;
     const legScale = y < fork ? at(legScales) : sx;
     // Keep each leg's medial edge away from the other as girth changes.
     const span = y < fork ? mix(1, hip, smooth((y - 9) / (fork - 9))) : sx;
