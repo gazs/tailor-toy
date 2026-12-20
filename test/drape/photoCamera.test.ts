@@ -3,9 +3,19 @@ import { align, compare, level, orientation, render, surface } from '../../src/p
 import { customFigure } from '../../src/drape/customFigure';
 import { solve } from '../../src/photoFit/solve';
 import { synthetic, tapes, truth } from '../../src/photoFit/synthetic';
+import { phoneTilt } from '../../src/photoFit/capture';
 import { fit } from '../../src/photoFit/fit';
 
 describe('camera-aware silhouette fitting', () => {
+  it('reads gravity for portrait rear-camera shots and rejects missing or steep angles', () => {
+    expect(phoneTilt(85, 0)).toEqual({ pitch: 5, roll: -0 });
+    expect(phoneTilt(95, 0)).toEqual({ pitch: -5, roll: 0 });
+    expect(phoneTilt(80, -90)).toEqual({ pitch: 0, roll: 10 });
+    expect(phoneTilt(80, 90)).toEqual({ pitch: 0, roll: -10 });
+    expect(phoneTilt(null, 0)).toBeUndefined();
+    expect(phoneTilt(40, 0)).toBeUndefined();
+    expect(phoneTilt(0, 0)).toBeUndefined();
+  });
   it('uses image aspect ratio and ignores occluded landmark hints', () => {
     const l = Array.from({ length: 25 }, () => ({ x: 0.5, y: 0.65, z: 0, visibility: 1 }));
     l[11]!.x = 0.72;

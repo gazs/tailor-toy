@@ -34,6 +34,11 @@
       border-radius: 10px;
       padding: 18px;
     }
+    video {
+      width: 100%;
+      max-height: 50vh;
+      background: #172e29;
+    }
     [hidden] {
       display: none;
     }
@@ -132,6 +137,8 @@
         <button id="demo">Fit synthetic views</button>
       </p>
       <label><input type="checkbox" checked id="correct" /> Correct camera angles</label>
+      <label><input type="checkbox" checked id="reference" /> Use tilt readings when available</label>
+      <p><a href="/figure-recovery.html">Compare 300 figures</a></p>
       <p id="source"></p>
       <p id="empty">Your torso outlines will appear here after fitting.</p>
       <canvas hidden width="1100" height="860"></canvas>
@@ -154,8 +161,22 @@
           Processing stays in this browser.
         </p>
         <label>Height (cm) <input type="number" id="height" min="140" max="213" value="175" /></label>
+        <details>
+          <summary>Capture with phone tilt</summary>
+          <p>
+            On a portrait phone, use the rear camera at mid-body height. Centre the full body. Photos stay in
+            this tab. A new capture replaces the corresponding file.
+          </p>
+          <button id="openPhone">Start rear camera</button>
+          <button id="closePhone" hidden>Stop camera</button> <button id="clearShots">Clear photos</button>
+          <video id="preview" muted playsinline hidden></video>
+          <p id="phoneInfo"></p>
+          <button id="snap" hidden>Capture front</button>
+        </details>
         <label>Front <input type="file" accept="image/*" id="front" /></label>
+        <p id="frontReading"></p>
         <label>Side <input type="file" accept="image/*" id="side" /></label>
+        <p id="sideReading"></p>
         <p>Optional tape measurements in cm. Leave all three blank to estimate.</p>
         <label>Chest <input id="chest" type="number" step="any" /></label>
         <label>Waist <input id="waist" type="number" step="any" /></label>

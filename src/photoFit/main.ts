@@ -1,3 +1,4 @@
+import { phoneCapture } from './capture';
 import { controls, estimate, fit, profile, type Sample, type Girths } from './fit';
 import { orientation, type View } from './camera';
 import { synthetic, tapes as known, truth } from './synthetic';
@@ -12,11 +13,21 @@ const ctx = canvas.getContext('2d')!;
 let generation = 0;
 let worker: Worker | undefined;
 let rerun: (() => void) | undefined;
-el('correct').onchange = () => rerun?.();
+const shots = phoneCapture();
+el('correct').onchange = () => {
+  el('reference').disabled = !el('correct').checked;
+  rerun?.();
+};
+el('reference').onchange = () => rerun?.();
 el('demo').onclick = () => {
   const axis = el('axis').value;
   const degrees = Number(el('degrees').value);
   const sample = synthetic({ [axis]: degrees }, { [axis]: -degrees });
+  const reading = (angle: number) => ({
+    roll: axis === 'roll' ? angle : 0,
+    pitch: axis === 'pitch' ? angle : 0,
+  });
+  sample.tilt = { front: reading(degrees), side: reading(-degrees) };
   void run(sample, known, axis + ' ' + degrees + '° front / ' + -degrees + '° side');
 };
 
@@ -68,7 +79,11 @@ function start() {
 }
 async function run(s: Sample, tapes?: Girths, demo?: string) {
   rerun = () => void run(s, tapes, demo);
-  el('source').textContent = demo ? 'Synthetic · ' + demo : 'Uploaded photos';
+  const { tilt, ...unreferenced } = s;
+  const useTilt = tilt && Object.keys(tilt).length > 0 && el('correct').checked && el('reference').checked;
+  el('source').textContent =
+    (demo ? 'Synthetic · ' + demo : 'Your photos') +
+    (useTilt ? (demo ? ' · exact simulated tilt' : ' · recorded tilt') : ' · no tilt reference');
   const id = start();
   el('empty').hidden = true;
   canvas.hidden = false;
@@ -77,7 +92,7 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
   if (id !== generation) return;
   try {
     const guess = estimate(s);
-    const { baseline, best } = await new Promise<ReturnType<typeof fit>>((resolve, reject) => {
+    const { baseline, best, stanceSpread } = await new Promise<ReturnType<typeof fit>>((resolve, reject) => {
       const active = (worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
       active.onmessage = ({ data }) => {
         active.terminate();
@@ -88,10 +103,10 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
         active.terminate();
         reject(new Error(e.message));
       };
-      active.postMessage({ sample: s, tapes, angles: el('correct').checked });
+      active.postMessage({ sample: useTilt ? s : unreferenced, tapes, angles: el('correct').checked });
     });
     if (id !== generation) return;
-    draw(s, { baseline, best });
+    draw(s, { baseline, best, stanceSpread });
     status.textContent =
       'Standard → fitted · ' + baseline.mae.toFixed(1) + ' → ' + best.mae.toFixed(1) + ' mm';
     const table = document.createElement('table');
@@ -124,6 +139,15 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
       for (const v of [yaw, pitch, roll]) row.insertCell().textContent = v.toFixed(1) + '°';
     }
     results.append(angles, detail, table);
+    if (stanceSpread !== undefined && stanceSpread > 10) {
+      const message = document.createElement('p');
+      message.style.color = '#954111';
+      message.textContent =
+        'Check stance before cutting. The two camera fits differed by ' +
+        stanceSpread.toFixed(1) +
+        ' mm in stance. Try a new side view with the camera level.';
+      results.prepend(message);
+    }
     if (
       !demo &&
       [best.front.camera, best.side.camera].some(
@@ -189,7 +213,12 @@ el('photo').onclick = async () => {
   try {
     const height = el('height').valueAsNumber;
     if (!el('height').checkValidity() || !height) throw Error('Check height.');
-    const files = ['front', 'side'].map((k) => el(k).files?.[0]);
+    const tilt: NonNullable<Sample['tilt']> = {};
+    const files = (['front', 'side'] as const).map((view) => {
+      const shot = shots[view];
+      if (shot) tilt[view] = shot.tilt;
+      return shot?.file ?? el(view).files?.[0];
+    });
     if (!files[0] || !files[1]) throw Error('Choose both photos.');
     const chest = el('chest').valueAsNumber,
       waist = el('waist').valueAsNumber,
@@ -221,7 +250,7 @@ el('photo').onclick = async () => {
         side = await extract(files[1], 'side');
       if (id === generation) {
         await run(
-          { height, front: front.rows, side: side.rows, hints: { front: front.hint, side: side.hint } },
+          { height, tilt, front: front.rows, side: side.rows, hints: { front: front.hint, side: side.hint } },
           tapes,
         );
       }

@@ -12,10 +12,17 @@ const labels = {
   lowerAbdomen: 'Lower abdomen',
   seatShape: 'Seat fullness',
 };
-const lines = (await (await fetch('/scripts/figure-results.csv')).text()).trim().split('\n');
-const fields = lines.shift().split(',');
-const records = lines.map((line) =>
-  Object.fromEntries(line.split(',').map((v, i) => [fields[i], fields[i] === 'status' ? v : Number(v)])),
+async function read(name) {
+  const response = await fetch('/scripts/' + name + '-results.csv');
+  if (!response.ok) throw Error('Results unavailable');
+  const lines = (await response.text()).trim().split('\n');
+  const fields = lines.shift().split(',');
+  return lines.map((line) =>
+    Object.fromEntries(line.split(',').map((v, i) => [fields[i], fields[i] === 'status' ? v : Number(v)])),
+  );
+}
+const [baseline, withTilt, retry, retryTilt] = await Promise.all(
+  ['figure', 'tilt', 'retry-figure', 'retry-tilt'].map(read),
 );
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const pct = (x) => Math.round(x * 100) + '%';
@@ -65,10 +72,18 @@ function levelComparison(d, mesh) {
     const sample = { height: d.height_mm / 10 };
     for (const view of ['front', 'side'])
       sample[view] = render(mesh, view, { ...level, distance: d[view + '_distance'] });
+    if (el('method').value === 'tilt') {
+      sample.tilt = {};
+      for (const view of ['front', 'side']) {
+        const reading = (angle) => d[view + '_' + angle + '_reading'] - Math.round(d[view + '_' + angle]);
+        sample.tilt[view] = { pitch: reading('pitch'), roll: reading('roll') };
+      }
+    }
     worker.postMessage({
       sample,
       tapes: { chest: d.chest_mm / 10, waist: d.waist_mm / 10, seat: d.seat_mm / 10 },
       angles: true,
+      retry: el('retry').checked,
     });
   };
 }
@@ -98,6 +113,14 @@ function pick(d) {
       .map((v) => ['yaw', 'pitch', 'roll'].map((k) => f(d[v + '_' + k]) + '°').join(', ') + ' (' + v + ')')
       .join(' and ') +
     '.';
+  if (el('method').value === 'tilt') {
+    el('capture').textContent +=
+      ' Simulated pitch and roll readings were ' +
+      ['front', 'side']
+        .map((v) => d[v + '_pitch_reading'] + '°, ' + d[v + '_roll_reading'] + '° (' + v + ')')
+        .join(' and ') +
+      '.';
+  }
   let svg = '';
   for (const kind of ['original', 'fit']) {
     const input = {};
@@ -138,11 +161,38 @@ function pick(d) {
   const active = el('plot').querySelector('[data-id="' + d.id + '"]');
   if (active) el('plot').append(active);
 }
-function show() {
+function show(keep = false) {
+  const previous = person.value;
+  const [original, measured] = el('retry').checked ? [retry, retryTilt] : [baseline, withTilt];
+  const paired = new Map(measured.map((d) => [d.id, d]));
+  const records = el('method').value === 'tilt' ? measured : original;
+  el('download').href =
+    '/scripts/' +
+    (el('retry').checked ? 'retry-' : '') +
+    (el('method').value === 'tilt' ? 'tilt' : 'figure') +
+    '-results.csv';
   const subset = records.filter(
     (d) => el('group').value === 'all' || d.limit_deg === Number(el('group').value),
   );
   data = subset.filter((d) => d.status === 'ok');
+  const pairs = original.filter(
+    (d) =>
+      d.status === 'ok' &&
+      paired.get(d.id)?.status === 'ok' &&
+      (el('group').value === 'all' || d.limit_deg === Number(el('group').value)),
+  );
+  const avg = (d) => mean(controls.map((k) => diff(d, k)));
+  const improved = pairs.filter((d) => avg(paired.get(d.id)) < avg(d)).length;
+  el('paired').textContent =
+    'On the same ' +
+    pairs.length +
+    ' figures, adding noisy pitch and roll readings changed mean error from ' +
+    f(mean(pairs.map(avg))) +
+    ' to ' +
+    f(mean(pairs.map((d) => avg(paired.get(d.id))))) +
+    ' mm. ' +
+    improved +
+    ' figures improved.';
   const errors = data.flatMap((d) => controls.map((k) => diff(d, k)));
   el('intro').textContent =
     data.length +
@@ -232,13 +282,16 @@ function show() {
   el('caption').textContent =
     'Mean signed difference (fitted minus original) ' + f(mean(data.map((d) => delta(d, key)))) + ' mm.';
   person.replaceChildren(...data.map((d) => new Option('Figure ' + (d.id + 1), d.id)));
-  worst();
+  const retained = keep && data.find((d) => String(d.id) === previous);
+  if (retained) pick(retained);
+  else worst();
 }
 function worst() {
   pick(data.reduce((a, b) => (diff(a, key) > diff(b, key) ? a : b)));
 }
 person.onchange = () => pick(data.find((d) => d.id === +person.value));
-el('group').onchange = show;
+el('group').onchange = () => show();
+el('method').onchange = el('retry').onchange = () => show(true);
 el('worst').onclick = worst;
 el('summary').onclick = (e) => {
   if (e.target.dataset.key) {

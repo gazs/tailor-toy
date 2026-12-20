@@ -11,6 +11,22 @@ if (
   (!process.argv.includes('--preview') && (ids.size !== 300 || data.some((d, i) => d.id !== i)))
 )
   throw Error('Missing or duplicate trials');
+const withTilt = !!data[0].tilt;
+if (data.some((d) => !!d.tilt !== withTilt)) throw Error('Mixed camera reference modes');
+const retried = process.argv[2]?.startsWith('retry-');
+if (withTilt || retried) {
+  const baseline = readFileSync('figure-recovery.local', 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+    .sort((a, b) => a.id - b.id);
+  for (const d of data) {
+    for (const key of ['body', 'front', 'side', 'defaults']) {
+      if (JSON.stringify(d[key]) !== JSON.stringify(baseline[d.id]?.[key]))
+        throw Error('Mismatched ' + key + ' on ' + d.id);
+    }
+  }
+}
 const keys = Object.keys(data[0].defaults);
 const rows = data.map((d) => {
   const row = {
@@ -31,6 +47,11 @@ const rows = data.map((d) => {
       row[v + '_' + k] = d[v][k];
       row[v + '_' + k + '_fit'] = d[v + 'Fit']?.[k];
     }
+  if (withTilt)
+    for (const view of ['front', 'side'])
+      for (const angle of ['pitch', 'roll']) {
+        row[view + '_' + angle + '_reading'] = d.tilt[view][angle];
+      }
   return row;
 });
 const fields = Object.keys(rows[0]);
@@ -43,7 +64,7 @@ function format(value) {
   return value.replace(/[,\n]/g, ' ');
 }
 writeFileSync(
-  'scripts/figure-results.csv',
+  'scripts/' + (retried ? 'retry-' : '') + (withTilt ? 'tilt' : 'figure') + '-results.csv',
   [fields.join(','), ...rows.map((row) => fields.map((k) => format(row[k])).join(','))].join('\n') + '\n',
 );
 const ok = data.filter((d) => d.values);

@@ -113,6 +113,9 @@ export function compare(lines: Surface, view: View, target: Profile, camera: Cam
   return { rows, shift, loss: loss / rows.length, absolute, belly, back, camera };
 }
 
+// A camera reference is independent of the wearer's pose. Keep it
+// separate from shoulders/hips, which can tilt with the body.
+export type Tilt = Pick<Camera, 'pitch' | 'roll'>;
 export type Hint = { yaw?: number; roll?: number };
 type Landmark = { x: number; y: number; z: number; visibility?: number };
 export function orientation(l: Landmark[], w: number, h: number, view: View): Hint {
@@ -139,20 +142,22 @@ export function align(
   hint: Hint,
   angles: boolean,
   calibrate: boolean,
+  tilt?: Tilt,
 ) {
   function probe(camera: Camera) {
     const result = compare(lines, view, target, camera);
     if (!result) return;
     const penalty =
       0.025 * (camera.yaw - (hint.yaw ?? 0)) ** 2 +
-      0.025 * camera.pitch ** 2 +
-      0.04 * (camera.roll - (hint.roll ?? 0)) ** 2 +
+      (tilt
+        ? (camera.pitch - tilt.pitch) ** 2 + (camera.roll - tilt.roll) ** 2
+        : 0.025 * camera.pitch ** 2 + 0.04 * (camera.roll - (hint.roll ?? 0)) ** 2) +
       1500 * (camera.zoom - 1) ** 2 +
       0.003 * camera.offset ** 2 +
       2 * (camera.distance - 2) ** 2;
     return { ...result, score: result.loss + penalty };
   }
-  let best = probe(initial);
+  let best = probe({ ...initial, ...tilt }) ?? probe(initial);
   if (!best) throw Error('Cannot align the ' + view + ' torso. Check framing and arm clearance.');
   const moves: [keyof Camera, number, number, number][] = [];
   if (angles)

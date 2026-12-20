@@ -13,7 +13,7 @@ try {
     for (const degrees of [5, -5, 10, -10, 15, -15]) {
       const sample = synthetic({ [axis]: degrees }, { [axis]: -degrees });
       for (const correct of [true, false]) {
-        const { best } = fit(sample, tapes, true, correct);
+        const { best } = fit(sample, tapes, true, correct, false);
         const err = ['stance', 'round', 'abdomen', 'lowerAbdomen'].map(
           (k) => Math.abs(best.values[k] - truth[k]) * 25.4,
         );

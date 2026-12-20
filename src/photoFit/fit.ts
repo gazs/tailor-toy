@@ -1,12 +1,18 @@
 import { solve } from './solve';
 import { figureValues, customFigure, figureFields, type FigureInput } from '../drape/customFigure';
-import { align, compare, surface, level, type Camera, type Hint, type View } from './camera';
+import { align, compare, surface, level, type Camera, type Hint, type Tilt, type View } from './camera';
 
 // Each row spans one thousandth of stature, from the crown down.
 // Horizontal coordinates are also in thousandths of stature, positive to the right.
 type Span = [number, number];
 export type Profile = Span[];
-export type Sample = { front: Profile; side: Profile; height: number; hints?: Partial<Record<View, Hint>> };
+export type Sample = {
+  front: Profile;
+  side: Profile;
+  height: number;
+  hints?: Partial<Record<View, Hint>>;
+  tilt?: Partial<Record<View, Tilt>>;
+};
 export type Girths = { chest: number; waist: number; seat: number };
 
 export function profile(mask: ArrayLike<number>, w: number, h: number, threshold: number): Profile {
@@ -66,7 +72,7 @@ export const controls = [
   'lowerAbdomen',
   'seatShape',
 ] as const;
-export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = true) {
+export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = true, retry = true) {
   tapes ??= estimate(s);
   const defaults = figureValues({ height: s.height / 2.54, chest: tapes.chest / 2.54 });
   const input = {
@@ -88,7 +94,16 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
   function cameras(lines: typeof neutral, previous = { front: level, side: level }) {
     function adjust(view: View) {
       const hint = angles ? (s.hints?.[view] ?? {}) : {};
-      return align(lines, view, s[view], previous[view], hint, angles, calibrate).camera;
+      return align(
+        lines,
+        view,
+        s[view],
+        previous[view],
+        hint,
+        angles,
+        calibrate,
+        angles ? s.tilt?.[view] : undefined,
+      ).camera;
     }
     return { front: adjust('front'), side: adjust('side') };
   }
@@ -144,7 +159,14 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
         const value = level[key] + unit * x[index++]!;
         c[view][key] = Math.max(min, Math.min(max, value));
         const hint = key === 'yaw' || key === 'roll' ? s.hints?.[view]?.[key] : undefined;
-        error.push(((value - (hint ?? level[key])) / unit) * (hint === undefined ? 2 : 5));
+        const measured = key === 'pitch' || key === 'roll' ? s.tilt?.[view]?.[key] : undefined;
+        // Allow measurement error. A one-degree difference has the same
+        // cost as a 5/1000 stature residual on a single silhouette edge.
+        error.push(
+          measured === undefined
+            ? ((value - (hint ?? level[key])) / unit) * (hint === undefined ? 2 : 5)
+            : 5 * (value - measured),
+        );
         error.push(((value - c[view][key]) / unit) * 40);
       }
     try {
@@ -174,6 +196,30 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
         throw e;
     }
   }
-  const { model: best, c } = solve(initial, sample);
-  return { baseline: evaluate(input, neutral, c), best };
+  let winner = solve(initial, sample);
+  let stanceSpread: number | undefined;
+  // A nearly symmetric torso can match from either side of a true
+  // profile. Revisit the other basin when the first fit leaves a gap.
+  if (angles && retry && needsRetry(winner.model.mae)) {
+    const alternate = initial.slice();
+    dimensions.forEach(([key, unit], i) => {
+      const index = controls.length + dimensions.length + i;
+      if (key === 'yaw')
+        alternate[index] =
+          (-(Math.sign(winner.c.side.yaw) || 1) * Math.max(6, Math.abs(winner.c.side.yaw))) / unit;
+      else if (key === 'roll' || key === 'pitch')
+        alternate[index] = (s.tilt?.side?.[key] ?? winner.c.side[key]) / unit;
+      else alternate[index] = 0;
+    });
+    if (sample(alternate)) {
+      const second = solve(alternate, sample);
+      stanceSpread = 25.4 * Math.abs(second.model.values.stance - winner.model.values.stance);
+      const cost = (errors: number[]) => errors.reduce((sum, e) => sum + e * e, 0);
+      if (cost(second.error) < cost(winner.error)) winner = second;
+    }
+  }
+  const { model: best, c } = winner;
+  return { baseline: evaluate(input, neutral, c), best, stanceSpread };
 }
+
+export const needsRetry = (outlineMm: number) => outlineMm > 0.8;

@@ -176,7 +176,18 @@
         </select></label
       >
     </header>
+    <label
+      >Camera information &nbsp;<select id="method">
+        <option value="image">Silhouettes only</option>
+        <option value="tilt">Silhouettes + simulated tilt</option>
+      </select></label
+    >
+    <label
+      ><input type="checkbox" id="retry" checked /> Try the opposite side angle when the first fit misses by
+      more than 0.8 mm on average</label
+    >
     <p id="intro"></p>
+    <p id="paired" class="note"></p>
     <section id="stats"></section>
     <main>
       <section>
@@ -256,9 +267,11 @@
     </section>
     <footer>
       Front and side silhouettes come from the same body model used by the fitter, sampled more finely.
-      Height, chest, waist and seat are supplied. Camera settings are withheld. Each group contains different
+      Height, chest, waist and seat are supplied. The tilt experiment adds simulated pitch and roll readings
+      with ±1° noise, rounded to whole degrees. Distance and yaw remain unknown. Each group contains different
       figures. Angle limits apply independently to yaw, pitch and roll in each view. The 5 and 10 mm cutoffs
-      are for comparison only. <a href="/scripts/figure-results.csv" download>Download results</a> ·
+      are for comparison only.
+      <a id="download" href="/scripts/figure-results.csv" download>Download selected method (all angles)</a> ·
       <a href="/photo-fit.html">Try the fitter</a>
     </footer>
     <script type="module" src="/scripts/figure-view.mjs"></script>

@@ -16,9 +16,9 @@ Run `npm run dev` and open /photo-fit.html. Save a profile before opening drape 
 
 Choose a rotation and signed angle, then **Fit synthetic views**. The front has the selected rotation and the side has its opposite. **Correct camera angles** reruns the same pair with or without fitting yaw, pitch, roll and distance. With correction off the camera stays level at two statures away. Image translation and, when tape measurements are supplied, scale are fitted in both modes. The standard and fitted contours use the same final camera angles. The worker saves only the body parameters to Figures.
 
-The camera aims at mid-height and normalises by apparent height, so focal length cancels. Camera distance is a perspective parameter, not a reliable range measurement. Landmark orientation from the shoulders and hips provides a soft constraint on uploaded images. There is no gravity sensor input. Left-facing side views are unsupported.
+The camera aims at mid-height and normalises by apparent height, so focal length cancels. Camera distance is a perspective parameter, not a reliable range measurement. Landmark orientation from the shoulders and hips provides a soft constraint on uploaded images. File uploads contain no tilt reading. The optional portrait capture path supplies one reading per image. Left-facing side views are unsupported.
 
-Run `node scripts/camera-bench.mjs` for 18 pairs with and without correction, or pass an axis such as `roll`. The synthetic renderer samples a denser version of the same surface as the solver. It supplies known stature and girths without landmark hints. The outline error measures sampled image edges converted to approximate mm using stature. The shape error averages absolute errors in stance, upper back roundness, abdomen and lower abdomen. The test isolates projection effects on one mannequin. It does not test segmentation, clothing, real camera calibration or accuracy on independent bodies.
+Run `node scripts/camera-bench.mjs` for the original 18 pairs with and without correction (no tilt reading or second search), or pass an axis such as `roll`. The synthetic renderer samples a denser version of the same surface as the solver. It supplies known stature and girths without landmark hints. The outline error measures sampled image edges converted to approximate mm using stature. The shape error averages absolute errors in stance, upper back roundness, abdomen and lower abdomen. The test isolates projection effects on one mannequin. It does not test segmentation, clothing, real camera calibration or accuracy on independent bodies.
 
 ## Random figure recovery
 
@@ -45,3 +45,27 @@ Seed 20261220 determines a separate sequence for each figure. These uniform rang
 The fitter receives exact height, chest, waist and seat. Each view has its own distance between 1.5 and 3 statures. Every third trial has level cameras. In the other two groups each angle in each view is drawn separately within ±5° or ±15°. The fitter always estimates camera orientation without landmark hints. Comparing groups describes different random figures rather than paired changes in the same people.
 
 Errors compare recovered settings in mm against the generating parameters. Default errors compare the chart settings before optimisation against the same targets. The original and fitted body share the same model, with 36 and 20 angular subdivisions per half-section respectively. No photos, segmentation, clothing or pose changes between views are simulated. Camera angles in the CSV use degrees and distances use stature units.
+
+
+## Measuring camera tilt
+
+On a portrait phone with a secure browser origin, expand **Capture with phone tilt** and start the rear camera. Hold the phone upright at mid-body height, keep the person centred and still, and capture the front, then the right-facing side profile. Each shot uses a recent orientation event. Tilt is estimated from the device orientation rotation matrix in the [W3C specification](https://www.w3.org/TR/orientation-event/). A rear camera aligned with the phone chassis and a portrait-native device are assumed. The permission prompt, orientation support and camera availability depend on the browser. Localhost on a desktop is not a phone-accessible deployment.
+
+**Use tilt readings when available** applies a soft constraint to pitch and roll. The single synthetic demo supplies exact angles for this toggle. Ordinary file inputs have no readings. The benchmark supplies noisy angles only. **Correct camera angles** must be enabled for either source of tilt to be used.
+
+When the first fit misses the outline by more than 0.8 mm on average, the fitter tries starting the side camera from the other direction. Both solutions are scored on the same silhouette residuals and constraints. The 0.8 mm trigger was chosen after inspecting this set, so improvements are exploratory. A difference of more than 10 mm in the resulting stance settings triggers a manual review message. Neither threshold has been validated on customers.
+
+## Reproducing the paired comparisons
+
+Run these commands after the original recovery run. The first two extra runs isolate the effect of one change each. The third combines both. The optional `--reuse` flag on retry runs reuses first-pass results below the threshold. Use it only for first-pass files generated with the same fitter and seed.
+
+```sh
+node scripts/figure-recovery.mjs --tilt
+node scripts/figure-recovery.mjs --retry
+node scripts/figure-recovery.mjs --tilt --retry
+node scripts/figure-report.mjs tilt-recovery.local
+node scripts/figure-report.mjs retry-figure-recovery.local
+node scripts/figure-report.mjs retry-tilt-recovery.local
+```
+
+Noisy readings add independent uniform offsets from −1° to +1° to pitch and roll in each image, round the sum to whole degrees, then clamp to ±15°. Distance, yaw and body settings remain withheld. The report checks each trial against the original figure and camera inputs before exporting it. This tests sensitivity to a simulated reference, not the accuracy of any phone.
