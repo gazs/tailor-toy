@@ -224,16 +224,19 @@
           Measure from the phone to the centre of your stance. Leave blank if you moved between shots. Used
           with camera correction.
         </p>
-        <details>
-          <summary>Capture with phone tilt</summary>
+        <details id="cameraPanel">
+          <summary id="cameraTitle">Capture with phone tilt</summary>
           <p>
             On a portrait phone, use the rear camera at mid-body height. Centre the full body. Photos stay in
             this tab. A new capture replaces the corresponding file.
           </p>
-          <p>
+          <p id="tiltHelp">
             Aim for roll and pitch within 2° and yaw within 5° of the requested view. A dash means the reading
             is unavailable.
           </p>
+          <input type="file" hidden capture="environment" accept="image/*" id="nativeCamera" />
+          <button id="nativeFront" hidden>Take front photo</button>
+          <button id="nativeSide" hidden>Take side photo</button>
           <button id="openPhone">Start rear camera</button>
           <button id="closePhone" hidden>Stop camera</button> <button id="clearShots">Clear photos</button>
           <video id="preview" muted playsinline hidden></video>
@@ -243,7 +246,7 @@
             <span>Yaw est.<b id="liveYaw">—</b></span>
           </div>
           <p id="poseInfo"></p>
-          <p id="phoneInfo"></p>
+          <p role="status" id="phoneInfo"></p>
           <button id="snap" hidden>Capture front</button>
         </details>
         <label>Front <input type="file" accept="image/*" id="front" /></label>
@@ -262,6 +265,12 @@
         <label>Waist <input id="waist" type="number" step="any" /></label>
         <label>Seat <input id="seat" type="number" step="any" /></label>
         <button id="photo">Segment and fit</button>
+        <div id="fitProgress" hidden>
+          <progress style="width: 100%" aria-label="Fit progress" id="fitBar" max="5"></progress>
+          <p role="status" id="fitStage"></p>
+          <span id="elapsed"></span>
+          <a href="#lounge" hidden id="jumpDraft">View lounge draft ↑</a>
+        </div>
       </details>
     </aside>
   </main>

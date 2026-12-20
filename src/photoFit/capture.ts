@@ -62,7 +62,7 @@ export function turnPrompt(view: View, yaw: number) {
   );
 }
 
-type Shot = { file: File; tilt: Tilt };
+type Shot = { file: File; tilt?: Tilt };
 export function phoneCapture(onFrontChange: () => void) {
   const poseInfo = document.getElementById('poseInfo')!;
   let clearance: number | undefined;
@@ -222,6 +222,50 @@ export function phoneCapture(onFrontChange: () => void) {
       document.getElementById(view + 'Reading')!.textContent = '';
     });
   }
+  // On a LAN HTTP origin iOS only exposes the system camera via a file picker.
+  // Open it synchronously from the tap so Safari retains user activation.
+  const picker = document.querySelector<HTMLInputElement>('#nativeCamera')!;
+  const frontButton = document.querySelector<HTMLButtonElement>('#nativeFront')!;
+  const sideButton = document.querySelector<HTMLButtonElement>('#nativeSide')!;
+  const help = document.getElementById('tiltHelp')!;
+  const title = document.getElementById('cameraTitle')!;
+  function nativeMode(reason: string) {
+    open.hidden = true;
+    frontButton.hidden = sideButton.hidden = false;
+    title.textContent = 'Take photos with your phone';
+    help.textContent = reason + ' Use the phone camera without live tilt readings. Hold the phone level.';
+    document.querySelector<HTMLDetailsElement>('#cameraPanel')!.open = true;
+  }
+  function take(view: View) {
+    picker.value = '';
+    info.textContent = 'Opening camera for the ' + view + ' view…';
+    picker.onchange = () => {
+      const file = picker.files?.[0];
+      if (!file) return;
+      if (view === 'front') onFrontChange();
+      shots[view] = { file };
+      const input = document.getElementById(view) as HTMLInputElement;
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      picker.value = '';
+      document.getElementById(view + 'Reading')!.textContent = 'Captured with phone camera · no tilt reading';
+      const missing = (['front', 'side'] as const).find(
+        (v) => !shots[v] && !(document.getElementById(v) as HTMLInputElement).files?.length,
+      );
+      info.textContent = missing
+        ? '1 of 2 photos ready. Take the ' + missing + ' photo.'
+        : '2 of 2 photos ready. Check height and select Segment and fit.';
+    };
+    picker.click();
+  }
+  picker.addEventListener('cancel', () => {
+    info.textContent = 'Capture cancelled. Previous photos kept.';
+  });
+  frontButton.onclick = () => take('front');
+  sideButton.onclick = () => take('side');
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.DeviceOrientationEvent) {
+    nativeMode(!window.isSecureContext ? 'Live preview requires HTTPS.' : 'Live sensors unavailable.');
+  }
   open.onclick = async () => {
     const id = ++generation;
     open.disabled = true;
@@ -234,7 +278,7 @@ export function phoneCapture(onFrontChange: () => void) {
         requestPermission?: () => Promise<string>;
       };
       if (orientationAPI.requestPermission && (await orientationAPI.requestPermission()) !== 'granted')
-        throw Error('Orientation unavailable. You can still use the file inputs.');
+        throw Error('Motion access unavailable.');
       if (id !== generation) return;
       const source = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -264,7 +308,11 @@ export function phoneCapture(onFrontChange: () => void) {
     } catch (e) {
       if (id !== generation) return;
       close();
-      info.textContent = (e as Error).message;
+      nativeMode(
+        (e as Error).name === 'NotAllowedError'
+          ? 'Camera or motion access was denied.'
+          : (e as Error).message,
+      );
     }
   };
   snap.onclick = () => {

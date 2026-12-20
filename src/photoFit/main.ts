@@ -74,6 +74,30 @@ function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
   }
 }
 
+let clock: number | undefined;
+let started = 0;
+function progress(step: number, message: string, done = false) {
+  el('fitProgress').hidden = false;
+  el('fitStage').textContent = done ? message : 'Step ' + step + ' of 5 · ' + message;
+  const bar = document.querySelector<HTMLProgressElement>('#fitBar')!;
+  bar.hidden = done && step !== 5;
+  bar.value = done ? step : step - 1;
+  el('photo').disabled = el('demo').disabled = !done;
+  el('jumpDraft').hidden = !done || el('lounge').hidden;
+  if (clock === undefined) {
+    started = performance.now();
+    clock = window.setInterval(() => {
+      el('elapsed').textContent = Math.floor((performance.now() - started) / 1000) + ' s elapsed';
+    }, 1000);
+    el('elapsed').textContent = '';
+  }
+  if (done) {
+    clearInterval(clock);
+    clock = undefined;
+    el('elapsed').textContent = '';
+  }
+}
+const paint = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
 function start() {
   worker?.terminate();
   generation++;
@@ -93,6 +117,7 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
     (s.distanceCm && el('correct').checked ? ' · phone distance ' + s.distanceCm + ' cm' : '') +
     (useTilt ? (demo ? ' · exact simulated tilt' : ' · recorded tilt') : ' · no tilt reference');
   const id = start();
+  if (!demo) progress(4, 'Fitting the mannequin…');
   el('empty').hidden = true;
   canvas.hidden = false;
   draw(s);
@@ -191,10 +216,15 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
     }
     if (!demo) {
       try {
+        progress(5, 'Drawing the lounge jacket…');
+        await paint();
+        if (id !== generation) return;
         showDraft(best.values, !!tapes);
+        progress(5, 'Fit and lounge draft ready.', true);
       } catch (error) {
         clearDraft();
         status.textContent += ' · Jacket unavailable. ' + (error as Error).message;
+        progress(0, status.textContent, true);
       }
     }
     save.disabled = false;
@@ -209,7 +239,10 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
       status.textContent = 'Saved. Open drape and load ' + name + ' in Figures.';
     };
   } catch (e) {
-    status.textContent = (e as Error).message;
+    if (id === generation) {
+      status.textContent = (e as Error).message;
+      if (!demo) progress(0, status.textContent, true);
+    }
   }
 }
 for (const name of ['front', 'side', 'height', 'distance', 'chest', 'waist', 'seat', 'clearShots']) {
@@ -220,6 +253,10 @@ for (const name of ['front', 'side', 'height', 'distance', 'chest', 'waist', 'se
     el('source').textContent = '';
     canvas.hidden = true;
     el('empty').hidden = false;
+    clearInterval(clock);
+    clock = undefined;
+    el('fitProgress').hidden = true;
+    el('photo').disabled = el('demo').disabled = false;
     status.textContent = 'Inputs changed. Segment and fit again.';
   });
 }
@@ -236,7 +273,7 @@ el('photo').onclick = async () => {
     const tilt: NonNullable<Sample['tilt']> = {};
     const files = (['front', 'side'] as const).map((view) => {
       const shot = shots[view];
-      if (shot) tilt[view] = shot.tilt;
+      if (shot?.tilt) tilt[view] = shot.tilt;
       return shot?.file ?? el(view).files?.[0];
     });
     if (!files[0] || !files[1]) throw Error('Choose both photos.');
@@ -246,11 +283,24 @@ el('photo').onclick = async () => {
     const tapes = [chest, waist, seat].every(Number.isNaN) ? undefined : { chest, waist, seat };
     if (tapes && !(chest > 0 && waist > 0 && seat > 0))
       throw Error('Enter all three tape measurements or leave them blank.');
+    progress(1, 'Loading the pose model…');
+    el('fitProgress').scrollIntoView({ block: 'nearest' });
+    await paint();
     const pose = await loadPose();
     async function extract(file: File, view: View) {
       const image = await createImageBitmap(file);
       try {
-        const result = pose.detect(image);
+        // Bound mask and inference memory for full-resolution phone photos.
+        let source: ImageBitmap | HTMLCanvasElement = image;
+        const scale = 1536 / Math.max(image.width, image.height);
+        if (scale < 1) {
+          const reduced = document.createElement('canvas');
+          reduced.width = Math.max(1, Math.round(image.width * scale));
+          reduced.height = Math.max(1, Math.round(image.height * scale));
+          reduced.getContext('2d')!.drawImage(image, 0, 0, reduced.width, reduced.height);
+          source = reduced;
+        }
+        const result = pose.detect(source);
         try {
           const mask = result.segmentationMasks?.[0];
           if (!mask) throw Error('No person detected in ' + file.name);
@@ -294,8 +344,14 @@ el('photo').onclick = async () => {
       }
     }
     try {
-      const front = await extract(files[0], 'front'),
-        side = await extract(files[1], 'side');
+      if (id !== generation) return;
+      progress(2, 'Finding the front outline…');
+      await paint();
+      const front = await extract(files[0], 'front');
+      if (id !== generation) return;
+      progress(3, 'Finding the side outline…');
+      await paint();
+      const side = await extract(files[1], 'side');
       if (id === generation) {
         await run(
           {
@@ -313,6 +369,9 @@ el('photo').onclick = async () => {
       pose.close();
     }
   } catch (e) {
-    if (id === generation) status.textContent = (e as Error).message;
+    if (id === generation) {
+      status.textContent = (e as Error).message;
+      progress(0, status.textContent, true);
+    }
   }
 };
