@@ -237,6 +237,9 @@
           <input type="file" hidden capture="environment" accept="image/*" id="nativeCamera" />
           <button id="nativeFront" hidden>Take front photo</button>
           <button id="nativeSide" hidden>Take side photo</button>
+          <label id="autoLabel"
+            ><input type="checkbox" checked id="autoFrame" /> Select the best of five steady frames</label
+          >
           <button id="openPhone">Start rear camera</button>
           <button id="closePhone" hidden>Stop camera</button> <button id="clearShots">Clear photos</button>
           <video id="preview" muted playsinline hidden></video>
@@ -247,6 +250,15 @@
           </div>
           <p id="poseInfo"></p>
           <p role="status" id="phoneInfo"></p>
+          <div id="selection" hidden>
+            <progress id="burst" max="5" value="0" aria-label="Steady frames"></progress>
+            <p id="frameInfo" role="status"></p>
+          </div>
+          <div id="review" hidden>
+            <canvas id="chosen" style="max-height: 45vh; object-fit: contain"></canvas>
+            <button id="acceptFrame">Use frame</button>
+            <button id="retryFrame">Try again</button>
+          </div>
           <button id="snap" hidden>Capture front</button>
         </details>
         <label>Front <input type="file" accept="image/*" id="front" /></label>

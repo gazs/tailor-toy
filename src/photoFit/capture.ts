@@ -1,3 +1,4 @@
+import { FrameSelector, frameQuality, type Candidate } from './frame';
 import { inspectMask, minClearance } from './fit';
 import { loadPose } from './pose';
 import { assessYaw, type Tilt, type View } from './camera';
@@ -71,6 +72,48 @@ export function phoneCapture(onFrontChange: () => void) {
   const stop = document.querySelector<HTMLButtonElement>('#closePhone')!;
   const info = document.getElementById('phoneInfo')!;
   const snap = document.querySelector<HTMLButtonElement>('#snap')!;
+  const auto = document.querySelector<HTMLInputElement>('#autoFrame')!;
+  const selection = document.getElementById('selection')!;
+  const review = document.getElementById('review')!;
+  const chosen = document.querySelector<HTMLCanvasElement>('#chosen')!;
+  const accept = document.querySelector<HTMLButtonElement>('#acceptFrame')!;
+  const retry = document.querySelector<HTMLButtonElement>('#retryFrame')!;
+  const burst = document.querySelector<HTMLProgressElement>('#burst')!;
+  const frameInfo = document.getElementById('frameInfo')!;
+  const selector = new FrameSelector();
+  const frame = document.createElement('canvas'),
+    small = document.createElement('canvas');
+  const ctx = small.getContext('2d', { willReadFrequently: true })!;
+  let best: Candidate | undefined,
+    saving = false,
+    lastVideoTime = -1;
+  function resetBurst(message = 'Waiting for a steady pose…') {
+    best = undefined;
+    selector.reset();
+    burst.value = 0;
+    frameInfo.textContent = message;
+    chosen.width = 0;
+    review.hidden = true;
+    if (stream) guides.hidden = false;
+    auto.disabled = false;
+    if (stream && !saving) {
+      video.hidden = false;
+      snap.hidden = false;
+      if (video.paused && video.srcObject)
+        void video.play().catch(() => {
+          info.textContent = 'Restart camera to resume.';
+        });
+    }
+  }
+  auto.onchange = () => {
+    resetBurst();
+    selection.hidden = !auto.checked || !stream;
+  };
+  retry.onclick = () => {
+    resetBurst();
+    alignment.reset();
+    showGuide();
+  };
   const shots: Partial<Record<View, Shot>> = {};
   let generation = 0;
   let target: View = 'front';
@@ -83,11 +126,14 @@ export function phoneCapture(onFrontChange: () => void) {
   const alignment = new Alignment();
   let poseState = 'Loading pose detection…';
   function showGuide() {
+    if (!review.hidden || saving) return;
     if (latest && performance.now() - latest.time > 1000) {
       latest = undefined;
       yaw = undefined;
     }
     const tilt = latest?.tilt;
+    if (burst.value && (!tilt || Math.abs(tilt.pitch) > 2 || Math.abs(tilt.roll) > 2))
+      resetBurst('Level the phone to restart.');
     if (!tilt || Math.abs(tilt.roll) > 2 || Math.abs(tilt.pitch) > 2 || yaw === undefined) alignment.reset();
     const put = (name: string, value: number | undefined, limit: number) => {
       const cell = document.getElementById(name)!;
@@ -136,11 +182,37 @@ export function phoneCapture(onFrontChange: () => void) {
       model = pose;
       const tick = () => {
         if (generation !== id) return;
+        timer = window.setTimeout(tick, 240);
+        if (saving || !review.hidden) return;
+        if (lastVideoTime === video.currentTime) {
+          if (best && performance.now() - best.time > 1500) resetBurst('Waiting for new camera frames…');
+          showGuide();
+          return;
+        }
+        lastVideoTime = video.currentTime;
         try {
           yaw = undefined;
           clearance = undefined;
-          if (video.readyState >= 2 && latest) {
-            const detected = pose.detect(video);
+          const now = performance.now();
+          if (video.readyState >= 2 && latest && now - latest.time < 1000 && video.videoWidth > 0) {
+            const tilt = latest.tilt;
+            const scale = Math.min(1, 1536 / Math.max(video.videoWidth, video.videoHeight));
+            const w = Math.round(video.videoWidth * scale),
+              h = Math.round(video.videoHeight * scale);
+            if (frame.width !== w || frame.height !== h) {
+              frame.width = w;
+              frame.height = h;
+            }
+            frame.getContext('2d')!.drawImage(video, 0, 0, w, h);
+            const factor = Math.min(1, 768 / Math.max(w, h));
+            const sw = Math.round(w * factor),
+              sh = Math.round(h * factor);
+            if (small.width !== sw || small.height !== sh) {
+              small.width = sw;
+              small.height = sh;
+            }
+            ctx.drawImage(frame, 0, 0, sw, sh);
+            const detected = pose.detect(small);
             try {
               const mask = detected.segmentationMasks?.[0];
               if (target === 'front' && mask) {
@@ -152,6 +224,54 @@ export function phoneCapture(onFrontChange: () => void) {
               }
               const reading = assessYaw(detected.worldLandmarks?.[0] ?? [], target, latest.tilt);
               yaw = reading.yaw;
+              if (auto.checked) {
+                if (
+                  !mask ||
+                  yaw === undefined ||
+                  Math.abs(yaw) > 5 ||
+                  Math.max(Math.abs(tilt.roll), Math.abs(tilt.pitch)) > 2
+                ) {
+                  resetBurst('Waiting for all three angles and a clear outline…');
+                } else {
+                  const quality = frameQuality(
+                    mask.getAsFloat32Array(),
+                    sw,
+                    sh,
+                    ctx.getImageData(0, 0, sw, sh).data,
+                    target,
+                  );
+                  if (typeof quality === 'string') resetBurst(quality);
+                  else {
+                    const candidate = { ...quality, time: now, tilt, yaw };
+                    const { keep, count } = selector.add(candidate);
+                    if (keep) {
+                      best = candidate;
+                      chosen.width = w;
+                      chosen.height = h;
+                      chosen.getContext('2d')!.drawImage(frame, 0, 0);
+                    }
+                    burst.value = count;
+                    frameInfo.textContent = 'Hold still · ' + count + ' of 5 steady frames';
+                    if (count === 5 && best) {
+                      auto.disabled = true;
+                      video.hidden = snap.hidden = true;
+                      review.hidden = false;
+                      guides.hidden = true;
+                      accept.textContent = 'Use ' + target + ' frame';
+                      frameInfo.textContent =
+                        'Best ' + target + ' frame selected. Check head, feet and waist.';
+                      info.textContent =
+                        'Pitch ' +
+                        best.tilt.pitch.toFixed(1) +
+                        '° · Roll ' +
+                        best.tilt.roll.toFixed(1) +
+                        '° · Yaw ' +
+                        best.yaw.toFixed(1) +
+                        '°';
+                    }
+                  }
+                }
+              }
               poseState =
                 reading.state === 'twisted'
                   ? 'Shoulders and hips disagree. Turn the whole body together.'
@@ -162,8 +282,8 @@ export function phoneCapture(onFrontChange: () => void) {
           }
           alignment.update(yaw, latest?.tilt, performance.now());
           showGuide();
-          timer = window.setTimeout(tick, 300);
         } catch {
+          resetBurst('Frame unavailable. Trying again…');
           poseState = 'Yaw unavailable. Check alignment visually.';
           showGuide();
         }
@@ -171,6 +291,7 @@ export function phoneCapture(onFrontChange: () => void) {
       tick();
     } catch {
       if (id !== generation) return;
+      resetBurst('Automatic selection unavailable. Use manual capture.');
       poseState = 'Yaw unavailable. Check alignment visually.';
       showGuide();
     }
@@ -186,6 +307,12 @@ export function phoneCapture(onFrontChange: () => void) {
     window.removeEventListener('deviceorientation', orientation);
     stream?.getTracks().forEach((t) => t.stop());
     stream = undefined;
+    saving = false;
+    accept.disabled = retry.disabled = false;
+    lastVideoTime = -1;
+    resetBurst();
+    frame.width = small.width = 0;
+    selection.hidden = true;
     latest = undefined;
     video.srcObject = null;
     video.hidden = stop.hidden = snap.hidden = true;
@@ -231,6 +358,7 @@ export function phoneCapture(onFrontChange: () => void) {
   const title = document.getElementById('cameraTitle')!;
   function nativeMode(reason: string) {
     open.hidden = true;
+    document.getElementById('autoLabel')!.hidden = true;
     frontButton.hidden = sideButton.hidden = false;
     title.textContent = 'Take photos with your phone';
     help.textContent = reason + ' Use the phone camera without live tilt readings. Hold the phone level.';
@@ -293,17 +421,21 @@ export function phoneCapture(onFrontChange: () => void) {
         if (generation === id) close();
       });
       video.srcObject = stream;
+      snap.disabled = true;
+      video.hidden = false;
+      window.addEventListener('deviceorientation', orientation);
       await video.play();
       if (id !== generation) return;
       video.hidden = snap.hidden = false;
       snap.disabled = true;
       target = 'front';
+      selection.hidden = !auto.checked;
+      resetBurst();
       snap.textContent = 'Capture front';
       info.textContent = 'Waiting for tilt readings. Use file inputs if sensors are unavailable.';
       guides.hidden = false;
       poseState = 'Loading pose detection…';
       showGuide();
-      window.addEventListener('deviceorientation', orientation);
       void trackYaw(id);
     } catch (e) {
       if (id !== generation) return;
@@ -332,12 +464,24 @@ export function phoneCapture(onFrontChange: () => void) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d')!.drawImage(video, 0, 0);
+    storeFrame(canvas, tilt, capturedYaw);
+  };
+  accept.onclick = () => {
+    if (best && !review.hidden) storeFrame(chosen, best.tilt, best.yaw);
+  };
+  function storeFrame(canvas: HTMLCanvasElement, tilt: Tilt, capturedYaw: number | undefined) {
+    if (saving) return;
+    saving = true;
+    accept.disabled = retry.disabled = auto.disabled = true;
     const id = generation;
     snap.hidden = true;
     canvas.toBlob(
       (blob) => {
         if (id !== generation) return;
-        snap.hidden = false;
+        saving = false;
+        accept.disabled = retry.disabled = false;
+        auto.disabled = !review.hidden;
+        snap.hidden = !review.hidden;
         if (!blob) {
           info.textContent = 'Capture failed. Please retry.';
           return;
@@ -360,6 +504,9 @@ export function phoneCapture(onFrontChange: () => void) {
           (capturedYaw === undefined ? 'unavailable' : '≈ ' + capturedYaw.toFixed(1) + '°');
         if (target === 'front') {
           target = 'side';
+          resetBurst();
+          alignment.reset();
+          clearance = undefined;
           yaw = undefined;
           showGuide();
           snap.textContent = 'Capture side';
@@ -371,6 +518,6 @@ export function phoneCapture(onFrontChange: () => void) {
       'image/jpeg',
       0.95,
     );
-  };
+  }
   return shots;
 }
