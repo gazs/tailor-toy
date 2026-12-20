@@ -3,17 +3,18 @@ import { inspectMask, minClearance } from './fit';
 import { loadPose } from './pose';
 import { assessYaw, type Tilt, type View } from './camera';
 
-// For a rear-facing camera on an upright portrait phone, earth-up in
+// For an upright portrait phone with the selfie camera, earth-up in
 // device coordinates is the last row of Rz(alpha) Rx(beta) Ry(gamma).
-// Compass heading cancels. Positive pitch looks down. Positive roll
+// The unmirrored selfie frame reverses both the optical and horizontal
+// axes relative to the rear camera. Positive pitch looks down. Positive roll
 // puts the top of a vertical edge to the right in the captured frame.
 export function phoneTilt(beta: number | null, gamma: number | null): Tilt | undefined {
   if (beta === null || gamma === null || !Number.isFinite(beta + gamma)) return;
   const rad = Math.PI / 180;
   const b = beta * rad,
     g = gamma * rad;
-  const pitch = Math.asin(Math.cos(b) * Math.cos(g)) / rad;
-  const roll = Math.atan2(-Math.cos(b) * Math.sin(g), Math.sin(b)) / rad;
+  const pitch = -Math.asin(Math.cos(b) * Math.cos(g)) / rad;
+  const roll = Math.atan2(Math.cos(b) * Math.sin(g), Math.sin(b)) / rad;
   if (Math.max(Math.abs(pitch), Math.abs(roll)) > 15.00001) return;
   return { pitch: Math.round(pitch * 10) / 10, roll: Math.round(roll * 10) / 10 };
 }
@@ -149,7 +150,7 @@ export function phoneCapture(onFrontChange: () => void) {
     snap.disabled = !tilt;
     poseInfo.textContent =
       target === 'side'
-        ? 'Side · Face right and let your arms hang naturally.'
+        ? 'Side · Face the right edge of the preview and let your arms hang naturally.'
         : clearance !== undefined && clearance < minClearance
           ? 'Front · Move both arms farther out until there is a visible gap at the waist.'
           : 'Front · Hold both arms slightly out from the waist.';
@@ -409,7 +410,7 @@ export function phoneCapture(onFrontChange: () => void) {
         throw Error('Motion access unavailable.');
       if (id !== generation) return;
       const source = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { exact: 'user' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
       if (id !== generation) {

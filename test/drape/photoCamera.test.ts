@@ -16,11 +16,11 @@ import { Alignment, phoneTilt, turnPrompt } from '../../src/photoFit/capture';
 import { fit } from '../../src/photoFit/fit';
 
 describe('camera-aware silhouette fitting', () => {
-  it('reads gravity for portrait rear-camera shots and rejects missing or steep angles', () => {
-    expect(phoneTilt(85, 0)).toEqual({ pitch: 5, roll: -0 });
-    expect(phoneTilt(95, 0)).toEqual({ pitch: -5, roll: 0 });
-    expect(phoneTilt(80, -90)).toEqual({ pitch: 0, roll: 10 });
-    expect(phoneTilt(80, 90)).toEqual({ pitch: 0, roll: -10 });
+  it('reads gravity for unmirrored portrait selfie shots and rejects missing or steep angles', () => {
+    expect(phoneTilt(85, 0)).toEqual({ pitch: -5, roll: 0 });
+    expect(phoneTilt(95, 0)).toEqual({ pitch: 5, roll: -0 });
+    expect(phoneTilt(80, -90)).toEqual({ pitch: -0, roll: -10 });
+    expect(phoneTilt(80, 90)).toEqual({ pitch: -0, roll: 10 });
     expect(phoneTilt(null, 0)).toBeUndefined();
     expect(phoneTilt(40, 0)).toBeUndefined();
     expect(phoneTilt(0, 0)).toBeUndefined();

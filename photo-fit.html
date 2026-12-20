@@ -227,20 +227,20 @@
         <details id="cameraPanel">
           <summary id="cameraTitle">Capture with phone tilt</summary>
           <p>
-            On a portrait phone, use the rear camera at mid-body height. Centre the full body. Photos stay in
-            this tab. A new capture replaces the corresponding file.
+            On a portrait phone, use the front camera at mid-body height. Centre the full body. The live
+            preview is unmirrored. Photos stay in this tab. A new capture replaces the corresponding file.
           </p>
           <p id="tiltHelp">
             Aim for roll and pitch within 2° and yaw within 5° of the requested view. A dash means the reading
             is unavailable.
           </p>
-          <input type="file" hidden capture="environment" accept="image/*" id="nativeCamera" />
+          <input type="file" hidden capture="user" accept="image/*" id="nativeCamera" />
           <button id="nativeFront" hidden>Take front photo</button>
           <button id="nativeSide" hidden>Take side photo</button>
           <label id="autoLabel"
             ><input type="checkbox" checked id="autoFrame" /> Select the best of five steady frames</label
           >
-          <button id="openPhone">Start rear camera</button>
+          <button id="openPhone">Start front camera</button>
           <button id="closePhone" hidden>Stop camera</button> <button id="clearShots">Clear photos</button>
           <video id="preview" muted playsinline hidden></video>
           <div id="guides" hidden>
