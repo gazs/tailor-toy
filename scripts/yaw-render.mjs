@@ -2,7 +2,7 @@ import { customFigure } from '../src/drape/customFigure.ts';
 import { sampleForm } from '../src/drape/formGeometry.ts';
 import { surfaceNets } from '../src/geom/surfaceNets.ts';
 
-export function mannequin(body) {
+export function mannequin(body, spread = 0.24) {
   const { form } = customFigure(body);
   const h = body.height;
   const top = form.levels.neckTop.y;
@@ -15,7 +15,7 @@ export function mannequin(body) {
   const arms = surfaceNets(
     (x, y, depth) => {
       const t = (shoulder - y) / u;
-      const dx = (Math.abs(x) - edge) / u - 0.5 - 0.24 * Math.max(0, t);
+      const dx = (Math.abs(x) - edge) / u - 0.5 - spread * Math.max(0, t);
       const dz = (depth - z) / u - Math.max(0, t - 10) * 0.22;
       return Math.hypot(dx, dz, Math.max(0, -t, t - 27)) - Math.max(1, 2.05 - 0.045 * Math.max(0, t));
     },
@@ -40,9 +40,9 @@ export function mannequin(body) {
   return [sampleForm(form), head, arms];
 }
 
-// Level pinhole camera at twice the stature. Depth-buffer the actual triangles
+// Level pinhole camera. Distance is in statures and focal length in frame heights. Depth-buffer the actual triangles
 // so a near arm can obscure the far shoulder in a profile.
-export function draw(canvas, meshes, height, view, yaw) {
+export function draw(canvas, meshes, height, view, yaw, distance = 2, focal = 1.78) {
   const w = canvas.width,
     h = canvas.height;
   const ctx = canvas.getContext('2d');
@@ -57,9 +57,9 @@ export function draw(canvas, meshes, height, view, yaw) {
   for (const { positions: p, faces } of meshes) {
     const screen = new Float32Array(p.length);
     for (let i = 0; i < p.length; i += 3) {
-      const k = 1 / (2 * height - s * p[i] - c * p[i + 2]);
-      screen[i] = w / 2 + h * 1.78 * k * (c * p[i] - s * p[i + 2]);
-      screen[i + 1] = h / 2 + h * 1.78 * k * (height / 2 - p[i + 1]);
+      const k = 1 / (distance * height - s * p[i] - c * p[i + 2]);
+      screen[i] = w / 2 + h * focal * k * (c * p[i] - s * p[i + 2]);
+      screen[i + 1] = h / 2 + h * focal * k * (height / 2 - p[i + 1]);
       screen[i + 2] = k;
     }
     for (let i = 0; i < faces.length; i += 3) {

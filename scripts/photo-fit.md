@@ -101,3 +101,15 @@ With the local model installed and Vite running, run `node scripts/mediapipe-yaw
 The inputs are the first 30 accepted figures in ID order from the seeded recovery run. Each is rendered as a dress form and with approximate head and arm geometry. The level perspective camera is two statures away. Each 432 × 768 image goes through the preview's local Pose Landmarker in IMAGE mode. Only the requested view and world landmarks go to assessYaw. The rendered angle is withheld. Positive yaw turns the front towards image left and the right-facing profile towards the camera.
 
 The test uses single frames, fixed lighting and a plain background. It measures the complete landmark-to-yaw calculation on these meshes. It cannot establish real customer accuracy or how often the live three-frame check will pass. Consistent bias can survive that check.
+
+## Arm position check
+
+Run `node scripts/arm-check.mjs http://127.0.0.1:5192` with the same setup. All 30 bodies retain the same head. Each is rendered square to the front and right profile, with no arms, arms down, then arms angled outward by about 13.5° in the front projection. These are simple tapered mannequin arms with a slight forward bend below the elbow. The down position can intersect the torso on wider bodies.
+
+In `scripts/arm-check.csv`, each signed delta is the average change in projected width over 35.5–42.5% of image stature below the crown, relative to that body's unoccluded rendered outline. The exact column uses the rasterized geometry and the mask column uses MediaPipe segmentation. Both use the same profile extraction as the fitter. Positive means wider. Values are scaled by known height, so these are silhouette differences in mm, not changes in circumference. Yaw is the raw guide estimate in degrees relative to each view. Empty fields indicate unavailable results.
+
+## Phone distance
+
+Run `node scripts/arm-check.mjs http://127.0.0.1:5192 --distance`. Open [/phone-distance.html](/phone-distance.html) to compare the same pose across cameras. This uses the first 12 figures with yaw −10°, 0° and +10°, two views and two arm positions. All 720 images run through the same MediaPipe pose and segmentation model. The unobstructed control for each image is rendered at the same distance and yaw. The error measures extraction of the silhouette, not recovery of body measurements.
+
+Assume a 4:3 sensor in portrait and 13, 24, 48 and 72 mm diagonal full-frame equivalents. The long side of the equivalent sensor is 0.8 × hypot(36, 24) mm. For focal length f and desired projected height fraction p, distance in statures is f divided by the product of that long side and p. The first four trials use p = 0.78 and the final 24 mm trial uses 0.52. The level camera points at mid-height. No lens distortion or phone processing is simulated.
