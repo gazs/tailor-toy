@@ -19,3 +19,29 @@ Choose a rotation and signed angle, then **Fit synthetic views**. The front has 
 The camera aims at mid-height and normalises by apparent height, so focal length cancels. Camera distance is a perspective parameter, not a reliable range measurement. Landmark orientation from the shoulders and hips provides a soft constraint on uploaded images. There is no gravity sensor input. Left-facing side views are unsupported.
 
 Run `node scripts/camera-bench.mjs` for 18 pairs with and without correction, or pass an axis such as `roll`. The synthetic renderer samples a denser version of the same surface as the solver. It supplies known stature and girths without landmark hints. The outline error measures sampled image edges converted to approximate mm using stature. The shape error averages absolute errors in stance, upper back roundness, abdomen and lower abdomen. The test isolates projection effects on one mannequin. It does not test segmentation, clothing, real camera calibration or accuracy on independent bodies.
+
+## Random figure recovery
+
+Open /figure-recovery.html in the development server. Select a row and a point to inspect a fit. Figure numbers start at 1 and correspond to CSV id + 1. The inspection view projects both torsos with identical level cameras. The recorded outline error uses the original target views and the fitted cameras.
+
+Reproduce from the repository root with `node scripts/figure-recovery.mjs` followed by `node scripts/figure-report.mjs`. The first script bundles the fitter at launch and runs up to five workers. It writes a temporary JSON lines file named figure-recovery.local. The second checks coverage and sorts the 300 records by id before writing scripts/figure-results.csv.
+
+Seed 20261220 determines a separate sequence for each figure. These uniform ranges in inches exercise the controls and do not represent a population distribution.
+
+| Input | Range |
+| --- | --- |
+| Height | 63–76 |
+| Chest | 34–46 |
+| Waist | Chest − 8 to chest + 1 |
+| Seat | Chest − 1 to chest + 4 |
+| Stance | −1.5 to +1.5 |
+| Upper back roundness | −0.8 to +0.8 |
+| Chest depth and seat fullness | −1 to +1 each |
+| Waist height | Default outside leg ±1.25, with the opposite change to nape-to-waist |
+| Back waist gap | 1–3 |
+| Abdomen projection | −1 to +1.5 |
+| Lower abdomen fullness | −0.75 to +1.5 |
+
+The fitter receives exact height, chest, waist and seat. Each view has its own distance between 1.5 and 3 statures. Every third trial has level cameras. In the other two groups each angle in each view is drawn separately within ±5° or ±15°. The fitter always estimates camera orientation without landmark hints. Comparing groups describes different random figures rather than paired changes in the same people.
+
+Errors compare recovered settings in mm against the generating parameters. Default errors compare the chart settings before optimisation against the same targets. The original and fitted body share the same model, with 36 and 20 angular subdivisions per half-section respectively. No photos, segmentation, clothing or pose changes between views are simulated. Camera angles in the CSV use degrees and distances use stature units.

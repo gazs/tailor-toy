@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Figure recovery · Fitting room</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 36px auto;
+        padding: 0 24px;
+        max-width: 1200px;
+        background: #f6f4ed;
+        color: #193e37;
+        font: 15px/1.5 system-ui;
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        font-weight: 400;
+        margin: 5px 0;
+        line-height: 1.15;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 46px);
+      }
+      h2 {
+        font-size: 26px;
+      }
+      small {
+        letter-spacing: 0.15em;
+        font-size: 11px;
+        font-weight: bold;
+      }
+      header,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      a,
+      button {
+        color: #14675b;
+      }
+      button,
+      select {
+        font: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: none;
+        background: none;
+        text-align: left;
+        padding: 0;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      select {
+        border: 1px solid #bbc8c0;
+        padding: 7px 10px;
+        border-radius: 6px;
+        background: #fff;
+        color: inherit;
+      }
+      section {
+        background: #fff;
+        border: 1px solid #dadbd1;
+        border-radius: 10px;
+        padding: 20px;
+        min-width: 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 16px;
+        margin: 16px 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0;
+      }
+      td,
+      th {
+        text-align: right;
+        padding: 10px 6px;
+        border-bottom: 1px solid #e6ebe7;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 600;
+        color: #49625e;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      .active {
+        background: #e1f2ec;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        max-height: 390px;
+      }
+      p {
+        margin: 10px 0;
+      }
+      .note,
+      footer {
+        font-size: 13px;
+        color: #506961;
+      }
+      #plot circle {
+        cursor: pointer;
+      }
+      #plot circle:hover {
+        stroke: #183b31;
+        stroke-width: 2;
+      }
+      #stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 15px;
+      }
+      #stats b {
+        display: block;
+        font: 32px Georgia;
+      }
+      #case {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+        gap: 28px;
+        align-items: center;
+      }
+      footer {
+        margin: 18px 0;
+      }
+      @media (max-width: 900px) {
+        main,
+        #case {
+          grid-template-columns: 1fr;
+        }
+        #stats {
+          grid-template-columns: 1fr 1fr;
+        }
+        section {
+          padding: 12px;
+        }
+        body {
+          padding: 0 10px;
+        }
+        td,
+        th {
+          padding: 8px 3px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <small>FITTING ROOM &nbsp; / &nbsp; SYNTHETIC TEST</small>
+    <header>
+      <h1>Figure recovery</h1>
+      <label
+        >Camera rotation &nbsp;<select id="group">
+          <option value="all">All views</option>
+          <option value="0">Level</option>
+          <option value="5">Up to 5°</option>
+          <option value="15">Up to 15°</option>
+        </select></label
+      >
+    </header>
+    <p id="intro"></p>
+    <section id="stats"></section>
+    <main>
+      <section>
+        <h2>Which settings are recovered?</h2>
+        <p class="note">Select a setting to see individual fits. All errors are absolute, in millimetres.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Setting</th>
+              <th>Default<br />mean</th>
+              <th>Fitted<br />mean</th>
+              <th>Median</th>
+              <th>90th %</th>
+              <th>Within<br />5 mm</th>
+            </tr>
+          </thead>
+          <tbody id="summary"></tbody>
+        </table>
+        <p class="note">
+          Default uses the size chart and supplied measurements alone. The 90th percentile shows the error
+          that 90% of fits stay within.
+        </p>
+      </section>
+      <section>
+        <h2 id="title"></h2>
+        <p class="note">The diagonal marks exact recovery. Select a dot to inspect that figure.</p>
+        <svg
+          viewBox="0 0 390 365"
+          id="plot"
+          role="img"
+          aria-label="Original and fitted settings scatter plot"
+        ></svg>
+        <p class="note" id="caption"></p>
+      </section>
+    </main>
+    <section>
+      <div class="row">
+        <h2>Inspect a figure</h2>
+        <div class="row">
+          <button id="worst">Largest miss</button
+          ><select aria-label="Figure number" id="person"></select>
+        </div>
+      </div>
+      <div id="case">
+        <div>
+          <svg
+            id="outlines"
+            viewBox="0 0 640 495"
+            role="img"
+            aria-label="Original and fitted torsos viewed through identical level cameras"
+          ></svg>
+          <p style="text-align: center">
+            <b style="color: #14675b">━ Original</b> &nbsp; <b style="color: #b45424">– – Fitted</b>
+          </p>
+          <p class="note">
+            Both torsos are shown with identical level cameras to isolate differences in body geometry.
+          </p>
+        </div>
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th>Setting</th>
+                <th>Original</th>
+                <th>Fitted</th>
+                <th>Abs. error</th>
+                <th hidden id="levelHeader">Level error</th>
+              </tr>
+            </thead>
+            <tbody id="details"></tbody>
+          </table>
+          <p class="note" id="capture"></p>
+          <button id="replay">Refit with level cameras</button>
+          <p class="note" id="replayStatus" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <footer>
+      Front and side silhouettes come from the same body model used by the fitter, sampled more finely.
+      Height, chest, waist and seat are supplied. Camera settings are withheld. Each group contains different
+      figures. Angle limits apply independently to yaw, pitch and roll in each view. The 5 and 10 mm cutoffs
+      are for comparison only. <a href="/scripts/figure-results.csv" download>Download results</a> ·
+      <a href="/photo-fit.html">Try the fitter</a>
+    </footer>
+    <script type="module" src="/scripts/figure-view.mjs"></script>
+  </body>
+</html>
