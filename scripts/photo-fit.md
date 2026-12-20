@@ -93,3 +93,11 @@ Open [the paired yaw comparison](/figure-recovery.html?method=yaw). Each front a
 The fitter used 480 of 600 single-image readings and withheld all 120 hidden or twisted examples. With the same figures, cameras, tilt readings and retry rule, mean absolute setting error went from 2.704 to 2.670 mm. All eight settings were within 10 mm for 231 figures, up from 227. Only 148 figures improved on average.
 
 The separate live preview check holds the phone level and samples 100 three-frame sequences per degree from −15° to 15° in both views. Bias persists across frames. With visible, untwisted landmarks, false green lights fell from 264 to 75 out of 3,200 off-target sequences. On-target green lights also fell from 1,355 to 982 out of 1,760 at the third frame. This measures a single decision after three frames, not the chance of eventually getting a green light.
+
+## MediaPipe yaw on rendered images
+
+With the local model installed and Vite running, run `node scripts/mediapipe-yaw.mjs http://127.0.0.1:5192` (substitute your Vite origin). Open [/mediapipe-yaw.html](/mediapipe-yaw.html) to inspect the results. The report redraws the meshes and reads saved predictions from the CSV. Figure numbers in the UI start at 1 and CSV IDs start at 0.
+
+The inputs are the first 30 accepted figures in ID order from the seeded recovery run. Each is rendered as a dress form and with approximate head and arm geometry. The level perspective camera is two statures away. Each 432 × 768 image goes through the preview's local Pose Landmarker in IMAGE mode. Only the requested view and world landmarks go to assessYaw. The rendered angle is withheld. Positive yaw turns the front towards image left and the right-facing profile towards the camera.
+
+The test uses single frames, fixed lighting and a plain background. It measures the complete landmark-to-yaw calculation on these meshes. It cannot establish real customer accuracy or how often the live three-frame check will pass. Consistent bias can survive that check.
