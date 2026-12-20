@@ -300,7 +300,9 @@ export function phoneCapture(onFrontChange: () => void) {
           document.getElementById('sideReading')!.textContent = '';
         }
         shots[target] = { file: new File([blob], target + '.jpg', { type: 'image/jpeg' }), tilt };
-        (document.getElementById(target) as HTMLInputElement).value = '';
+        const fileInput = document.getElementById(target) as HTMLInputElement;
+        fileInput.value = '';
+        fileInput.dispatchEvent(new Event('input'));
         document.getElementById(target + 'Reading')!.textContent =
           'Captured · pitch ' +
           tilt.pitch +

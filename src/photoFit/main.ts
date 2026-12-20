@@ -1,3 +1,4 @@
+import { clearDraft, showDraft } from './lounge';
 import { loadPose } from './pose';
 import { phoneCapture } from './capture';
 import { controls, estimate, fit, inspectMask, minClearance, type Sample, type Girths } from './fit';
@@ -76,6 +77,7 @@ function draw(s: Sample, fitted?: ReturnType<typeof fit>) {
 function start() {
   worker?.terminate();
   generation++;
+  clearDraft();
   save.disabled = true;
   results.replaceChildren();
   ctx.clearRect(0, 0, 1100, 860);
@@ -187,6 +189,14 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
         [g.chest, g.waist, g.seat].map((x) => x.toFixed(1)).join(' / ');
       results.append(p);
     }
+    if (!demo) {
+      try {
+        showDraft(best.values, !!tapes);
+      } catch (error) {
+        clearDraft();
+        status.textContent += ' · Jacket unavailable. ' + (error as Error).message;
+      }
+    }
     save.disabled = false;
     save.onclick = () => {
       const key = 'drape.figures.v1';
@@ -201,6 +211,17 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
   } catch (e) {
     status.textContent = (e as Error).message;
   }
+}
+for (const name of ['front', 'side', 'height', 'distance', 'chest', 'waist', 'seat', 'clearShots']) {
+  el(name).addEventListener(name === 'clearShots' ? 'click' : 'input', () => {
+    if (!generation) return;
+    rerun = undefined;
+    start();
+    el('source').textContent = '';
+    canvas.hidden = true;
+    el('empty').hidden = false;
+    status.textContent = 'Inputs changed. Segment and fit again.';
+  });
 }
 el('photo').onclick = async () => {
   rerun = undefined;

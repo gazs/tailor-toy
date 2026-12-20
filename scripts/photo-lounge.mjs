@@ -1,11 +1,6 @@
 import example from './lounge-example/result.json';
 import { mannequin, draw } from './yaw-render.mjs';
-import { LOUNGE_JACKET_MODULE as lounge } from '../src/draft/mtoc/loungeJacketModule.ts';
-import { toSvgD } from '../src/geom/path.ts';
-import { toSvgMatrix } from '../src/geom/mat.ts';
-import { MTOC_ROWS } from '../src/draft/sizeCharts.ts';
-import { proportionsForChest } from '../src/draft/proportions.ts';
-import { readSheet, sheetFileName } from '../src/draft/measureSheet.ts';
+import { jacket, pattern as renderDraft, measureSheet } from '../src/photoFit/lounge.ts';
 const el = (id) => document.getElementById(id);
 const fmt = (x) => x.toFixed(1);
 const modes = ['tape', 'photo'];
@@ -35,77 +30,9 @@ for (const view of ['front', 'side']) {
       '</div>';
   }
 }
-function jacket(values) {
-  const { chest, waist, seat, naturalWaist } = values;
-  const xBack = proportionsForChest(chest, { ...MTOC_ROWS, overshoulder: MTOC_ROWS.overShoulder }).acrossBack;
-  const measures = { ...lounge.exampleMeasures, chest, waist, seat, naturalWaist, xBack };
-  const problems = lounge.validate(measures);
-  if (problems.length) throw Error(problems.join(' '));
-  return { measures, ...lounge.draft(measures) };
-}
 const drafts = Object.fromEntries(modes.map((key) => [key, jacket(results[key].values)]));
-const path = (p, style) =>
-  '<path d="' + toSvgD(p.path) + '" transform="' + toSvgMatrix(p.transform) + '" ' + style + '/>';
-function download(id, name, mime, contents) {
-  const link = el(id);
-  if (link.href) URL.revokeObjectURL(link.href);
-  link.download = name;
-  link.href = URL.createObjectURL(new Blob([contents], { type: mime }));
-}
 function pattern() {
-  const svg = el('draft'),
-    current = drafts[mode],
-    other = drafts[mode === 'photo' ? 'tape' : 'photo'];
-  const pieces = current.pieces
-    .map((p) => path(p, 'fill="#d6e9e1" stroke="#155a55" stroke-width=".075"'))
-    .join('');
-  const alt = el('compare').checked
-    ? other.pieces
-        .map((p) => path(p, 'fill="none" stroke="#bf612a" stroke-dasharray=".26 .16" stroke-width=".065"'))
-        .join('')
-    : '';
-  const guides = current.annotations
-    .map((a) => {
-      if (a.kind === 'guide') {
-        const mark = a.role === 'marking' || a.role === 'fold';
-        if (!mark && !el('guides').checked) return '';
-        return (
-          '<line x1="' +
-          a.a.x +
-          '" y1="' +
-          a.a.y +
-          '" x2="' +
-          a.b.x +
-          '" y2="' +
-          a.b.y +
-          '" stroke="' +
-          (mark ? '#225c57' : '#9aaba7') +
-          '" stroke-width="' +
-          (mark ? '.05' : '.026') +
-          '"/>'
-        );
-      }
-      if (a.kind === 'button')
-        return (
-          '<circle cx="' +
-          a.at.x +
-          '" cy="' +
-          a.at.y +
-          '" r="' +
-          a.diameter / 2 +
-          '" fill="none" stroke="#155a55" stroke-width=".05"/>'
-        );
-      return '';
-    })
-    .join('');
-  svg.innerHTML = '<g>' + pieces + guides + alt + '</g>';
-  const { x, y, width, height } = svg.firstElementChild.getBBox();
-  svg.setAttribute('viewBox', [x - 1, y - 1, width + 2, height + 2].join(' '));
-  const copy = svg.cloneNode(true);
-  copy.firstElementChild.innerHTML = pieces + guides;
-  copy.setAttribute('width', width + 2 + 'in');
-  copy.setAttribute('height', height + 2 + 'in');
-  download('svg', 'lounge-' + mode + '.svg', 'image/svg+xml', new XMLSerializer().serializeToString(copy));
+  renderDraft(drafts[mode], mode, drafts[mode === 'photo' ? 'tape' : 'photo']);
 }
 function row(id, ...cells) {
   const tr = el(id).insertRow();
@@ -124,20 +51,7 @@ function show(key) {
     ' cm phone distance supplied · ' +
     (mode === 'tape' ? 'Chest, waist and seat supplied' : 'All three girths estimated from the masks');
   el('context').textContent = note;
-  const sheet = {
-    kind: 'measure-sheet',
-    version: 1,
-    customer: 'Figure 01 ' + mode,
-    taken: '',
-    draft: lounge.key,
-    units: 'in',
-    measures,
-    figures: {},
-    notes: note + '. Experimental. Check half back, length and balance.',
-  };
-  const checked = readSheet(sheet, () => lounge);
-  if (!checked.ok) throw Error(checked.problems.join(' '));
-  download('sheet', sheetFileName(sheet), 'application/json', JSON.stringify(sheet, null, 2));
+  measureSheet(measures, 'Figure 01 ' + mode, note);
   pattern();
   const mesh = (cache[mode] ??= mannequin(v).slice(0, 1));
   for (const view of ['front', 'side']) draw(el(view), mesh, v.height, view, 0);

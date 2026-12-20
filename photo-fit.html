@@ -141,34 +141,41 @@
     }
   </style>
   <small>FITTING ROOM &nbsp; / &nbsp; RESEARCH</small>
-  <h1>Silhouette fitting</h1>
+  <h1>Photos to lounge jacket</h1>
   <main>
     <section>
-      <small>CAMERA TEST</small>
+      <small>YOUR FIT</small>
       <p>
-        <select id="axis" aria-label="Camera rotation">
-          <option>roll</option>
-          <option>yaw</option>
-          <option>pitch</option>
-        </select>
-        <select id="degrees" aria-label="Front angle">
-          <option value="5">+5°</option>
-          <option value="-5">−5°</option>
-          <option value="10">+10°</option>
-          <option value="-10">−10°</option>
-          <option value="15">+15°</option>
-          <option value="-15">−15°</option>
-          <option value="0">0°</option>
-        </select>
-        <button id="demo">Fit synthetic views</button>
+        Choose front and right-facing side photos, then select <b>Segment and fit</b> to see the torso and
+        lounge draft here.
       </p>
+      <details>
+        <summary>Optional synthetic camera test</summary>
+        <p>
+          <select id="axis" aria-label="Camera rotation">
+            <option>roll</option>
+            <option>yaw</option>
+            <option>pitch</option>
+          </select>
+          <select id="degrees" aria-label="Front angle">
+            <option value="5">+5°</option>
+            <option value="-5">−5°</option>
+            <option value="10">+10°</option>
+            <option value="-10">−10°</option>
+            <option value="15">+15°</option>
+            <option value="-15">−15°</option>
+            <option value="0">0°</option>
+          </select>
+          <button id="demo">Fit synthetic views</button>
+        </p>
+      </details>
       <label><input type="checkbox" checked id="correct" /> Correct camera angles</label>
       <label><input type="checkbox" checked id="reference" /> Use tilt readings when available</label>
       <p>
         <a href="/figure-recovery.html">Compare 300 figures</a> ·
         <a href="/phone-distance.html">Phone distance and arms</a>
       </p>
-      <p><a href="/photo-lounge.html">See a complete photo-to-lounge draft</a></p>
+      <p><a href="/photo-lounge.html">View the synthetic dress-form benchmark</a></p>
       <p id="source"></p>
       <p id="empty">Your torso outlines will appear here after fitting.</p>
       <canvas hidden width="1100" height="860"></canvas>
@@ -176,16 +183,33 @@
         Grey silhouette &nbsp; <b style="color: #bd6020">– – Standard posture</b> &nbsp;
         <b style="color: #00786a">━ Fitted torso</b>
       </div>
+      <div id="lounge" hidden>
+        <h2>MTOC lounge jacket</h2>
+        <p id="draftInfo"></p>
+        <label><input type="checkbox" id="guides" /> Construction lines</label>
+        <svg
+          id="draft"
+          style="width: 100%; background: #f5f7f4"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Lounge jacket back and forepart"
+        ></svg>
+        <p><a id="svg" download>Download SVG</a> · <a id="sheet" download>Save measure sheet</a></p>
+        <p>
+          Diagram 15 body pieces only. Stance and abdomen controls shape the mannequin. Jacket balance
+          alterations remain at zero. Check the fit before cutting.
+        </p>
+      </div>
     </section>
     <aside>
       <small>CONTOUR ERROR</small>
-      <p id="status" role="status">Try the camera test or choose two photos.</p>
+      <p id="status" role="status">Choose both photos to begin.</p>
       <div id="results"></div>
       <p>
         <button id="save" disabled>Save to Figures</button> &nbsp; <a href="/drape.html">Open drape ↗</a>
       </p>
       <details open>
-        <summary>Try your own photos</summary>
+        <summary>Your photos</summary>
         <p>
           One person in fitted clothing, head to feet. For the front, hold both arms slightly out so there is
           daylight on both sides of the waist. For the side, face right and let your arms hang naturally.
