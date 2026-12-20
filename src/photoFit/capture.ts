@@ -1,5 +1,5 @@
 import { loadPose } from './pose';
-import { torsoYaw, type Tilt, type View } from './camera';
+import { assessYaw, type Tilt, type View } from './camera';
 
 // For a rear-facing camera on an upright portrait phone, earth-up in
 // device coordinates is the last row of Rz(alpha) Rx(beta) Ry(gamma).
@@ -14,6 +14,51 @@ export function phoneTilt(beta: number | null, gamma: number | null): Tilt | und
   const roll = Math.atan2(-Math.cos(b) * Math.sin(g), Math.sin(b)) / rad;
   if (Math.max(Math.abs(pitch), Math.abs(roll)) > 15.00001) return;
   return { pitch: Math.round(pitch * 10) / 10, roll: Math.round(roll * 10) / 10 };
+}
+
+// Only count separate pose inferences. Device orientation events can
+// fire many times between video frames and must never advance the streak.
+export class Alignment {
+  private recent: number[] = [];
+  private last = -Infinity;
+  reset() {
+    this.recent = [];
+    this.last = -Infinity;
+  }
+  update(yaw: number | undefined, tilt: Tilt | undefined, now: number) {
+    if (
+      yaw === undefined ||
+      !Number.isFinite(yaw) ||
+      Math.abs(yaw) > 5 ||
+      !tilt ||
+      Math.abs(tilt.pitch) > 2 ||
+      Math.abs(tilt.roll) > 2
+    ) {
+      this.reset();
+      return;
+    }
+    if (now - this.last > 750) this.reset();
+    if (now <= this.last) return;
+    this.last = now;
+    this.recent = [...this.recent.slice(-2), yaw];
+  }
+  get ready() {
+    return this.recent.length === 3 && Math.max(...this.recent) - Math.min(...this.recent) <= 5;
+  }
+}
+
+export function turnPrompt(view: View, yaw: number) {
+  if (Math.abs(yaw) > 45)
+    return view === 'front'
+      ? 'Face the camera squarely.'
+      : 'Turn side-on, facing the right edge of the image.';
+  if (view === 'side')
+    return yaw > 0
+      ? 'Turn shoulders and hips slightly away from the camera.'
+      : 'Turn shoulders and hips slightly towards the camera.';
+  return (
+    'Turn shoulders and hips slightly towards the ' + (yaw > 0 ? 'right' : 'left') + ' edge of the image.'
+  );
 }
 
 type Shot = { file: File; tilt: Tilt };
@@ -32,6 +77,7 @@ export function phoneCapture() {
   let model: Awaited<ReturnType<typeof loadPose>> | undefined;
   let timer: number | undefined;
   let yaw: number | undefined;
+  const alignment = new Alignment();
   let poseState = 'Loading pose detection…';
   function showGuide() {
     if (latest && performance.now() - latest.time > 1000) {
@@ -39,6 +85,7 @@ export function phoneCapture() {
       yaw = undefined;
     }
     const tilt = latest?.tilt;
+    if (!tilt || Math.abs(tilt.roll) > 2 || Math.abs(tilt.pitch) > 2 || yaw === undefined) alignment.reset();
     const put = (name: string, value: number | undefined, limit: number) => {
       const cell = document.getElementById(name)!;
       cell.textContent = value === undefined ? '—' : value.toFixed(1) + '°';
@@ -48,6 +95,8 @@ export function phoneCapture() {
     put('liveRoll', tilt?.roll, 2);
     put('livePitch', tilt?.pitch, 2);
     put('liveYaw', yaw, 5);
+    if (yaw !== undefined && Math.abs(yaw) <= 5 && !alignment.ready)
+      document.getElementById('liveYaw')!.parentElement!.dataset.state = 'checking';
     snap.disabled = !tilt;
     const aim = target === 'front' ? 'Face the camera squarely.' : 'Stand side-on, facing right.';
     if (!tilt) info.textContent = 'Hold the phone upright in portrait, within 15° of level.';
@@ -55,7 +104,8 @@ export function phoneCapture() {
     else if (Math.abs(tilt.pitch) > 2)
       info.textContent = tilt.pitch > 0 ? 'Aim the camera up slightly.' : 'Aim the camera down slightly.';
     else if (yaw === undefined) info.textContent = poseState + ' ' + aim;
-    else if (Math.abs(yaw) > 5) info.textContent = aim + ' Turn shoulders and hips together.';
+    else if (Math.abs(yaw) > 5) info.textContent = turnPrompt(target, yaw);
+    else if (!alignment.ready) info.textContent = 'Hold steady while the angle settles.';
     else info.textContent = 'All three angles look good. Hold steady.';
   }
   function orientation(event: DeviceOrientationEvent) {
@@ -80,12 +130,17 @@ export function phoneCapture() {
           if (video.readyState >= 2 && latest) {
             const detected = pose.detect(video);
             try {
-              yaw = torsoYaw(detected.worldLandmarks?.[0] ?? [], target, latest.tilt);
+              const reading = assessYaw(detected.worldLandmarks?.[0] ?? [], target, latest.tilt);
+              yaw = reading.yaw;
+              poseState =
+                reading.state === 'twisted'
+                  ? 'Shoulders and hips disagree. Turn the whole body together.'
+                  : 'Keep both shoulders and hips visible.';
             } finally {
               detected.close();
             }
           }
-          poseState = 'Keep both shoulders and hips visible.';
+          alignment.update(yaw, latest?.tilt, performance.now());
           showGuide();
           timer = window.setTimeout(tick, 300);
         } catch {
@@ -106,6 +161,7 @@ export function phoneCapture() {
     model?.close();
     model = undefined;
     yaw = undefined;
+    alignment.reset();
     guides.hidden = true;
     window.removeEventListener('deviceorientation', orientation);
     stream?.getTracks().forEach((t) => t.stop());

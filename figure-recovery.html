@@ -180,6 +180,7 @@
       >Camera information &nbsp;<select id="method">
         <option value="image">Silhouettes only</option>
         <option value="tilt">Silhouettes + simulated tilt</option>
+        <option value="yaw">Tilt + estimated body turn</option>
       </select></label
     >
     <label
@@ -188,6 +189,27 @@
     >
     <p id="intro"></p>
     <p id="paired" class="note"></p>
+    <section id="yawPanel" hidden>
+      <h2>How close was the yaw estimate?</h2>
+      <p class="note">
+        Same synthetic silhouettes, simulated landmarks. The fitter gets a yaw estimate only when both body
+        axes are visible, agree within 20° and indicate a turn no larger than 25°. The opposite-angle check is
+        enabled in this experiment.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>View</th>
+            <th>Used</th>
+            <th>Reading error</th>
+            <th>Fitted error<br />without yaw hint</th>
+            <th>Fitted error<br />with yaw hint</th>
+          </tr>
+        </thead>
+        <tbody id="yawSummary"></tbody>
+      </table>
+      <p class="note">Mean absolute error in degrees. Fitted errors include views with a withheld reading.</p>
+    </section>
     <section id="stats"></section>
     <main>
       <section>
@@ -260,6 +282,20 @@
             <tbody id="details"></tbody>
           </table>
           <p class="note" id="capture"></p>
+          <div id="yawDetail" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Yaw</th>
+                  <th>Original</th>
+                  <th>Reading</th>
+                  <th>Fitted</th>
+                </tr>
+              </thead>
+              <tbody id="yawRows"></tbody>
+            </table>
+            <p class="note" id="yawNote"></p>
+          </div>
           <button id="replay">Refit with level cameras</button>
           <p class="note" id="replayStatus" role="status"></p>
         </div>
@@ -268,9 +304,10 @@
     <footer>
       Front and side silhouettes come from the same body model used by the fitter, sampled more finely.
       Height, chest, waist and seat are supplied. The tilt experiment adds simulated pitch and roll readings
-      with ±1° noise, rounded to whole degrees. Distance and yaw remain unknown. Each group contains different
-      figures. Angle limits apply independently to yaw, pitch and roll in each view. The 5 and 10 mm cutoffs
-      are for comparison only.
+      with ±1° noise, rounded to whole degrees. The body turn experiment adds noisy shoulder and hip
+      landmarks. True camera angles and distances remain withheld. Each group contains different figures.
+      Angle limits apply independently to yaw, pitch and roll in each view. The 5 and 10 mm cutoffs are for
+      comparison only.
       <a id="download" href="/scripts/figure-results.csv" download>Download selected method (all angles)</a> ·
       <a href="/photo-fit.html">Try the fitter</a>
     </footer>

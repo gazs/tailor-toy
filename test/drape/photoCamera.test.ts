@@ -1,9 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { align, compare, level, orientation, render, surface, torsoYaw } from '../../src/photoFit/camera';
+import {
+  assessYaw,
+  align,
+  compare,
+  level,
+  orientation,
+  render,
+  surface,
+  torsoYaw,
+} from '../../src/photoFit/camera';
 import { customFigure } from '../../src/drape/customFigure';
 import { solve } from '../../src/photoFit/solve';
 import { synthetic, tapes, truth } from '../../src/photoFit/synthetic';
-import { phoneTilt } from '../../src/photoFit/capture';
+import { Alignment, phoneTilt, turnPrompt } from '../../src/photoFit/capture';
 import { fit } from '../../src/photoFit/fit';
 
 describe('camera-aware silhouette fitting', () => {
@@ -92,9 +101,42 @@ describe('person-relative yaw', () => {
     const pts = pose(0);
     pts[23] = pose(40)[23]!;
     expect(torsoYaw(pts, 'front')).toBeUndefined();
+    expect(assessYaw(pts, 'front').state).toBe('twisted');
+    expect(orientation(pts, 360, 640, 'front').yaw).toBeUndefined();
     pts[23] = pose(0)[23]!;
     pts[11]!.visibility = 0.2;
     expect(torsoYaw(pts, 'front')).toBeUndefined();
     expect(torsoYaw([], 'side')).toBeUndefined();
+    expect(assessYaw(pts, 'front').state).toBe('missing');
+  });
+});
+
+describe('capture guidance', () => {
+  it('requires three stable estimates and drops stale or interrupted sequences', () => {
+    const guide = new Alignment();
+    const tilt = { pitch: 0, roll: 0 };
+    for (const t of [100, 400, 700]) guide.update(3, tilt, t);
+    expect(guide.ready).toBe(true);
+    guide.update(-4, tilt, 1000);
+    expect(guide.ready).toBe(false);
+    guide.update(-3, tilt, 1300);
+    guide.update(-4, tilt, 1600);
+    expect(guide.ready).toBe(true);
+    guide.update(-4, tilt, 2700);
+    expect(guide.ready).toBe(false);
+    guide.update(-3, tilt, 3000);
+    guide.update(0, { roll: 0, pitch: 3 }, 3300);
+    guide.update(0, tilt, 3600);
+    guide.update(0, tilt, 3900);
+    expect(guide.ready).toBe(false);
+    guide.update(undefined, tilt, 4200);
+    expect(guide.ready).toBe(false);
+  });
+  it('describes corrections relative to the target image', () => {
+    expect(turnPrompt('front', 10)).toContain('right');
+    expect(turnPrompt('front', -8)).toContain('left');
+    expect(turnPrompt('side', 10)).toContain('away');
+    expect(turnPrompt('side', -8)).toContain('towards');
+    expect(turnPrompt('side', 180)).toContain('right edge');
   });
 });

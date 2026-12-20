@@ -1,4 +1,5 @@
-import { surface, level, render } from '../src/photoFit/camera.ts';
+import { simulateLandmarks } from './yaw-simulation.mjs';
+import { surface, level, render, torsoYaw } from '../src/photoFit/camera.ts';
 import { customFigure, figureValues } from '../src/drape/customFigure.ts';
 import { controls } from '../src/photoFit/fit.ts';
 const el = (id) => document.getElementById(id);
@@ -18,11 +19,18 @@ async function read(name) {
   const lines = (await response.text()).trim().split('\n');
   const fields = lines.shift().split(',');
   return lines.map((line) =>
-    Object.fromEntries(line.split(',').map((v, i) => [fields[i], fields[i] === 'status' ? v : Number(v)])),
+    Object.fromEntries(
+      line
+        .split(',')
+        .map((v, i) => [
+          fields[i],
+          fields[i] === 'status' || fields[i].endsWith('_condition') ? v : v === '' ? undefined : Number(v),
+        ]),
+    ),
   );
 }
-const [baseline, withTilt, retry, retryTilt] = await Promise.all(
-  ['figure', 'tilt', 'retry-figure', 'retry-tilt'].map(read),
+const [baseline, withTilt, retry, retryTilt, withYaw] = await Promise.all(
+  ['figure', 'tilt', 'retry-figure', 'retry-tilt', 'retry-yaw'].map(read),
 );
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const pct = (x) => Math.round(x * 100) + '%';
@@ -72,11 +80,19 @@ function levelComparison(d, mesh) {
     const sample = { height: d.height_mm / 10 };
     for (const view of ['front', 'side'])
       sample[view] = render(mesh, view, { ...level, distance: d[view + '_distance'] });
-    if (el('method').value === 'tilt') {
+    if (el('method').value !== 'image') {
       sample.tilt = {};
       for (const view of ['front', 'side']) {
         const reading = (angle) => d[view + '_' + angle + '_reading'] - Math.round(d[view + '_' + angle]);
         sample.tilt[view] = { pitch: reading('pitch'), roll: reading('roll') };
+      }
+    }
+    if (el('method').value === 'yaw') {
+      sample.hints = {};
+      for (const view of ['front', 'side']) {
+        const { points } = simulateLandmarks(d.id, view, level);
+        const yaw = torsoYaw(points, view, sample.tilt[view]);
+        if (yaw !== undefined && Math.abs(yaw) <= 25) sample.hints[view] = { yaw };
       }
     }
     worker.postMessage({
@@ -113,13 +129,44 @@ function pick(d) {
       .map((v) => ['yaw', 'pitch', 'roll'].map((k) => f(d[v + '_' + k]) + '°').join(', ') + ' (' + v + ')')
       .join(' and ') +
     '.';
-  if (el('method').value === 'tilt') {
+  if (el('method').value !== 'image') {
     el('capture').textContent +=
       ' Simulated pitch and roll readings were ' +
       ['front', 'side']
         .map((v) => d[v + '_pitch_reading'] + '°, ' + d[v + '_roll_reading'] + '° (' + v + ')')
         .join(' and ') +
       '.';
+  }
+  el('yawDetail').hidden = el('method').value !== 'yaw';
+  if (!el('yawDetail').hidden) {
+    const views = ['front', 'side'];
+    el('yawRows').innerHTML = views
+      .map((view) => {
+        const reading = d[view + '_used'] ? f(d[view + '_yaw_reading']) + '°' : 'Withheld';
+        return (
+          '<tr><td>' +
+          view +
+          '</td><td>' +
+          f(d[view + '_yaw']) +
+          '°</td><td>' +
+          reading +
+          '</td><td>' +
+          f(d[view + '_yaw_fit']) +
+          '°</td></tr>'
+        );
+      })
+      .join('');
+    const other = retryTilt.find((row) => row.id === d.id);
+    el('yawNote').textContent =
+      'Landmark conditions · ' +
+      views.map((v) => v + ' ' + d[v + '_condition']).join(', ') +
+      '. ' +
+      labels[key] +
+      ' error changed from ' +
+      f(diff(other, key)) +
+      ' to ' +
+      f(diff(d, key)) +
+      ' mm.';
   }
   let svg = '';
   for (const kind of ['original', 'fit']) {
@@ -163,13 +210,24 @@ function pick(d) {
 }
 function show(keep = false) {
   const previous = person.value;
-  const [original, measured] = el('retry').checked ? [retry, retryTilt] : [baseline, withTilt];
+  const yawMode = el('method').value === 'yaw';
+  const toggle = el('retry');
+  if (yawMode && !toggle.disabled) {
+    toggle.dataset.previous = String(toggle.checked);
+    toggle.checked = true;
+  } else if (!yawMode && toggle.disabled) toggle.checked = toggle.dataset.previous === 'true';
+  toggle.disabled = yawMode;
+  const [original, measured] = yawMode
+    ? [retryTilt, withYaw]
+    : toggle.checked
+      ? [retry, retryTilt]
+      : [baseline, withTilt];
   const paired = new Map(measured.map((d) => [d.id, d]));
-  const records = el('method').value === 'tilt' ? measured : original;
+  const records = el('method').value === 'image' ? original : measured;
   el('download').href =
     '/scripts/' +
     (el('retry').checked ? 'retry-' : '') +
-    (el('method').value === 'tilt' ? 'tilt' : 'figure') +
+    (yawMode ? 'yaw' : el('method').value === 'tilt' ? 'tilt' : 'figure') +
     '-results.csv';
   const subset = records.filter(
     (d) => el('group').value === 'all' || d.limit_deg === Number(el('group').value),
@@ -181,15 +239,44 @@ function show(keep = false) {
       paired.get(d.id)?.status === 'ok' &&
       (el('group').value === 'all' || d.limit_deg === Number(el('group').value)),
   );
+  el('yawPanel').hidden = !yawMode;
+  if (yawMode)
+    el('yawSummary').innerHTML = ['front', 'side']
+      .map((view) => {
+        const after = pairs.map((d) => paired.get(d.id));
+        const used = after.filter((d) => d[view + '_used']);
+        const error = (group, field) =>
+          group.length
+            ? f(mean(group.map((d) => Math.abs(d[view + '_yaw'] - d[view + '_yaw_' + field])))) + '°'
+            : '—';
+        return (
+          '<tr><td>' +
+          view +
+          '</td><td>' +
+          used.length +
+          ' / ' +
+          pairs.length +
+          '</td><td>' +
+          error(used, 'reading') +
+          '</td><td>' +
+          error(pairs, 'fit') +
+          '</td><td>' +
+          error(after, 'fit') +
+          '</td></tr>'
+        );
+      })
+      .join('');
   const avg = (d) => mean(controls.map((k) => diff(d, k)));
   const improved = pairs.filter((d) => avg(paired.get(d.id)) < avg(d)).length;
   el('paired').textContent =
     'On the same ' +
     pairs.length +
-    ' figures, adding noisy pitch and roll readings changed mean error from ' +
-    f(mean(pairs.map(avg))) +
+    (yawMode
+      ? ' figures, adding yaw estimates to the tilt readings changed mean body setting error from '
+      : ' figures, adding noisy pitch and roll readings changed mean error from ') +
+    mean(pairs.map(avg)).toFixed(2) +
     ' to ' +
-    f(mean(pairs.map((d) => avg(paired.get(d.id))))) +
+    mean(pairs.map((d) => avg(paired.get(d.id)))).toFixed(2) +
     ' mm. ' +
     improved +
     ' figures improved.';
@@ -302,4 +389,5 @@ el('summary').onclick = (e) => {
 el('plot').onclick = (e) => {
   if (e.target.dataset.id) pick(data.find((d) => d.id === +e.target.dataset.id));
 };
+if (new URLSearchParams(location.search).get('method') === 'yaw') el('method').value = 'yaw';
 show();

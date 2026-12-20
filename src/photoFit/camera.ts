@@ -121,11 +121,11 @@ type Landmark = { x: number; y: number; z: number; visibility?: number };
 // MediaPipe world points are in metres. Undo the image roll and pitch
 // before comparing the shoulder and hip axes to the requested view.
 // A compass heading alone cannot determine the turn relative to the wearer.
-export function torsoYaw(
+export function assessYaw(
   points: Landmark[],
   view: View,
   tilt: Tilt = { pitch: 0, roll: 0 },
-): number | undefined {
+): { state: 'missing' | 'twisted'; yaw: undefined } | { state: 'measured'; yaw: number } {
   const pitch = tilt.pitch * rad,
     roll = tilt.roll * rad;
   function axis(index: number) {
@@ -142,11 +142,15 @@ export function torsoYaw(
   }
   const shoulders = axis(11),
     hips = axis(23);
-  if (shoulders === undefined || hips === undefined || Math.cos(shoulders - hips) < Math.cos(20 * rad))
-    return;
+  if (shoulders === undefined || hips === undefined) return { state: 'missing', yaw: undefined };
+  if (Math.cos(shoulders - hips) < Math.cos(20 * rad)) return { state: 'twisted', yaw: undefined };
   const angle = Math.atan2(Math.sin(shoulders) + Math.sin(hips), Math.cos(shoulders) + Math.cos(hips));
   const relative = angle / rad + (view === 'side' ? 90 : 0);
-  return ((relative + 540) % 360) - 180;
+  return { state: 'measured', yaw: ((relative + 540) % 360) - 180 };
+}
+
+export function torsoYaw(points: Landmark[], view: View, tilt?: Tilt) {
+  return assessYaw(points, view, tilt).yaw;
 }
 
 export function orientation(l: Landmark[], w: number, h: number, view: View): Hint {
@@ -157,10 +161,9 @@ export function orientation(l: Landmark[], w: number, h: number, view: View): Hi
   if (!a || !b || !u || !v || [a, b, u, v].some((p) => (p.visibility ?? 1) < 0.4)) return {};
   const dx = (a.x + b.x - u.x - v.x) * w,
     dy = (u.y + v.y - a.y - b.y) * h;
-  const yaw = Math.atan2(b.z - a.z, a.x - b.x) / rad + (view === 'side' ? 90 : 0);
+
   const roll = Math.atan2(dx, dy) / rad;
   return {
-    ...(Math.abs(yaw) <= 25 ? { yaw } : {}),
     ...(view === 'front' && Math.abs(roll) <= 20 ? { roll } : {}),
   };
 }

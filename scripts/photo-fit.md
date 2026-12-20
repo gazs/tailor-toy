@@ -75,3 +75,21 @@ Noisy readings add independent uniform offsets from −1° to +1° to pitch and 
 Roll and pitch come from the phone. Yaw is a visual estimate of how far the torso has turned from the requested view. The browser uses the shoulder and hip axes from MediaPipe world landmarks, accounting for phone tilt. A right-facing profile and a square front view each have a target of 0° in their own view. The preview refreshes pose estimates roughly three times per second and closes its camera and model when capture stops.
 
 The green guides use ±2° for pitch and roll and ±5° for yaw. These are experimental capture targets, not established accuracy bounds. Hidden landmarks or a shoulder/hip disagreement over 20° suppress the yaw reading. The final fit estimates yaw again from the captured image. No compass bearing is needed.
+
+Yaw turns green after three consecutive pose estimates within ±5°, spanning at most 5° and no more than 750 ms apart. Pitch and roll must remain within ±2°. You can still capture manually if the yaw guide is unavailable.
+
+## Simulated yaw
+
+After the paired tilt runs above, run the following from the repository root.
+
+```sh
+node scripts/figure-recovery.mjs --yaw
+node scripts/figure-report.mjs retry-yaw-recovery.local
+node scripts/yaw-stability.mjs
+```
+
+Open [the paired yaw comparison](/figure-recovery.html?method=yaw). Each front and side view has a simulated torso heading bias with a standard deviation of 2° and independent 10 mm noise per landmark coordinate. In 10% of views a hip is hidden. In another 10% the shoulder line turns 30° relative to the hips. These are arbitrary stress conditions. They do not measure MediaPipe accuracy.
+
+The fitter used 480 of 600 single-image readings and withheld all 120 hidden or twisted examples. With the same figures, cameras, tilt readings and retry rule, mean absolute setting error went from 2.704 to 2.670 mm. All eight settings were within 10 mm for 231 figures, up from 227. Only 148 figures improved on average.
+
+The separate live preview check holds the phone level and samples 100 three-frame sequences per degree from −15° to 15° in both views. Bias persists across frames. With visible, untwisted landmarks, false green lights fell from 264 to 75 out of 3,200 off-target sequences. On-target green lights also fell from 1,355 to 982 out of 1,760 at the third frame. This measures a single decision after three frames, not the chance of eventually getting a green light.

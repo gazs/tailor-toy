@@ -3,14 +3,16 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { availableParallelism } from 'node:os';
 import { build } from 'esbuild';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-const measured = isMainThread ? process.argv.includes('--tilt') : workerData.measured;
-const retry = isMainThread ? process.argv.includes('--retry') : workerData.retry;
+import { simulateLandmarks } from './yaw-simulation.mjs';
+const yawTest = isMainThread ? process.argv.includes('--yaw') : workerData.yawTest;
+const measured = isMainThread ? yawTest || process.argv.includes('--tilt') : workerData.measured;
+const retry = isMainThread ? yawTest || process.argv.includes('--retry') : workerData.retry;
 const count = 300;
 const seed = 20261220;
 if (isMainThread) {
   const bundle = await build({
     stdin: {
-      contents: `export {fit,controls,needsRetry} from './src/photoFit/fit';export {surface,render,level} from './src/photoFit/camera';export {customFigure,figureValues} from './src/drape/customFigure';`,
+      contents: `export {fit,controls,needsRetry} from './src/photoFit/fit';export {surface,render,level,torsoYaw} from './src/photoFit/camera';export {customFigure,figureValues} from './src/drape/customFigure';`,
       resolveDir: process.cwd(),
     },
     write: false,
@@ -19,13 +21,13 @@ if (isMainThread) {
     format: 'esm',
   });
   const code = bundle.outputFiles[0].contents;
-  const source = measured ? 'tilt-recovery.local' : 'figure-recovery.local';
+  const source = yawTest ? 'yaw-recovery.local' : measured ? 'tilt-recovery.local' : 'figure-recovery.local';
   const output =
     process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? (retry ? 'retry-' + source : source);
   const jobs = [];
   // Paired runs can reuse an unchanged first pass for cases below the
   // retry threshold. Only use this with results from this checkout.
-  if (retry && process.argv.includes('--reuse')) {
+  if (retry && !yawTest && process.argv.includes('--reuse')) {
     const { needsRetry } = await import(
       'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
     );
@@ -53,7 +55,9 @@ if (isMainThread) {
       { length: Math.min(5, todo.length, availableParallelism()) },
       () =>
         new Promise((resolve, reject) => {
-          const worker = new Worker(new URL(import.meta.url), { workerData: { code, measured, retry } });
+          const worker = new Worker(new URL(import.meta.url), {
+            workerData: { code, measured, retry, yawTest },
+          });
           worker.on('error', reject);
           worker.on('exit', (n) => (n ? reject(Error('Worker exited ' + n)) : resolve()));
           worker.on('message', (result) => {
@@ -66,7 +70,7 @@ if (isMainThread) {
     ),
   );
 } else {
-  const { fit, controls, surface, render, level, customFigure, figureValues } = await import(
+  const { fit, controls, surface, render, level, torsoYaw, customFigure, figureValues } = await import(
     'data:text/javascript;base64,' + Buffer.from(workerData.code).toString('base64')
   );
   function trial(id) {
@@ -136,7 +140,20 @@ if (isMainThread) {
         for (const view of Object.values(sample.tilt))
           for (const k of ['pitch', 'roll']) view[k] = Math.max(-15, Math.min(15, view[k]));
       }
+      let landmarks;
+      if (yawTest) {
+        landmarks = {};
+        sample.hints = {};
+        for (const [view, camera] of Object.entries({ front, side })) {
+          const { condition, points } = simulateLandmarks(id, view, camera);
+          const reading = torsoYaw(points, view, sample.tilt[view]);
+          const accepted = reading !== undefined && Math.abs(reading) <= 25;
+          landmarks[view] = { condition, reading, accepted };
+          if (accepted) sample.hints[view] = { yaw: reading };
+        }
+      }
       const result = {
+        landmarks,
         tilt: sample.tilt,
         id,
         limit,

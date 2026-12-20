@@ -1,7 +1,7 @@
 import { loadPose } from './pose';
 import { phoneCapture } from './capture';
 import { controls, estimate, fit, profile, type Sample, type Girths } from './fit';
-import { orientation, torsoYaw, type View } from './camera';
+import { orientation, assessYaw, type View } from './camera';
 import { synthetic, tapes as known, truth } from './synthetic';
 import { figureFields } from '../drape/customFigure';
 
@@ -224,8 +224,23 @@ el('photo').onclick = async () => {
           const mask = result.segmentationMasks?.[0];
           if (!mask) throw Error('No person detected in ' + file.name);
           const hint = orientation(result.landmarks[0] ?? [], image.width, image.height, view);
-          const yaw = torsoYaw(result.worldLandmarks?.[0] ?? [], view, tilt[view]);
+          const { yaw, state } = assessYaw(result.worldLandmarks?.[0] ?? [], view, tilt[view]);
           if (yaw !== undefined && Math.abs(yaw) <= 25) hint.yaw = yaw;
+          const reason =
+            state === 'twisted'
+              ? 'shoulder and hip directions disagree'
+              : state === 'missing'
+                ? 'shoulders or hips unclear'
+                : 'turn exceeds 25°';
+          if (id === generation) {
+            const angles = tilt[view];
+            const prefix = angles ? `Captured · pitch ${angles.pitch}°, roll ${angles.roll}° · ` : '';
+            document.getElementById(view + 'Reading')!.textContent =
+              prefix +
+              (hint.yaw === undefined
+                ? 'Yaw reference unavailable · ' + reason + '. Fitting from the silhouette.'
+                : 'Estimated yaw ' + hint.yaw.toFixed(1) + '°');
+          }
           return {
             rows: profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5),
             hint,

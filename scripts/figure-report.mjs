@@ -11,17 +11,19 @@ if (
   (!process.argv.includes('--preview') && (ids.size !== 300 || data.some((d, i) => d.id !== i)))
 )
   throw Error('Missing or duplicate trials');
+const withYaw = !!data[0].landmarks;
+if (data.some((d) => !!d.landmarks !== withYaw)) throw Error('Mixed yaw reference modes');
 const withTilt = !!data[0].tilt;
 if (data.some((d) => !!d.tilt !== withTilt)) throw Error('Mixed camera reference modes');
 const retried = process.argv[2]?.startsWith('retry-');
 if (withTilt || retried) {
-  const baseline = readFileSync('figure-recovery.local', 'utf8')
+  const baseline = readFileSync(withYaw ? 'retry-tilt-recovery.local' : 'figure-recovery.local', 'utf8')
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
     .sort((a, b) => a.id - b.id);
   for (const d of data) {
-    for (const key of ['body', 'front', 'side', 'defaults']) {
+    for (const key of ['body', 'front', 'side', 'defaults', ...(withYaw ? ['tilt'] : [])]) {
       if (JSON.stringify(d[key]) !== JSON.stringify(baseline[d.id]?.[key]))
         throw Error('Mismatched ' + key + ' on ' + d.id);
     }
@@ -52,6 +54,13 @@ const rows = data.map((d) => {
       for (const angle of ['pitch', 'roll']) {
         row[view + '_' + angle + '_reading'] = d.tilt[view][angle];
       }
+  if (withYaw)
+    for (const view of ['front', 'side']) {
+      const { condition, reading, accepted } = d.landmarks[view];
+      row[view + '_condition'] = condition;
+      row[view + '_yaw_reading'] = reading;
+      row[view + '_used'] = Number(accepted);
+    }
   return row;
 });
 const fields = Object.keys(rows[0]);
@@ -64,7 +73,7 @@ function format(value) {
   return value.replace(/[,\n]/g, ' ');
 }
 writeFileSync(
-  'scripts/' + (retried ? 'retry-' : '') + (withTilt ? 'tilt' : 'figure') + '-results.csv',
+  'scripts/' + (retried ? 'retry-' : '') + (withYaw ? 'yaw' : withTilt ? 'tilt' : 'figure') + '-results.csv',
   [fields.join(','), ...rows.map((row) => fields.map((k) => format(row[k])).join(','))].join('\n') + '\n',
 );
 const ok = data.filter((d) => d.values);
@@ -130,3 +139,20 @@ console.log(
   worst.values.stance * 25.4,
   worst.outline,
 );
+
+if (withYaw) {
+  for (const condition of ['noisy', 'hidden', 'twisted']) {
+    const readings = ok
+      .flatMap((d) => ['front', 'side'].map((v) => ({ ...d.landmarks[v], truth: d[v].yaw })))
+      .filter((r) => r.condition === condition);
+    const used = readings.filter((r) => r.accepted);
+    const green = used.filter((r) => Math.abs(r.reading) <= 5);
+    console.log(condition, {
+      total: readings.length,
+      used: used.length,
+      mae: used.length ? mean(used.map((r) => Math.abs(r.reading - r.truth))) : null,
+      green: green.length,
+      falseGreen: green.filter((r) => Math.abs(r.truth) > 5).length,
+    });
+  }
+}
