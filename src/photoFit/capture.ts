@@ -1,3 +1,4 @@
+import { inspectMask, minClearance } from './fit';
 import { loadPose } from './pose';
 import { assessYaw, type Tilt, type View } from './camera';
 
@@ -62,7 +63,9 @@ export function turnPrompt(view: View, yaw: number) {
 }
 
 type Shot = { file: File; tilt: Tilt };
-export function phoneCapture() {
+export function phoneCapture(onFrontChange: () => void) {
+  const poseInfo = document.getElementById('poseInfo')!;
+  let clearance: number | undefined;
   const video = document.querySelector<HTMLVideoElement>('#preview')!;
   const open = document.querySelector<HTMLButtonElement>('#openPhone')!;
   const stop = document.querySelector<HTMLButtonElement>('#closePhone')!;
@@ -98,11 +101,19 @@ export function phoneCapture() {
     if (yaw !== undefined && Math.abs(yaw) <= 5 && !alignment.ready)
       document.getElementById('liveYaw')!.parentElement!.dataset.state = 'checking';
     snap.disabled = !tilt;
+    poseInfo.textContent =
+      target === 'side'
+        ? 'Side · Face right and let your arms hang naturally.'
+        : clearance !== undefined && clearance < minClearance
+          ? 'Front · Move both arms farther out until there is a visible gap at the waist.'
+          : 'Front · Hold both arms slightly out from the waist.';
     const aim = target === 'front' ? 'Face the camera squarely.' : 'Stand side-on, facing right.';
     if (!tilt) info.textContent = 'Hold the phone upright in portrait, within 15° of level.';
     else if (Math.abs(tilt.roll) > 2) info.textContent = 'Rotate the phone until roll is near zero.';
     else if (Math.abs(tilt.pitch) > 2)
       info.textContent = tilt.pitch > 0 ? 'Aim the camera up slightly.' : 'Aim the camera down slightly.';
+    else if (target === 'front' && clearance !== undefined && clearance < minClearance)
+      info.textContent = 'Check arm clearance before capture.';
     else if (yaw === undefined) info.textContent = poseState + ' ' + aim;
     else if (Math.abs(yaw) > 5) info.textContent = turnPrompt(target, yaw);
     else if (!alignment.ready) info.textContent = 'Hold steady while the angle settles.';
@@ -117,7 +128,7 @@ export function phoneCapture() {
   }
   async function trackYaw(id: number) {
     try {
-      const pose = await loadPose(false);
+      const pose = await loadPose();
       if (id !== generation) {
         pose.close();
         return;
@@ -127,9 +138,18 @@ export function phoneCapture() {
         if (generation !== id) return;
         try {
           yaw = undefined;
+          clearance = undefined;
           if (video.readyState >= 2 && latest) {
             const detected = pose.detect(video);
             try {
+              const mask = detected.segmentationMasks?.[0];
+              if (target === 'front' && mask) {
+                try {
+                  clearance = inspectMask(mask.getAsFloat32Array(), mask.width, mask.height, 0.5).clearance;
+                } catch {
+                  /* Incomplete frame. Keep the angle guide available. */
+                }
+              }
               const reading = assessYaw(detected.worldLandmarks?.[0] ?? [], target, latest.tilt);
               yaw = reading.yaw;
               poseState =
@@ -171,6 +191,8 @@ export function phoneCapture() {
     video.hidden = stop.hidden = snap.hidden = true;
     open.disabled = false;
     info.textContent = '';
+    poseInfo.textContent = '';
+    clearance = undefined;
   }
   stop.onclick = close;
   for (const panel of document.querySelectorAll('details')) {
@@ -182,6 +204,7 @@ export function phoneCapture() {
   document.getElementById('clearShots')!.onclick = () => {
     close();
     for (const view of ['front', 'side'] as const) {
+      if (view === 'front') onFrontChange();
       delete shots[view];
       document.getElementById(view + 'Reading')!.textContent = '';
       (document.getElementById(view) as HTMLInputElement).value = '';
@@ -194,6 +217,7 @@ export function phoneCapture() {
   });
   for (const view of ['front', 'side'] as const) {
     document.getElementById(view)!.addEventListener('change', () => {
+      if (view === 'front') onFrontChange();
       delete shots[view];
       document.getElementById(view + 'Reading')!.textContent = '';
     });
@@ -271,6 +295,7 @@ export function phoneCapture() {
           return;
         }
         if (target === 'front') {
+          onFrontChange();
           delete shots.side;
           document.getElementById('sideReading')!.textContent = '';
         }

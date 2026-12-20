@@ -164,7 +164,10 @@
       </p>
       <label><input type="checkbox" checked id="correct" /> Correct camera angles</label>
       <label><input type="checkbox" checked id="reference" /> Use tilt readings when available</label>
-      <p><a href="/figure-recovery.html">Compare 300 figures</a></p>
+      <p>
+        <a href="/figure-recovery.html">Compare 300 figures</a> ·
+        <a href="/phone-distance.html">Phone distance and arms</a>
+      </p>
       <p id="source"></p>
       <p id="empty">Your torso outlines will appear here after fitting.</p>
       <canvas hidden width="1100" height="860"></canvas>
@@ -183,10 +186,19 @@
       <details open>
         <summary>Try your own photos</summary>
         <p>
-          One person in fitted clothing, full length, arms clear of the waist. Face right in the side image.
+          One person in fitted clothing, head to feet. For the front, hold both arms slightly out so there is
+          daylight on both sides of the waist. For the side, face right and let your arms hang naturally.
           Processing stays in this browser.
         </p>
         <label>Height (cm) <input type="number" id="height" min="140" max="213" value="175" /></label>
+        <label
+          >Phone distance (cm, optional)
+          <input id="distance" type="number" min="1" step="any" placeholder="Auto"
+        /></label>
+        <p>
+          Measure from the phone to the centre of your stance. Leave blank if you moved between shots. Used
+          with camera correction.
+        </p>
         <details>
           <summary>Capture with phone tilt</summary>
           <p>
@@ -205,11 +217,19 @@
             <span>Pitch<b id="livePitch">—</b></span>
             <span>Yaw est.<b id="liveYaw">—</b></span>
           </div>
+          <p id="poseInfo"></p>
           <p id="phoneInfo"></p>
           <button id="snap" hidden>Capture front</button>
         </details>
         <label>Front <input type="file" accept="image/*" id="front" /></label>
         <p id="frontReading"></p>
+        <div id="armWarning" hidden>
+          <p role="alert">
+            The front mask doesn’t clearly separate both arms from your waist. Retake with arms slightly
+            farther out. A merged outline can overestimate your waist.
+          </p>
+          <label><input id="overrideArms" type="checkbox" /> Use this front photo anyway</label>
+        </div>
         <label>Side <input type="file" accept="image/*" id="side" /></label>
         <p id="sideReading"></p>
         <p>Optional tape measurements in cm. Leave all three blank to estimate.</p>

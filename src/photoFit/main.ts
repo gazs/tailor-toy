@@ -1,6 +1,6 @@
 import { loadPose } from './pose';
 import { phoneCapture } from './capture';
-import { controls, estimate, fit, profile, type Sample, type Girths } from './fit';
+import { controls, estimate, fit, inspectMask, minClearance, type Sample, type Girths } from './fit';
 import { orientation, assessYaw, type View } from './camera';
 import { synthetic, tapes as known, truth } from './synthetic';
 import { figureFields } from '../drape/customFigure';
@@ -14,7 +14,11 @@ const ctx = canvas.getContext('2d')!;
 let generation = 0;
 let worker: Worker | undefined;
 let rerun: (() => void) | undefined;
-const shots = phoneCapture();
+function clearWarning() {
+  el('armWarning').hidden = true;
+  el('overrideArms').checked = false;
+}
+const shots = phoneCapture(clearWarning);
 el('correct').onchange = () => {
   el('reference').disabled = !el('correct').checked;
   rerun?.();
@@ -84,6 +88,7 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
   const useTilt = tilt && Object.keys(tilt).length > 0 && el('correct').checked && el('reference').checked;
   el('source').textContent =
     (demo ? 'Synthetic · ' + demo : 'Your photos') +
+    (s.distanceCm && el('correct').checked ? ' · phone distance ' + s.distanceCm + ' cm' : '') +
     (useTilt ? (demo ? ' · exact simulated tilt' : ' · recorded tilt') : ' · no tilt reference');
   const id = start();
   el('empty').hidden = true;
@@ -132,12 +137,15 @@ async function run(s: Sample, tapes?: Girths, demo?: string) {
       best.bellyMax.toFixed(1) +
       ' mm.';
     const angles = document.createElement('table');
-    angles.innerHTML = '<tr><th>View</th><th>Yaw</th><th>Pitch</th><th>Roll</th></tr>';
+    angles.innerHTML = '<tr><th>View</th><th>Yaw</th><th>Pitch</th><th>Roll</th><th>Range</th></tr>';
     for (const view of ['front', 'side'] as const) {
-      const { yaw, pitch, roll } = best[view].camera;
+      const { yaw, pitch, roll, distance } = best[view].camera;
       const row = angles.insertRow();
       row.insertCell().textContent = view;
       for (const v of [yaw, pitch, roll]) row.insertCell().textContent = v.toFixed(1) + '°';
+      row.insertCell().textContent = el('correct').checked
+        ? Math.round(distance * s.height) + ' cm'
+        : 'Fixed';
     }
     results.append(angles, detail, table);
     if (stanceSpread !== undefined && stanceSpread > 10) {
@@ -202,6 +210,8 @@ el('photo').onclick = async () => {
   try {
     const height = el('height').valueAsNumber;
     if (!el('height').checkValidity() || !height) throw Error('Check height.');
+    const distanceCm = el('distance').valueAsNumber;
+    if (!el('distance').checkValidity()) throw Error('Check phone distance in cm.');
     const tilt: NonNullable<Sample['tilt']> = {};
     const files = (['front', 'side'] as const).map((view) => {
       const shot = shots[view];
@@ -241,8 +251,18 @@ el('photo').onclick = async () => {
                 ? 'Yaw reference unavailable · ' + reason + '. Fitting from the silhouette.'
                 : 'Estimated yaw ' + hint.yaw.toFixed(1) + '°');
           }
+          const { outline, clearance } = inspectMask(mask.getAsFloat32Array(), mask.width, mask.height, 0.5);
+          if (view === 'front' && id === generation) {
+            if (clearance < minClearance) {
+              el('armWarning').hidden = false;
+              if (!el('overrideArms').checked)
+                throw Error(
+                  'Retake the front view with a gap between each arm and the waist, or review the warning below.',
+                );
+            } else clearWarning();
+          }
           return {
-            rows: profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5),
+            rows: outline,
             hint,
           };
         } finally {
@@ -257,7 +277,14 @@ el('photo').onclick = async () => {
         side = await extract(files[1], 'side');
       if (id === generation) {
         await run(
-          { height, tilt, front: front.rows, side: side.rows, hints: { front: front.hint, side: side.hint } },
+          {
+            height,
+            tilt,
+            ...(Number.isFinite(distanceCm) ? { distanceCm } : {}),
+            front: front.rows,
+            side: side.rows,
+            hints: { front: front.hint, side: side.hint },
+          },
           tapes,
         );
       }

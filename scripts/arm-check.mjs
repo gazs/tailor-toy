@@ -5,7 +5,9 @@ const distanceTest = process.argv.includes('--distance');
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  await page.goto((process.argv[2] ?? 'http://127.0.0.1:5192') + '/photo-fit.html');
+  const url = (process.argv[2] ?? 'http://127.0.0.1:5192') + '/arm-check.html';
+  await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto(url);
   await page.evaluate(async () => {
     const { loadPose } = await import('/src/photoFit/pose.ts');
     window.model = await loadPose();
@@ -15,7 +17,7 @@ try {
     const data = await page.evaluate(
       async ({ id, body, distanceTest }) => {
         const { mannequin, draw } = await import('/scripts/yaw-render.mjs');
-        const { profile } = await import('/src/photoFit/fit.ts');
+        const { profile, inspectMask } = await import('/src/photoFit/fit.ts');
         const { assessYaw } = await import('/src/photoFit/camera.ts');
         const mesh = mannequin(body);
         const down = mannequin(body, 0)[2];
@@ -78,11 +80,17 @@ try {
                   row.push(yaw ?? '');
                   if (mask) {
                     try {
-                      row.push(band(profile(mask.getAsFloat32Array(), mask.width, mask.height, 0.5)));
+                      const { outline, clearance } = inspectMask(
+                        mask.getAsFloat32Array(),
+                        mask.width,
+                        mask.height,
+                        0.5,
+                      );
+                      row.push(band(outline), view === 'front' ? clearance : '');
                     } catch (e) {
-                      row.push('');
+                      row.push('', '');
                     }
-                  } else row.push('');
+                  } else row.push('', '');
                 } finally {
                   result.close();
                 }
@@ -102,7 +110,7 @@ try {
     [
       'id,view,pose,' +
         (distanceTest ? 'focal_mm,distance_m,truth,' : '') +
-        'exact_width_delta_mm,yaw,mask_width_delta_mm',
+        'exact_width_delta_mm,yaw,mask_width_delta_mm,front_clearance',
       ...rows.map((r) => r.join(',')),
     ].join('\n') + '\n',
   );

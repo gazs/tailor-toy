@@ -1,6 +1,18 @@
 import { solve } from './solve';
 import { figureValues, customFigure, figureFields, type FigureInput } from '../drape/customFigure';
-import { align, compare, surface, level, type Camera, type Hint, type Tilt, type View } from './camera';
+import {
+  align,
+  compare,
+  surface,
+  level,
+  minDistance,
+  maxDistance,
+  distanceWeight,
+  type Camera,
+  type Hint,
+  type Tilt,
+  type View,
+} from './camera';
 
 // Each row spans one thousandth of stature, from the crown down.
 // Horizontal coordinates are also in thousandths of stature, positive to the right.
@@ -10,12 +22,14 @@ export type Sample = {
   front: Profile;
   side: Profile;
   height: number;
+  distanceCm?: number;
   hints?: Partial<Record<View, Hint>>;
   tilt?: Partial<Record<View, Tilt>>;
 };
 export type Girths = { chest: number; waist: number; seat: number };
 
-export function profile(mask: ArrayLike<number>, w: number, h: number, threshold: number): Profile {
+export const minClearance = 0.8;
+export function inspectMask(mask: ArrayLike<number>, w: number, h: number, threshold: number) {
   const rows: Span[][] = [];
   for (let y = 0; y < h; y++) {
     const runs: Span[] = [];
@@ -34,14 +48,32 @@ export function profile(mask: ArrayLike<number>, w: number, h: number, threshold
   const size = rows.length - [...rows].reverse().findIndex((r) => r.length) - top;
   if (top < 0 || size < h * 0.45) throw Error('Need one full-length, upright figure filling the frame.');
   const mid = rows[top + Math.floor(size * 0.37)]!;
+  if (!mid.length) throw Error('Gap in silhouette. Check contrast and framing.');
   const torso = mid.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
   const centre = (torso[0] + torso[1]) / 2;
-  return Array.from({ length: 1000 }, (_, i) => {
+  // In the front pose the arms should be separate runs on either side
+  // of the torso. Require sustained clearance rather than a single hole.
+  let clear = 0;
+  const outline = Array.from({ length: 1000 }, (_, i): Span => {
     const runs = rows[top + Math.floor((size * i) / 1000)]!;
     const run = runs.find(([a, b]) => a <= centre && b >= centre) ?? runs[0];
     if (!run) throw Error('Gap in silhouette. Check contrast and framing.');
+    if (i >= 355 && i < 425) {
+      const gap = size * 0.003;
+      const arm = size * 0.012;
+      if (
+        runs.some(([a, b]) => b - a >= arm && b + gap <= run[0]) &&
+        runs.some(([a, b]) => b - a >= arm && a - gap >= run[1])
+      )
+        clear++;
+    }
     return [Math.round(((run[0] - centre) * 1000) / size), Math.round(((run[1] - centre) * 1000) / size)];
   });
+  return { outline, clearance: clear / 70 };
+}
+
+export function profile(mask: ArrayLike<number>, w: number, h: number, threshold: number): Profile {
+  return inspectMask(mask, w, h, threshold).outline;
 }
 
 const width = ([a, b]: Span) => b - a;
@@ -73,6 +105,12 @@ export const controls = [
   'seatShape',
 ] as const;
 export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = true, retry = true) {
+  const distance = angles && s.distanceCm !== undefined ? s.distanceCm / s.height : undefined;
+  if (
+    distance !== undefined &&
+    (!Number.isFinite(distance) || distance < minDistance || distance > maxDistance)
+  )
+    throw Error('Check the phone distance. Use between 45% and 400% of your height.');
   tapes ??= estimate(s);
   const defaults = figureValues({ height: s.height / 2.54, chest: tapes.chest / 2.54 });
   const input = {
@@ -103,6 +141,7 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
         angles,
         calibrate,
         angles ? s.tilt?.[view] : undefined,
+        distance,
       ).camera;
     }
     return { front: adjust('front'), side: adjust('side') };
@@ -129,7 +168,7 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
       ['roll', 10, -15, 15],
       ['yaw', 10, -15, 15],
       ['pitch', 10, -15, 15],
-      ['distance', 1, 1, 4],
+      ['distance', 1, minDistance, maxDistance],
     );
   dimensions.push(['offset', 20, -40, 60]);
   if (calibrate) dimensions.push(['zoom', 0.05, 0.88, 1.12]);
@@ -162,11 +201,13 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
         const measured = key === 'pitch' || key === 'roll' ? s.tilt?.[view]?.[key] : undefined;
         // Allow measurement error. A one-degree difference has the same
         // cost as a 5/1000 stature residual on a single silhouette edge.
-        error.push(
-          measured === undefined
-            ? ((value - (hint ?? level[key])) / unit) * (hint === undefined ? 2 : 5)
-            : 5 * (value - measured),
-        );
+        if (key === 'distance' && distance !== undefined) error.push(distanceWeight * (value - distance));
+        else
+          error.push(
+            measured === undefined
+              ? ((value - (hint ?? level[key])) / unit) * (hint === undefined ? 2 : 5)
+              : 5 * (value - measured),
+          );
         error.push(((value - c[view][key]) / unit) * 40);
       }
     try {
@@ -209,6 +250,8 @@ export function fit(s: Sample, tapes?: Girths, calibrate = !!tapes, angles = tru
           (-(Math.sign(winner.c.side.yaw) || 1) * Math.max(6, Math.abs(winner.c.side.yaw))) / unit;
       else if (key === 'roll' || key === 'pitch')
         alternate[index] = (s.tilt?.side?.[key] ?? winner.c.side[key]) / unit;
+      else if (key === 'distance' && distance !== undefined)
+        alternate[index] = (distance - level.distance) / unit;
       else alternate[index] = 0;
     });
     if (sample(alternate)) {

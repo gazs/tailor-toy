@@ -1,3 +1,4 @@
+import { minClearance } from '../src/photoFit/fit.ts';
 import { mannequin, draw } from './yaw-render.mjs';
 import bodies from './yaw-bodies.json';
 const el = (id) => document.getElementById(id);
@@ -6,7 +7,7 @@ const data = (await (await fetch('/scripts/distance-check.csv')).text())
   .split('\n')
   .slice(1)
   .map((line) => {
-    const [id, view, pose, mm, distance, angle, exact, yaw, delta] = line.split(',');
+    const [id, view, pose, mm, distance, angle, exact, yaw, delta, clearance] = line.split(',');
     return {
       id: +id,
       view,
@@ -17,6 +18,7 @@ const data = (await (await fetch('/scripts/distance-check.csv')).text())
       exact: +exact,
       yaw: parseFloat(yaw),
       delta: parseFloat(delta),
+      clearance: parseFloat(clearance),
     };
   });
 const median = (a) => {
@@ -51,6 +53,8 @@ function show() {
     const caption = document.createElement('span');
     const format = (x, u) => (Number.isFinite(x) ? x.toFixed(1) + u : 'Unavailable');
     caption.innerText = 'Yaw ' + format(d.yaw, '°') + '\nWidth Δ ' + format(d.delta, ' mm');
+    if (view === 'front')
+      caption.innerText += '\n' + (d.clearance < minClearance ? 'Retake advised' : 'Arms clear');
     if (Math.abs(d.delta) > 25) caption.className = 'bad';
     cell.append(d.mm + ' mm · ' + d.distance.toFixed(2) + ' m', canvas, caption);
     main.append(cell);

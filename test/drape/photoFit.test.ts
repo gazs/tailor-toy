@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { estimate, profile } from '../../src/photoFit/fit';
+import { estimate, inspectMask, minClearance, profile } from '../../src/photoFit/fit';
 
 it('ignores detached arms and normalises a crop to subject height', () => {
   const mask = new Uint8Array(100 * 120);
@@ -19,4 +19,21 @@ it('ignores detached arms and normalises a crop to subject height', () => {
 
 it('rejects an empty mask', () => {
   expect(() => profile(new Uint8Array(10000), 100, 100, 128)).toThrow('full-length');
+});
+
+it('requires sustained, bilateral separation at the front waist', () => {
+  const mask = new Uint8Array(100 * 100);
+  for (let y = 0; y < 100; y++) {
+    const at = 100 * y;
+    mask.fill(1, at + 40, at + 60);
+    mask.fill(1, at + 29, at + 35);
+    mask.fill(1, at + 65, at + 71);
+  }
+  const read = () => inspectMask(mask, 100, 100, 0.5);
+  expect(read().clearance).toBe(1);
+  expect(read().outline[380]).toEqual([-100, 100]);
+  for (let y = 34; y <= 43; y++) mask.fill(1, 100 * y + 35, 100 * y + 40);
+  expect(read().clearance).toBe(0);
+  mask.fill(0, 3835, 3840);
+  expect(read().clearance).toBeLessThan(minClearance);
 });

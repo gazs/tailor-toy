@@ -11,6 +11,12 @@ export type Camera = {
   offset: number; // residual scale and vertical registration
 };
 export const level: Camera = { yaw: 0, pitch: 0, roll: 0, distance: 2, zoom: 1, offset: 0 };
+// Camera-to-centre distance, as a fraction of stature.
+export const minDistance = 0.45;
+export const maxDistance = 4;
+// A measured shooting distance is approximate. Allow for a small step
+// between views, and for the centre of the torso to move while turning.
+export const distanceWeight = 40;
 const rad = Math.PI / 180;
 type Point = { x: number; y: number; z: number };
 type Surface = Point[][];
@@ -177,6 +183,7 @@ export function align(
   angles: boolean,
   calibrate: boolean,
   tilt?: Tilt,
+  distance?: number,
 ) {
   function probe(camera: Camera) {
     const result = compare(lines, view, target, camera);
@@ -188,14 +195,22 @@ export function align(
         : 0.025 * camera.pitch ** 2 + 0.04 * (camera.roll - (hint.roll ?? 0)) ** 2) +
       1500 * (camera.zoom - 1) ** 2 +
       0.003 * camera.offset ** 2 +
-      2 * (camera.distance - 2) ** 2;
+      (distance === undefined
+        ? 2 * (camera.distance - 2) ** 2
+        : (distanceWeight * (camera.distance - distance)) ** 2);
     return { ...result, score: result.loss + penalty };
   }
+  if (distance !== undefined) initial = { ...initial, distance };
   let best = probe({ ...initial, ...tilt }) ?? probe(initial);
   if (!best) throw Error('Cannot align the ' + view + ' torso. Check framing and arm clearance.');
   const moves: [keyof Camera, number, number, number][] = [];
   if (angles)
-    moves.push(['roll', 5, -15, 15], ['pitch', 5, -15, 15], ['yaw', 5, -15, 15], ['distance', 0.5, 1, 4]);
+    moves.push(
+      ['roll', 5, -15, 15],
+      ['pitch', 5, -15, 15],
+      ['yaw', 5, -15, 15],
+      ['distance', 0.5, minDistance, maxDistance],
+    );
   moves.push(['offset', 10, -40, 60]);
   if (calibrate) moves.push(['zoom', 0.03, 0.88, 1.12]);
   for (const step of [1, 1, 0.5, 0.2, 0.1]) {

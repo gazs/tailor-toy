@@ -140,3 +140,13 @@ describe('capture guidance', () => {
     expect(turnPrompt('side', 180)).toContain('right edge');
   });
 });
+
+it('uses a measured distance for close phone shots and rejects impossible distances', () => {
+  const sample = synthetic({ distance: 0.83, yaw: 5 }, { distance: 0.83, yaw: -5 });
+  sample.distanceCm = sample.height * 0.83;
+  const { best } = fit(sample, tapes);
+  for (const view of ['front', 'side'] as const) {
+    expect(Math.abs(best[view].camera.distance - 0.83)).toBeLessThan(0.06);
+  }
+  expect(() => fit({ ...sample, distanceCm: 10 }, tapes)).toThrow(/phone distance/);
+}, 60000);
