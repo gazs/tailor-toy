@@ -1,20 +1,19 @@
 import { CLOTH_INCHES } from './clothThickness';
 import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
 import { apply, reflectAcross } from '../geom/mat';
-import { distanceToSegment } from '../geom/triangulate';
 import type { Point } from '../geom/types';
 import type { FacingCut } from './garments';
-import type { DrapeMesh } from './mesh';
+import { gorgeDarts, type DrapeMesh } from './mesh';
 import { vertexNormals, type Surface } from './glView';
 
 export interface Facing {
   /** Each cut vertex is stitched to this shell vertex. The perimeter is
    * sewn and turned, interior pad stitches share the same motion. */
   readonly source: number[];
+  /** The collar fall is sewn to the two legs of a darted revers. */
+  readonly sewnRevers?: boolean;
   /** Ordered shell vertices from the nape to the collar point. */
   readonly fallEdges?: readonly (readonly number[])[];
-  /** Extra topcloth beyond the felt in inches, indexed by shell vertex. */
-  readonly turnAllowance?: ReadonlyMap<number, number>;
   readonly faces: Uint32Array;
   /** Three topcloth samples per roll stitch and the oriented edge of the fall. */
   readonly roll?: readonly [fall: number, crown: number, stand: number, a: number, b: number][];
@@ -24,6 +23,146 @@ export interface Facing {
   readonly shellFaces: Uint8Array;
   /** Canvas between the shell and facing, inches per facing vertex. */
   readonly interlining?: Float32Array;
+}
+
+function perimeter(faces: ArrayLike<number>, count: number) {
+  const boundary = new Map<number, [number, number]>();
+  for (let i = 0; i < faces.length; i += 3) for (let j = 0; j < 3; j++) {
+    const a = faces[i + j]!, b = faces[i + (j + 1) % 3]!;
+    if (!boundary.delete(b * count + a)) boundary.set(a * count + b, [a, b]);
+  }
+  return [...boundary.values()];
+}
+
+/** One outer cloth over the shawl. The seam and the closed dart belong
+ * to the shell only. Share vertices across both before turning the rim. */
+export function shawlFacing(m: DrapeMesh, top: Facing, lapel: Facing, pose?: Float32Array): Facing {
+  const source = [...top.source];
+  const ids = new Map<number, number>();
+  // The first copy along the roll is the fall, facing the lapel.
+  source.forEach((v, i) => { if (!ids.has(v)) ids.set(v, i); });
+  for (const seam of m.seams) {
+    if (seam.join !== 'collar' || unmirrored(seam.b) !== 'forepart') continue;
+    for (const [a, b] of seam.pairs) if (ids.has(a)) ids.set(b, ids.get(a)!);
+  }
+  // Only the forepart is darted. Bridge both lips wherever the
+  // facing covers them, including the return beyond the roll.
+  const covered = new Set(lapel.source);
+  for (const { pairs } of gorgeDarts(m)) for (const [a, b] of pairs) {
+    if (!covered.has(a) || !covered.has(b)) continue;
+    if (!ids.has(a)) ids.set(a, source.push(a) - 1);
+    ids.set(b, ids.get(a)!);
+  }
+  const index = lapel.source.map(v => {
+    if (!ids.has(v)) ids.set(v, source.push(v) - 1);
+    return ids.get(v)!;
+  });
+  // Ease can put several collar stitches on one facing stitch. Split
+  // the facing triangle along the corresponding rim instead of leaving
+  // a slit or drawing a second turned edge over the gorge.
+  const faces = [...top.faces];
+  const next = new Map(top.rim);
+  const joined = new Set(index);
+  for (let i = 0; i < lapel.faces.length; i += 3) {
+    const tri = Array.from(lapel.faces.subarray(i, i + 3), v => index[v]!);
+    if (new Set(tri).size < 3) continue;
+    const k = tri.findIndex((a, j) => a < top.source.length && tri[(j+1)%3]! < top.source.length);
+    if (k < 0) { faces.push(...tri); continue; }
+    const a = tri[k]!, b = tri[(k+1)%3]!, c = tri[(k+2)%3]!;
+    let v = b;
+    const fan: number[] = [];
+    while (v !== a && next.has(v) && fan.length < 3 * top.rim.length) {
+      const w = next.get(v)!;
+      if (w !== a && joined.has(w)) break;
+      fan.push(w, v, c);
+      v = w;
+    }
+    if (v === a) faces.push(...fan);
+    else faces.push(...tri);
+  }
+  const flat = new Float32Array(2 * source.length);
+  // Lay each half out as one piece of cloth. The separate collar's
+  // back-neck stripe match has no place on a continuous shawl. Carry
+  // the facing grain through the gorge using the shared stitches.
+  const facingIndex = new Map(lapel.source.map((v, i) => [v, i]));
+  for (const suffix of ['', ' mirrored']) {
+    const panel = m.panels.indexOf('collar' + suffix);
+    const stitches = m.seams.filter(s => s.join === 'collar' && s.b === 'forepart' + suffix)
+      .flatMap(s => s.pairs).filter(([, b]) => facingIndex.has(b));
+    if (!stitches.length) {
+      // With this half unpicked there is no facing grain to follow.
+      top.source.forEach((w, i) => {
+        if (m.panelOf[w] === panel) flat.set(top.flat.subarray(2*i, 2*i+2), 2*i);
+      });
+      continue;
+    }
+    // Each shared stitch gives the displacement from the reflected
+    // collar draft to the facing. Blend those offsets into the fall,
+    // averaging the two lips where the forepart dart closes.
+    const anchors = stitches.map(([a, b]) => {
+      const i = facingIndex.get(b)!;
+      const x = m.rest[2*a]!, y = m.rest[2*a+1]!;
+      return { x, y, du: lapel.flat[2*i]! + x, dv: lapel.flat[2*i+1]! - y };
+    });
+    top.source.forEach((w, i) => {
+      if (m.panelOf[w] !== panel) return;
+      const x = m.rest[2*w]!, y = m.rest[2*w+1]!;
+      let du = 0, dv = 0, sum = 0;
+      for (const q of anchors) {
+        const weight = 1 / ((x - q.x) ** 2 + (y - q.y) ** 2 + 0.2 ** 2);
+        du += weight * q.du;
+        dv += weight * q.dv;
+        sum += weight;
+      }
+      flat[2*i] = du / sum - x;
+      flat[2*i+1] = dv / sum + y;
+    });
+  }
+  const interlining = new Float32Array(source.length);
+  if (top.interlining) interlining.set(top.interlining);
+  index.forEach((v, i) => {
+    if (v < top.source.length) return;
+    flat.set(lapel.flat.subarray(2*i, 2*i+2), 2*v);
+    interlining[v] = lapel.interlining?.[i] ?? 0;
+  });
+  const facingId = Float32Array.from(source, v => m.panels[m.panelOf[v]!]!.endsWith(' mirrored') ? 2 : 1);
+  const rim = perimeter(faces, source.length);
+  const cloth = { ...top, source, faces: Uint32Array.from(faces), flat, interlining, facingId, rim,
+    shellFaces: top.shellFaces.map((v, i) => v | lapel.shellFaces[i]!) };
+  if (pose) settleShawlGrain(cloth, pose);
+  return cloth;
+}
+
+// Distribute the ease at the gorge using mean value coordinates on the
+// dressed cloth. Keep the perimeter and roll fixed so the checks stay
+// registered at the edge. This runs when building the surface, not per frame.
+function settleShawlGrain({ source, faces, flat, rim, roll }: Facing, pose: Float32Array) {
+  const fixed = new Set(rim.flat());
+  for (const [a,b,c] of roll ?? []) { fixed.add(a); fixed.add(b); fixed.add(c); }
+  const rings = new Map<number, [number, number][]>();
+  const length = (i: number, j: number) => {
+    const a = 3*source[i]!, b = 3*source[j]!;
+    return Math.hypot(pose[a]! - pose[b]!, pose[a+1]! - pose[b+1]!, pose[a+2]! - pose[b+2]!);
+  };
+  for (let i = 0; i < faces.length; i += 3) for (let j = 0; j < 3; j++) {
+    const v = faces[i+j]!, a = faces[i+(j+1)%3]!, b = faces[i+(j+2)%3]!;
+    if (fixed.has(v)) continue;
+    const x = length(v,a), y = length(v,b), z = length(a,b);
+    if (x*y < 1e-10) continue;
+    const cos = (x*x + y*y - z*z) / (2*x*y);
+    const tan = Math.sqrt(Math.max(0, 1-cos) / Math.max(1e-6, 1+cos));
+    if (!rings.has(v)) rings.set(v, []);
+    rings.get(v)!.push([a,tan/x], [b,tan/y]);
+  }
+  for (let pass = 0; pass < 16; pass++) for (const [v, ring] of rings) {
+    let s = 0, t = 0, weight = 0;
+    for (const [i,w] of ring) {
+      s += w*flat[2*i]!;
+      t += w*flat[2*i+1]!;
+      weight += w;
+    }
+    if (weight) { flat[2*v] = s/weight; flat[2*v+1] = t/weight; }
+  }
 }
 
 /** Cut a matching layer using the shell's stitch nodes. Edges shared
@@ -69,13 +208,8 @@ function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Arr
     seen.add(v);
     seen.add(w);
   }
-  const boundary = new Map<number, [number, number]>();
-  for (let i = 0; i < faces.length; i += 3) for (let j = 0; j < 3; j++) {
-    const a = faces[i + j]!, b = faces[i + (j + 1) % 3]!;
-    if (!boundary.delete(b * source.length + a)) boundary.set(a * source.length + b, [a, b]);
-  }
   const flat = new Float32Array(2 * source.length);
-  const rim = [...boundary.values()];
+  const rim = perimeter(faces, source.length);
   // Distinguish overlapping lapels, but keep the topcollar continuous
   // across the centre seam of its two underlying panels.
   const facingId = Float32Array.from(source, (v) => {
@@ -88,7 +222,27 @@ function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Arr
 /** Both lapels cut separately from the fronts. Use the same triangulation
  * to eliminate the stitch constraints exactly, with no extra solver unknowns. */
 export function cutFacings(m: DrapeMesh, cut: FacingCut, roll: Float32Array, onCloth: (panel: number, p: Point) => [number, number]): Facing {
-  const facing = cutLayer(m, (v) => !!roll[v]);
+  // Where the roll crosses a sewn dart there is no continuous row of
+  // crease vertices. Carry the facing across the triangles at that join.
+  const lips = new Set<number>();
+  for (const dart of gorgeDarts(m)) {
+    if (!dart.pairs.some(([v]) => !roll[v])) continue;
+    // Include the first stitch beyond the turn on each leg.
+    dart.pairs.forEach(([a, b], i, pairs) => {
+      if (roll[a] || (i > 0 && roll[pairs[i - 1]![0]]) || (i + 1 < pairs.length && roll[pairs[i + 1]![0]])) {
+        lips.add(a);
+        lips.add(b);
+      }
+    });
+  }
+  const allowance = new Set<number>();
+  if (lips.size) for (let i = 0; i < m.faces.length; i += 3) {
+    const a = m.faces[i]!, b = m.faces[i + 1]!, c = m.faces[i + 2]!;
+    if (lips.has(a) || lips.has(b) || lips.has(c)) {
+      allowance.add(a); allowance.add(b); allowance.add(c);
+    }
+  }
+  const facing = cutLayer(m, (v) => !!roll[v] || allowance.has(v));
   const { source, flat } = facing;
   const ids = new Map(source.map((v, i) => [v, i]));
   const rim = facing.rim.map(([a, b]) => [source[a]!, source[b]!] as const);
@@ -211,23 +365,11 @@ export function cutTopcollar(m: DrapeMesh, faced: Uint8Array, cloth: Float32Arra
       }
     });
   }
-  // The topcloth turns under the perimeter before the felt begins.
-  // Interpolate distance in the paper pattern, independent of drape.
-  // The two halves join at centre back, with no return down that seam.
-  const cb = new Set(centre.pairs.flat());
-  const hem = layer.rim.map(([a,b]) => [layer.source[a]!, layer.source[b]!] as const)
-    .filter(([a,b]) => a !== b && !(cb.has(a) && cb.has(b)));
-  const returnWidth = 0.25; // estimated inches
+  const sewnRevers = m.seams.filter(s => s.join === 'gorge' && s.a === piece && s.b === 'forepart').length > 1;
   const felt = new Float32Array(m.panelOf.length);
-  for (const v of new Set(layer.source)) {
-    const q = at(v);
-    let d = Infinity;
-    for (const [a,b] of hem) if (m.panelOf[a] === m.panelOf[v])
-      d = Math.min(d, distanceToSegment(q, at(a), at(b)));
-    // The material boundary in the cloth shader is 0.5.
-    felt[v] = Math.min(1, d / (2 * returnWidth));
-  }
-  return { ...layer, piece, felt, match: (p: Float32Array) => matches.forEach((apply) => apply(p)) };
+  // The felt covers the entire underside, including the shared rim.
+  for (const v of layer.source) felt[v] = 1;
+  return { ...layer, piece, felt, sewnRevers, match: (p: Float32Array) => matches.forEach((apply) => apply(p)) };
 }
 
 /** The right side of the facing is opposite the shell's right side.
@@ -253,24 +395,11 @@ export function withFacing(shell: Surface & { flat: Float32Array; insideOut: Uin
       samples.push({ prev: row[i-2] ?? a, a, b, next: row[i+1] ?? b });
     }
   }
-  // Continue the topcloth past the felt before turning it under. Derive
-  // the outward tangent from the adjacent face, also on mirrored panels.
-  const turns: { i: number; a: number; b: number }[] = [];
   if (sew && facing.fallEdges?.length) {
     const local = new Map(facing.source.map((v, i) => [v, i]));
     for (const row of facing.fallEdges) {
       const ids = row.map(v => local.get(v)!);
       if (ids.some(i => !edge.has(i))) continue;
-      if (facing.turnAllowance) for (let k = 1; k < ids.length; k++) {
-        const a = ids[k-1]!, b = ids[k]!;
-        for (let j = 0; j < facing.faces.length; j += 3) {
-          const tri = facing.faces.subarray(j, j+3);
-          if (!tri.includes(a) || !tri.includes(b)) continue;
-          const i = tri.find(w => w !== a && w !== b)!;
-          turns.push({ i, a, b });
-          break;
-        }
-      }
       refine(row);
       refine(ids.map(i => n + i));
       refine(ids.map(i => edge.get(i)!));
@@ -334,21 +463,6 @@ export function withFacing(shell: Surface & { flat: Float32Array; insideOut: Uin
     for (let k = 0; k < normals.length; k += 3) {
       const h = (thickness + (facing.interlining?.[k / 3] ?? 0)) / (Math.hypot(normals[k]!, normals[k + 1]!, normals[k + 2]!) || 1);
       for (let j = 0; j < 3; j++) p[3 * n + k + j] = p[3 * n + k + j]! + h * normals[k + j]!;
-    }
-    for (const { i, a, b } of turns) {
-      const u = 3*facing.source[a]!, v = 3*facing.source[b]!, w = 3*facing.source[i]!;
-      const dx = p[v]! - p[u]!, dy = p[v+1]! - p[u+1]!, dz = p[v+2]! - p[u+2]!;
-      const t = ((p[w]! - p[u]!)*dx + (p[w+1]! - p[u+1]!)*dy + (p[w+2]! - p[u+2]!)*dz)
-        / (dx*dx + dy*dy + dz*dz || 1);
-      const x = p[u]! + t*dx - p[w]!, y = p[u+1]! + t*dy - p[w+1]!, z = p[u+2]! + t*dz - p[w+2]!;
-      const span = 2 * Math.hypot(x, y, z) || 1;
-      for (const index of [a, b]) {
-        const j = 3 * (n + index);
-        const shift = (facing.turnAllowance?.get(facing.source[index]!) ?? 0) / span;
-        p[j] = p[j]! + shift*x;
-        p[j+1] = p[j+1]! + shift*y;
-        p[j+2] = p[j+2]! + shift*z;
-      }
     }
     for (const [i, j] of edge) copy(facing.source[i]!, j);
     // Catmull–Rom midpoint with a one-sided tangent at either end.

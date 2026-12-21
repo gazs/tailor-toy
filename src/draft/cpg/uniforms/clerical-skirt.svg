@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="886" viewBox="0 0 920 886" role="img" aria-labelledby="title desc">
+<title id="title">Diagram 47 · How one half of the skirt meets the body</title>
+<desc id="desc">Schematic reading with a cross-section of the folded inlays. After closing the dart at 43, match 41 to 42. Sew the top of the skirt to the combined lower sidebody and forepart. The pleat joins the skirt back to the tail below 34. The centre vent is separate.</desc>
+<style>
+text{font:16px Helvetica,Arial,sans-serif;fill:#223144}
+.head{font:bold 25px Helvetica,Arial,sans-serif}.piece{font-weight:bold;letter-spacing:1px}
+.small{font-size:14px;fill:#536171}.num{font-weight:bold}
+path{fill:none;stroke:#46596c;stroke-width:1.7;stroke-linejoin:round}
+.cloth{fill:#f0f3f6}.waist{stroke:#007c70;stroke-width:5}.pleat{stroke:#b45015;stroke-width:5}
+.side{stroke:#5651b3;stroke-width:4}.guide{stroke-dasharray:5 5;stroke-width:1.3}
+</style>
+<rect width="920" height="886" fill="white"/>
+<text x="34" y="40" class="head">Diagram 47  ·  One half of the coat</text>
+<text x="34" y="67" class="small">Proposed assembly from the waist down. The upper drawing separates the pieces and omits the inlays.</text>
+<path class="cloth" d="M75 110 H204 Q151 155 155 231 V553 H75Z"/>
+<path class="cloth" d="M295 110 H432 L423 218 Q359 213 275 231 Q270 160 295 110Z"/>
+<path class="cloth" d="M485 110 H830 V231 Q747 231 653 225 L660 148 L642 224 Q563 218 493 218Z"/>
+<path class="side" d="M432 110 L423 218 M485 110 L493 218"/>
+<path class="waist" d="M275 231 Q359 213 423 218 M493 218 Q563 218 642 224 M653 225 Q747 231 830 231"/>
+<path class="cloth" d="M275 313 Q431 283 830 313 L852 567 Q540 582 212 553 Q213 467 233 414 Q246 366 275 313Z"/>
+<path class="waist" d="M275 313 Q431 283 830 313"/>
+<path class="guide" d="M275 313 L212 553 M275 313 V414 H233 M75 231 H155"/>
+<path class="pleat" d="M155 231 V553 M275 313 Q246 366 233 414 Q213 467 212 553"/>
+<path class="guide" d="M275 240 V304 M830 240 V304 M453 237 V289"/>
+<text x="91" y="153" class="piece">Back</text>
+<text x="310" y="160" class="piece">Sidebody</text>
+<text x="690" y="162" class="piece">Forepart</text>
+<text x="486" y="410" class="head">Skirt</text>
+<text x="486" y="440">Ease near the side seam</text>
+<text x="486" y="465" class="small">Keep the front edges aligned at 49.</text>
+<text x="117" y="224" class="num">34</text>
+<text x="242" y="235" class="num">38</text>
+<text x="394" y="209" class="num">41</text>
+<text x="503" y="209" class="num">42</text>
+<text x="608" y="205" class="num">43</text>
+<text x="845" y="235" class="num">49</text>
+<text x="845" y="318" class="num">49</text>
+<text x="286" y="336" class="num">38</text>
+<text x="195" y="419" class="num">46</text>
+<text x="247" y="437" class="num">45</text>
+<text x="286" y="420" class="num">44</text>
+<text x="201" y="580" class="num">47</text>
+<text x="860" y="570" class="num">52</text>
+<text x="480" y="270" class="small">41 meets 42</text>
+<text transform="translate(52 503) rotate(-90)">Centre back vent</text>
+<text transform="translate(122 460) rotate(-90)" class="piece">Tail</text>
+<text x="305" y="508" class="small">38–45–47 locates the hem.</text>
+<text x="305" y="531" class="small">38–46–47 shapes the pleat edge.</text>
+<path class="side" d="M36 625 H78"/><text x="90" y="631">Side seam</text>
+<path class="waist" d="M240 625 H282"/><text x="296" y="631">Waist seam</text>
+<path class="pleat" d="M460 625 H502"/><text x="516" y="631">Matching edges of the back pleat</text>
+<text x="36" y="663" class="small">The orange lines show where extra cloth forms the pleat. Diagram 47 gives no fold depths or tack positions.</text>
+<path d="M36 687 H884" style="stroke:#c4cbd2"/>
+<text x="36" y="721" class="piece">Pleat cross-section below the waist</text>
+<text x="36" y="751" class="small">Centre back</text>
+<text x="389" y="751" class="small">34</text>
+<path d="M36 766 H385 Q412 781 385 796 H225" style="stroke:#b45015;stroke-width:5"/>
+<path d="M225 796 H185 Q158 811 185 826 H553" style="stroke:#007c70;stroke-width:5"/>
+<circle cx="225" cy="796" r="6" fill="#223144"/>
+<path d="M225 796 L205 774 L154 774" class="guide"/>
+<text x="36" y="798" class="small">Buried seam</text>
+<text x="389" y="849" class="small">38</text>
+<text x="486" y="849" class="small">To front</text>
+<text x="36" y="866" class="small">Layers spaced apart to show the two folds.</text>
+<path d="M594 751 H633" style="stroke:#b45015;stroke-width:5"/>
+<text x="645" y="756">Tail with 1″ inlay</text>
+<path d="M594 784 H633" class="waist"/>
+<text x="645" y="789">Skirt with 1½″ inlay</text>
+<text x="594" y="825" class="small">Turn the 1¼″ pleat towards centre back.</text>
+<text x="594" y="847" class="small">Tack across the head at 34 and 38.</text>
+</svg>

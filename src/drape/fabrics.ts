@@ -10,9 +10,9 @@ export function liningBack(key: string, panel: string): boolean {
   return key.includes('-waistcoat') && (panel === 'back' || panel === 'back mirrored');
 }
 
-// Diagram 71 specifies self cloth on the exposed face of the stand.
+// The exposed patrol stands use the jacket cloth on both halves.
 export function feltUndercollar(key: string, panel: string): boolean {
-  return key !== 'mtoc2-no1-dress-jacket' && panel.includes('collar');
+  return key !== 'mtoc2-no1-dress-jacket' && key !== 'cpg-patrol-jacket' && panel.includes('collar');
 }
 
 export const WINDOWPANE_REPEAT = 3;
@@ -25,6 +25,8 @@ export const FABRICS: Record<string, { readonly name: string; readonly fabric?: 
   velvet: { name: 'Bottle green velvet', fabric: { colour: '#23453a', finish: 'velvet' } },
   navy: { name: 'Navy', fabric: { colour: '#2b3550' } },
   tweed: { name: 'Olive herringbone tweed', fabric: { colour: '#817653', finish: 'tweed' } },
+  camel: { name: 'Camel coating', fabric: { colour: '#aa8769', finish: 'flannel' } },
+  rafBlue: { name: 'RAF blue-grey coating', fabric: { colour: '#56647b', finish: 'flannel' } },
   flannel: { name: 'Mid-grey flannel', fabric: { colour: '#8a8984', finish: 'flannel' } },
   dinner: { name: 'Dinner suit', fabric: { colour: '#222328', finish: 'barathea' } },
   boating: { name: 'Boating stripe · navy, claret & cream', fabric: {
@@ -43,6 +45,7 @@ export const clothChoices = [
   ['Velvet', FABRICS.velvet!.fabric!],
   ['Navy', FABRICS.navy!.fabric!],
   ['Tweed', FABRICS.tweed!.fabric!],
+  ['Camel', FABRICS.camel!.fabric!],
   ['Flannel', FABRICS.flannel!.fabric!],
   ['Barathea', FABRICS.dinner!.fabric!],
   ['BoatingStripe', FABRICS.boating!.fabric!],

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { collarPattern, fitCollar } from '../../src/drape/automaticCollar';
+import { collarPattern, fitCollar, turnAllowance } from '../../src/drape/automaticCollar';
 import { jacketLayers, IN, dress, turnFolds } from '../../src/drape/dress';
 import { cutTopcollar } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
@@ -57,3 +57,63 @@ it('fits a lifted fall on the comparison mesh without changing the original or m
   const mean = (gaps: number[][]) => gaps.flatMap(h=>h.slice(100,201)).reduce((a,b)=>a+b,0)/202;
   expect(mean(fit.gaps)).toBeLessThan(mean(fit.original));
 }, 30000);
+
+it('presses the overcoat fall without lifting the shoulder edge or pulling the gorge', () => {
+  const { mesh, g, layer, pattern } = prepare('mtoc-db-overcoat');
+  const { start } = dress(g.family, mesh, g.form, g.waist);
+  turnFolds(mesh, g.form, start, false);
+  const pose = Float32Array.from(start, x => x * IN);
+  const before = fitCollar(mesh, layer!, pattern!, pose, false);
+  const after = fitCollar(mesh, layer!, pattern!, pose);
+  // Measure the change in direction between successive edge segments
+  // below the shoulder, excluding the intentionally sharp lapel end.
+  for (const { hem, edge } of pattern!.sides) {
+    const bend = (p: Float32Array) => {
+      const direction = (i: number) => {
+        const d = [0, 1, 2].map(k => p[3 * hem[i + 1]! + k]! - p[3 * hem[i]! + k]!);
+        return d.map(x => x / Math.hypot(...d));
+      };
+      return edge.reduce((sum, run, i) => {
+        if (run <= 4 || run >= 8 || i + 1 >= hem.length) return sum;
+        const prev = direction(i - 1);
+        return sum + Math.hypot(...direction(i).map((x, k) => x - prev[k]!));
+      }, 0);
+    };
+    expect(bend(after.positions)).toBeLessThan(bend(before.positions));
+  }
+  const fixed = new Set(pattern!.locked);
+  for (const { hem, edge, roll } of pattern!.sides) {
+    for (const v of roll) fixed.add(v);
+    hem.forEach((v, i) => { if (edge[i]! <= 4) fixed.add(v); });
+  }
+  const motion = (v: number) => Math.hypot(...[0, 1, 2].map(k =>
+    after.positions[3*v+k]! - before.positions[3*v+k]!));
+  const moved = pattern!.vertices.map(motion);
+  expect(Math.max(...moved)).toBeGreaterThan(0);
+  expect(Math.max(...moved)).toBeLessThanOrEqual(.015001);
+  expect([...fixed].every(v => motion(v) === 0)).toBe(true);
+  expect(after.cut.every((x, i) => x === before.cut[i])).toBe(true);
+}, 30000);
+
+it('presses the mess fall through to the sewn revers without moving the coat or gorge', () => {
+  const { mesh, g, layer, pattern } = prepare('cpg-mess-jacket');
+  expect(pattern!.sewnRevers).toBe(true);
+  const { start } = dress(g.family, mesh, g.form, g.waist);
+  turnFolds(mesh, g.form, start, false);
+  const pose = Float32Array.from(start, x => x * IN);
+  const fit = fitCollar(mesh, layer!, pattern!, pose);
+  expect(fit.positions.every((x, i) => {
+    const v = Math.floor(i / 3);
+    return layer![v]! > 0 && !pattern!.locked.has(v) ? Number.isFinite(x) : x === pose[i];
+  })).toBe(true);
+  const peak = (gaps: number[][]) => Math.max(...gaps.flatMap(row => row.slice(201)));
+  expect(peak(fit.gaps)).toBeLessThanOrEqual(peak(fit.original));
+}, 30000);
+
+it('puts the extra turn of a sewn revers over the shoulder and tapers it towards the notch', () => {
+  const allowance = (run: number) => 25.4 * turnAllowance(run, true);
+  expect(allowance(3)).toBeLessThan(3);
+  expect(allowance(5.6)).toBeGreaterThan(5);
+  expect(allowance(8)).toBeLessThan(2);
+  expect(turnAllowance(3)).toBeGreaterThan(turnAllowance(5.6));
+});

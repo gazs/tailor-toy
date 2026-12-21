@@ -20,9 +20,10 @@
  * Inches, y up, z forward, x to the figure's left, as `body.ts`; the solver gets metres.
  */
 
+import { backSection } from './backPleat';
 import { ROLL_END } from './lapelRoll';
 import type { DrapeFamily } from './garments';
-import type { DrapeMesh } from './mesh';
+import { gorgeDarts, type DrapeMesh } from './mesh';
 import { KNEE_FRACTION, type Form } from './body';
 import { PLEAT_ANGLE, smooth } from './newton';
 import { CM_PER_IN } from '../units';
@@ -73,7 +74,7 @@ const FOLD_TILT = (165 * Math.PI) / 180;
 // LAB's fitted collar and Müller's one-piece collar need the shoulder
 // and upper front to support the fall as the lapels turn.
 function collarOverFront(mesh: DrapeMesh) {
-  return isCape(mesh) || mesh.panels.includes('sidebody') || mesh.seams.some(s => s.join === 'gorge' && s.a === 'collar');
+  return mesh.collarOverShoulders || isCape(mesh) || mesh.panels.includes('sidebody') || mesh.seams.some(s => s.join === 'gorge' && s.a === 'collar');
 }
 
 // Leave the fall open while the shoulder edges come into contact. These
@@ -524,12 +525,17 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
   const pleatOf = mesh.pleats.sleeve && new Uint8Array(n);
   const mean = (vs: readonly number[]): number => vs.reduce((sum, v) => sum + u(v), 0) / vs.length;
 
+  const darts = gorgeDarts(mesh);
   const lapLifts: Float64Array[] = [];
   const blouse = mesh.panels.includes('topsleeve') && mesh.panels.includes('waistband') && mesh.panels.includes('cuff');
 
   // Start the covering panel outside the extension. A centre underlap
   // crosses x=0 in the pattern and must retain its signed distance.
   const vent = mesh.vents?.[0]?.underlap[0];
+  // A crosswise tack joins the folded head of the tail to the skirt.
+  // Use the sewn edges for both halves so the mirrored folds agree.
+  const tailTack = mesh.seams.find(s => s.join === 'centreFold' && s.a === 'back' && s.b === 'skirt');
+  const tailCorner = tailTack?.pairs[0]?.[0];
   const covers = new Set(mesh.vents?.map(v => mesh.panelOf[v.edge[0]!]!));
   const ventLift = (pi: number, v: number) => vent !== undefined && covers.has(pi)
     ? Math.min(1, Math.max(0, (w(vent) + 2 - w(v)) / 2)) * (centreVent ? 0.15 : 0.4) : 0;
@@ -586,10 +592,49 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
       if (base === 'skirt') {
         // Swing the sloping skirt back onto the upright tail, then wrap
         // the rotated pattern by arc length on a single ellipse.
-        const seam = mesh.seams.find(s => s.a === 'back' && s.b === base)!;
+        const seam = mesh.seams.find(s => s.join === 'sideSeam' && s.a === 'back' && s.b === base)!;
         const [top, head] = seam.pairs[0]!, [, foot] = seam.pairs.at(-1)!;
         const tilt = Math.atan2(u(head) - u(foot), w(head) - w(foot));
         const cos = Math.cos(tilt), sin = Math.sin(tilt);
+        if (tailTack && tailCorner !== undefined) {
+          // Follow the sprung edge down the tail. The narrow skirt
+          // return continues the back inlay towards centre, then turns
+          // under it. Open the three layers slightly for contact.
+          const seamLine = seam.pairs.map(([v, k]) => ({ x: w(k), at: [u(k), w(v)] })).reverse();
+          const backWidth = u(top) - u(tailCorner);
+          const skirtWidth = u(tailTack.pairs[0]![1]) - u(head);
+          const turn = (skirtWidth - backWidth) / 2;
+          const cb = mesh.seams.find(s => s.join === 'centreBackSeam' && s.a === 'back')!;
+          const seamX = u(tailCorner) - backWidth - u(cb.pairs.at(-1)![0]);
+          const backPanel = mesh.panels.indexOf(left ? 'back mirrored' : 'back');
+          const radius = TORSO_EASE + extra;
+          const wrap = ellipseArc(a + radius, b + radius);
+          const outer = ellipseArc(a + radius + 0.6, b + radius + 0.6);
+          for (let v = 0; v < n; v++) {
+            if (mesh.panelOf[v] !== pi) continue;
+            const [edge, height] = interpolate(seamLine, w(v));
+            const across = u(v) - edge;
+            const depth = Math.min(across, turn);
+            const free = Math.max(0, across - turn);
+            const [x, z] = wrap(seamX - depth + free);
+            const layer = -0.18 * (backWidth + depth) - 0.18 * Math.min(1, free) +
+              ventLift(backPanel, v) - 0.04;
+            const scale = 1 + layer / Math.hypot(x, z);
+            // Blend out to the free swing over the hip, keeping both
+            // wraps at their own arc length and the fronts separated.
+            const dx = u(v) - u(head), dy = w(v) - w(head);
+            const [ox, oz] = outer(seamX + dx * cos - dy * sin);
+            const lap = (left ? -0.2 : 0.2) * smooth(12, 17, free);
+            const opening = smooth(1.5, 10, free);
+            const blend = (inner: number, outer: number) => inner + opening * (outer - inner);
+            start.set([
+              (left ? -1 : 1) * blend(x * scale, ox),
+              lift + blend(height + across * sin, dx * sin + dy * cos + w(top)),
+              c.z - blend(z * scale, oz) + lap,
+            ], 3 * v);
+          }
+          continue;
+        }
         // Leave the swinging front clear of both lap layers until
         // the waist stitches draw it in. The stand-off is estimated.
         const ease = TORSO_EASE + extra + 0.6;
@@ -641,12 +686,63 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
         if (mesh.panelOf[v] !== pi) continue;
         // Arc length from the centre line toward the side; past the centre (the lap), negative.
         const across = centreVent && base === 'back' ? (left ? -1 : 1) * mesh.rest[2 * v]! : u(v);
-        const distance = (across - uCentre(v)) * toward;
+        let distance = (across - uCentre(v)) * toward;
+        let pleatLift = 0;
+        if (base === 'back' && tailCorner !== undefined) {
+          const depth = w(v) <= w(tailCorner) ? Math.max(0, across - u(tailCorner)) : 0;
+          distance -= 2 * depth;
+          // The vent underlap crosses the opposite pleat. Start it
+          // inside both returns so contact cannot trap it between them.
+          const underlap = left ? Math.max(0, -distance) : 0;
+          distance += 0.235 * underlap;
+          pleatLift = -0.18 * depth - 0.64 * underlap;
+        }
+        const box = base === 'back' && mesh.backPleat;
+        if (box) {
+          // Wrap the centre seam under the back. Open the two folds a
+          // little to give contact a consistent order before sewing.
+          const raw = (left ? -1 : 1) * mesh.rest[2*v]!;
+          const y = -w(v);
+          // The diagonal cut lets the vent facing turn independently
+          // of the narrower upper return, even just above the waist.
+          const vent = box.vent;
+          const lower = vent && y >= box.waist - 1.5 * (vent.suppression - raw) / (box.hem + vent.suppression) - 1e-6;
+          const { centre, width } = backSection(box, lower ? Math.max(y, box.waist) : y);
+          const acrossFold = raw - centre;
+          const releaseAt = box.vent?.release ?? box.start;
+          // Separate the lips away from the tack so the two coincident
+          // creases do not cross on the first contact step. The joined
+          // edge stays on centre and the gap fades towards the side seam.
+          const opening = y > box.waist
+            ? 0.45 * Math.min(1, (y - box.waist) / 12)
+            : 0.10 * Math.sin(Math.PI * Math.max(0, y - releaseAt) / (box.waist - releaseAt));
+          distance = acrossFold + opening * Math.max(0, 1 - raw / box.waistPleat);
+          if (acrossFold < 0) {
+            const depth = -acrossFold;
+            const facing = Math.max(0, depth - width);
+            distance = Math.min(depth, Math.abs(width - depth)) + opening * Math.max(0, 1 - depth / width);
+            pleatLift = -0.32 * Math.min(1, depth / width) - 0.075 * facing;
+          } else if (raw > box.waistPleat) {
+            const release = Math.min(1, 2 * Math.abs(y - box.waist) / box.waistLength);
+            const turn = (1 - release) * 2.78;
+            const lap = Math.min(box.intake / 2, raw - box.waistPleat);
+            distance -= lap * (1 - Math.cos(turn));
+            pleatLift = lap * Math.sin(turn);
+          }
+        }
         const [x, z] = ring(distance);
-        const offset = ventLift(pi, v) / Math.hypot(x, z);
+        const offset = (ventLift(pi, v) + pleatLift) / Math.hypot(x, z);
         const depth = (lapLift?.[v] ?? 0) * (left ? -0.5 : 0.5);
         start.set([(left ? -x : x) * (1 + offset), w(v) + lift, c.z + (front ? z : -z) * (1 + offset) + depth], 3 * v);
         if (pinned.has(v)) pins.push(v);
+      }
+    }
+    // Sew the V first. The two legs stay distinct in the cut cloth, but
+    // every stitch is closed before the collar is placed on the neckline.
+    for (const dart of darts) for (const [a, b] of dart.pairs) {
+      for (let k = 0; k < 3; k++) {
+        const middle = (start[3 * a + k]! + start[3 * b + k]!) / 2;
+        start[3 * a + k] = start[3 * b + k] = middle;
       }
     }
     for (const pi of orphans) {
@@ -1134,7 +1230,8 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
   const ventBasting: [number, number, number, number, number][] = [];
   for (const { edge, underlap } of mesh.vents ?? []) {
     const [tack, top, bottom, foot] = underlap as [number, number, number, number];
-    if (unmirrored(mesh.panels[mesh.panelOf[tack]!]!) === 'back') continue;
+    const centre = unmirrored(mesh.panels[mesh.panelOf[tack]!]!) === 'back';
+    if (centre && !mesh.seams.some(s => s.join === 'centreFold' && s.a === 'back' && s.b === 'skirt')) continue;
     const back = mesh.panelOf[edge[0]!]!;
     const sign = mesh.panels[back]!.endsWith(' mirrored') ? -1 : 1;
     const x = (v: number) => mesh.rest[2 * v]!;
@@ -1152,8 +1249,19 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
       const clearance = 0.005;
       ventBasting.push([a, b, sign * clearance + along, dy * IN, sign * along - clearance]);
     };
-    const outer = vertices(back);
     const inner = vertices(mesh.panelOf[tack]!);
+    if (centre) {
+      // Keep the vent under both narrow tails while the waist draws in.
+      // Guide only the centre line. The inlay and the folded pleat
+      // need to be free to settle independently under the cover.
+      const inside = x(tack);
+      for (const v of edge.slice(1)) {
+        const target = nearest(inner, inside, y(v));
+        ventBasting.push([v, target, (inside - x(target)) * IN, (y(v) - y(target)) * IN, -0.005]);
+      }
+      continue;
+    }
+    const outer = vertices(back);
     // Guide the whole overlap. On a wide vent the mesh has interior
     // rows that can pass through the back even with both margins held.
     // The long underlap edge follows the skirt. A straight tack-to-foot
@@ -1232,6 +1340,13 @@ export function foldSides(
 ): { side: number[]; on: number[]; along: (v: number) => number; across: (v: number) => number }[] {
   const n = mesh.rest.length / 2;
   const stitched = new Set(mesh.seams.flatMap((q) => q.pairs.flat()));
+  // A crease can cross an open V. Classify both lips by their sewn
+  // midpoint so turning the lapel cannot pull a dart stitch apart.
+  const mate = new Map<number, number>();
+  for (const dart of gorgeDarts(mesh)) for (const [a, b] of dart.pairs) {
+    mate.set(a, b);
+    mate.set(b, a);
+  }
   const out: { side: number[]; on: number[]; along: (v: number) => number; across: (v: number) => number }[] = [];
   for (const [label, lines] of Object.entries(mesh.folds)) {
     const pi = mesh.panels.indexOf(label);
@@ -1240,7 +1355,9 @@ export function foldSides(
       // Where a vertex is off the line: the fraction along it and the signed distance from it,
       // to the nearest of its stretches (a stretch at either end runs on past it).
       const nearest = (v: number): [number, number] => {
-        const [x, y] = [mesh.rest[2 * v]!, mesh.rest[2 * v + 1]!];
+        const other = mate.get(v) ?? v;
+        const x = (mesh.rest[2 * v]! + mesh.rest[2 * other]!) / 2;
+        const y = (mesh.rest[2 * v + 1]! + mesh.rest[2 * other + 1]!) / 2;
         let [best, at, side, run] = [Infinity, 0, 0, 0];
         const total = line.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - line[i]!.x, q.y - line[i]!.y), 0);
         for (let i = 1; i < line.length; i += 1) {
@@ -1367,7 +1484,9 @@ export function collarSet(mesh: DrapeMesh, neckline: readonly number[], nape: Fo
     }
     // The lounge stand ends well before the throat. Start sharing its
     // load with the nape at 120 degrees, with a lighter pull per stitch.
-    if (angle > (lounge ? Math.PI * 2 / 3 : Math.PI * 11 / 12)) {
+    // The fitted shawl roll meets the gorge earlier. Support the last
+    // stand stitches before the fold without pulling on the facing.
+    if (angle > (lounge ? 120 : mesh.shawlFacing ? 150 : 165) * Math.PI / 180) {
       // Near the throat a width constraint would close the opening.
       // Resist forward flare instead, spreading the load over the
       // opposite back neck. Only the stand participates, never the lapel.

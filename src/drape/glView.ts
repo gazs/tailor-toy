@@ -29,7 +29,7 @@ export interface Surface {
   readonly gloss?: Float32Array;
   /** Negative for inner lining, 1 for felt undercollar, 2 for a lining back. */
   readonly tailoring?: Float32Array;
-  readonly buttonholes?: { pattern: Float32Array; centres: Float32Array } | undefined;
+  readonly buttonholes?: { pattern: Float32Array; centres: Float32Array; slitLength: number } | undefined;
   /** Per vertex, 0 for shell, 1 and 2 for the lapels, 3 for the topcollar, 4 for permanent turn-ups. */
   readonly facingId?: Float32Array;
   /** Distance in inches from the trouser side seam, for the dinner suit braid. */
@@ -42,6 +42,7 @@ export interface Surface {
   readonly extraFaces?: Uint32Array;
   /** Each vertex's place on the pattern, x,y inches, y up the draft: where a fabric's stripes fall. */
   readonly flat?: Float32Array;
+  readonly backDetails?: Surface | undefined;
   readonly flaps?: Surface | undefined;
   readonly pockets?: { atlas: HTMLCanvasElement; uv: Float32Array } | undefined;
   readonly draftAtlas?: HTMLCanvasElement | undefined;
@@ -205,6 +206,7 @@ in vec2 vFlat;
 in vec3 vPocket;
 in vec3 vPattern;
 uniform int holeCount;
+uniform float slitLength;
 uniform vec2 holes[32];
 in float vTurned;
 in vec4 vLip;
@@ -532,7 +534,10 @@ void main() {
     // in screen space so the braid stays visible at full-figure scale.
     float aa = max(0.5 * fwidth(vOutseam), 0.001);
     float braid = 1.0 - smoothstep(0.25 - aa, 0.25 + aa, vOutseam);
-    lit = vTailoring >= 1.5 ? silk : mix(wool, silk, max(braid, vFacing == 4.0 ? 0.0 : min(vFacing, 1.0)));
+    // Only the two lapel facings get satin. The topcollar (3) and
+    // trouser turn-ups (4) use the same barathea as the shell.
+    bool lapel = vFacing == 1.0 || vFacing == 2.0;
+    lit = vTailoring >= 1.5 || lapel ? silk : mix(wool, silk, braid);
   }
   if (!inside && abs(vPocket.z) > 0.99) {
     vec2 uv = clamp(vPocket.xy, 0.0, 1.0);
@@ -546,7 +551,7 @@ void main() {
     for (int i = 0; i < holeCount; ++i) {
       vec2 p = vPattern.xy - holes[i];
       float aa = clamp(0.5 * max(pixel.x, pixel.y), 0.002, 0.09);
-      float slit = length(vec2(p.x - clamp(p.x, -0.82, 0.0), p.y)) - 0.022;
+      float slit = length(vec2(p.x - clamp(p.x, -slitLength, 0.0), p.y)) - 0.022;
       float cut = min(slit, length(p) - 0.055);
       float rim = 1.0 - smoothstep(0.046 - aa, 0.046 + aa, cut);
       float thread = cos(150.0 * p.x) * (1.0 - smoothstep(0.012, 0.04, pixel.x));
@@ -777,6 +782,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const uButton = uniform('button');
   const uHoles = uniform('holes[0]');
   const uHoleCount = uniform('holeCount');
+  const uSlitLength = uniform('slitLength');
   const uRecord = uniform('recordLayers');
   const uScale = uniform('pixelsPerInch');
   // Reuse the same geometry and projection for a cloth visibility pass.
@@ -1048,7 +1054,10 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           gl.uniform1i(uBarathea, fabric?.finish === 'barathea' ? 1 : 0);
           const centres = surface.buttonholes?.centres;
           gl.uniform1i(uHoleCount, centres ? centres.length / 2 : 0);
-          if (centres) gl.uniform2fv(uHoles, centres);
+          if (centres) {
+            gl.uniform2fv(uHoles, centres);
+            gl.uniform1f(uSlitLength, surface.buttonholes!.slitLength);
+          }
           if (fabric?.button) gl.uniform4f(uButton, ...rgb(fabric.colour), fabric.button === 'covered' ? 1 : fabric.button === 'horn' ? 2 : 3);
           else gl.uniform4f(uButton, 0, 0, 0, 0);
           gl.uniform1f(uScale, !reflected && relief && fabric && !fabric.button ? camera.scale * dpr : 0);

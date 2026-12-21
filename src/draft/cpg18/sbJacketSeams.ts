@@ -8,11 +8,15 @@
  * read from. No run is ruled between two points unless the ink is straight there.
  */
 
+import { crossingY } from '../../geom/split';
+import { applyToPath, fromRotate } from '../../geom/mat';
+import { pointAt, reverseRun } from '../../geom/path';
 import { along } from '../bookGeometry';
 import type { Path, Point } from '../../geom/types';
 import { buildRun, fairThrough, type SeamRun } from '../seams';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
-import { hemDir, type SbJacketPointId, type SbJacketPoints } from './sbJacket';
+import { dist } from '../../geom/vec';
+import type { SbJacketPointId, SbJacketPoints } from './sbJacket';
 
 export const SB_JACKET_SEAM_FIGURES: readonly SeamFigure[] = [
   {
@@ -239,7 +243,7 @@ export function forepartShoulder(p: SbJacketPoints): SeamRun<SbJacketPointId> {
 }
 
 /** The forepart's scye ends a step in front of 30, level with it. */
-export function scyeEnd(p: SbJacketPoints): Point {
+export function scyeEnd(p: Pick<SbJacketPoints, '30'>): Point {
   return { x: p['30'].x + STEP, y: p['30'].y };
 }
 
@@ -266,9 +270,12 @@ function frontScyeArriving(t?: SeamTuning): Point {
  * two end directions are pinned; 37, the lowest point, takes whatever direction the fair
  * run gives it.
  */
-export function frontScye(p: SbJacketPoints, t?: SeamTuning): Path {
-  const a = p['28'];
-  const b = p['29'];
+export function frontScye(p: Pick<SbJacketPoints, '28' | '29' | '37' | '30'>, t?: SeamTuning): Path {
+  return jacketFrontScye(p['28'], p['29'], p['37'], scyeEnd(p), t);
+}
+
+/** Diagram 15 transfers this same round to the sleeve. Keep each style's own stations. */
+export function jacketFrontScye(a: Point, b: Point, base: Point, foot: Point, t?: SeamTuning): Path {
   const chord = Math.hypot(b.x - a.x, b.y - a.y);
   const bow = fig('frontScyeBow', t);
   // The chord runs down and forward; its forward normal is (−dy, dx) over its length.
@@ -278,7 +285,26 @@ export function frontScye(p: SbJacketPoints, t?: SeamTuning): Path {
   };
   return {
     start: { ...a },
-    segments: fairThrough([a, m, b, p['37'], scyeEnd(p)], { start: frontScyeLeaving(t), end: frontScyeArriving(t) }),
+    segments: fairThrough([a, m, b, base, foot], { start: frontScyeLeaving(t), end: frontScyeArriving(t) }),
+  };
+}
+
+export function jacketPitch(scye: Path, station: Point): Point {
+  // Walk from the side seam so the shoulder cannot supply the first crossing.
+  const lower = reverseRun(scye);
+  const loc = crossingY(applyToPath(fromRotate(Math.PI / 2), lower), station.x - 0.625);
+  if (!loc) throw Error('Front pitch falls outside the scye');
+  return pointAt(lower, loc);
+}
+
+/** A single cubic for 26–22 in the panel drafts. Leave the shoulder flat
+ * (collinear controls), covering half the inset per third, and arrive plumb. */
+export function jacketBackHead(a: Point, b: Point) {
+  return {
+    kind: 'cubic' as const,
+    c1: { x: (a.x + b.x) / 2, y: a.y + (b.y - a.y) / 3 },
+    c2: { x: b.x, y: b.y + (a.y - b.y) / 3 },
+    to: b,
   };
 }
 
@@ -306,6 +332,12 @@ export function forepartSideSeam(p: SbJacketPoints, t?: SeamTuning): Path {
 
 export function forepartHem(p: SbJacketPoints): SeamRun<SbJacketPointId> {
   return buildRun(p, '36', [{ kind: 'line', to: 'FH' }]);
+}
+
+/** The hem's direction, 36 → 18: what "parallel to the hem" means on this coat. */
+export function hemDir(p: SbJacketPoints): Point {
+  const len = dist(p['36'], p['18']);
+  return { x: (p['18'].x - p['36'].x) / len, y: (p['18'].y - p['36'].y) / len };
 }
 
 /**

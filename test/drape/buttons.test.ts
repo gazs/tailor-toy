@@ -265,3 +265,22 @@ it('leaves the show buttons and internal tie alone when opening one overcoat but
   expect(eyes.map(b => layout.holeAt(b.x, b.y))).toEqual([0, 1]);
   expect(layout.ties).toEqual(m.seams.find(s => s.join === 'fastening')!.pairs.slice(1));
 });
+
+it.each([
+  'mtoc-reefer-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket', 'tc-db-reefer-jacket',
+  'cpg-db-jacket', 'cpg-db-tuxedo', 'cpg-db-roll-collar-tuxedo', 'cpg-naval-reefer-jacket',
+])('operates the hidden inside button with the working button on %s', key => {
+  const g = drapeGarment(key);
+  const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const layout = (state?: string) => frontButtons(g, mesh, state)!;
+  const initial = layout();
+  expect(initial.ties).toHaveLength(2);
+  const eye = initial.ties[0]![0];
+  const id = initial.holeAt(mesh.rest[2*eye]!, mesh.rest[2*eye+1]!);
+  expect(id).toBe(0);
+  const open = layout(initial.toggle(id));
+  expect(open.ties).toHaveLength(0);
+  expect(open.toggle(id)).toBe('11');
+  expect(layout('10').ties).toEqual(initial.ties);
+  expect(layout('01').ties).toHaveLength(0);
+});

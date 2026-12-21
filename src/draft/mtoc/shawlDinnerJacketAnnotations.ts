@@ -8,12 +8,12 @@ import type { Annotation } from '../../model/types';
 import type { Point } from '../../geom/types';
 import { dartMouth } from '../pieces';
 import { jettedRun } from '../pockets';
-import { FRONT_DART_TOP_BELOW_CHEST, JETS, gorgeDart, type DinnerPoints } from './dinnerJacket';
+import { FRONT_DART_TOP_BELOW_CHEST, JETS, gorgeDart } from './dinnerJacket';
 import { BUTTON_DIAMETER, frontDart, pocketMouth, underArmDart, type JacketPoints } from './loungeJacket';
 import { asPath } from './loungeJacketPieces';
 import { gorge } from './shawlDinnerJacketSeams';
 import { dbButtonholes, dbButtons, rightForepartHem } from './dbDinnerJacket';
-import type { ShawlPointId, ShawlPoints } from './shawlDinnerJacket';
+import { SHAWL_DART_ALONG, type ShawlPointId, type ShawlPoints } from './shawlDinnerJacket';
 
 const LABELLED: readonly ShawlPointId[] = [
   '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
@@ -35,7 +35,7 @@ const SWEEPS: readonly (readonly [ShawlPointId, ShawlPointId])[] = [
   ['41', 'N'], ['40', 'L'], ['F', '35'], ['18', 'B'],
 ];
 
-function folds(p: ShawlPoints): FoldSpec<ShawlPointId>[] {
+function folds(p: ShawlPoints, run: ReturnType<typeof asPath>): FoldSpec<ShawlPointId>[] {
   const lounge = p as unknown as JacketPoints;
   const out: FoldSpec<ShawlPointId>[] = [];
   const tipY = p['1'].y - FRONT_DART_TOP_BELOW_CHEST;
@@ -44,18 +44,18 @@ function folds(p: ShawlPoints): FoldSpec<ShawlPointId>[] {
     const ring: Point[] = [dart.tipUp, near, dart.tipDown, far, dart.tipUp];
     for (let i = 1; i < ring.length; i++) out.push({ kind: 'between', from: ring[i - 1]!, to: ring[i]! });
   }
-  const g = gorgeDart(p as unknown as DinnerPoints, asPath(gorge(p), p['24']));
+  const g = gorgeDart(p, run, SHAWL_DART_ALONG);
   const lens: Point[] = [g.mouthA, g.tip, g.mouthB, g.mouthA];
   for (let i = 1; i < lens.length; i++) out.push({ kind: 'between', from: lens[i - 1]!, to: lens[i]! });
   return out;
 }
 
-export function draftShawlAnnotations(points: ShawlPoints): Annotation[] {
+export function draftShawlAnnotations(points: ShawlPoints, run = asPath(gorge(points), points['24'])): Annotation[] {
   return buildAnnotations(points, {
     labelled: LABELLED,
     guides: GUIDES,
     sweeps: SWEEPS,
-    folds: folds(points),
+    folds: folds(points, run),
     markings: [
       ...jettedRun(pocketMouth(points as unknown as JacketPoints), JETS),
       ...dbButtonholes(points),

@@ -30,7 +30,7 @@ function cut(hip: CoatPockets['hip'], unit: number) {
 
 /** Sample the sewn front in pocket coordinates. In a dart gap use the
  * closest cloth edge, never extrapolate a skinny triangle across a cut. */
-function support(mesh: DrapeMesh, coords: Float32Array, side: number, vertices: Point[]) {
+export function support(mesh: DrapeMesh, coords: Float32Array, side: number, vertices: Point[]) {
   const points = Array.from(mesh.panelOf.keys(), (i) => ({ x: coords[3 * i]!, y: coords[3 * i + 1]! }));
   const xs = vertices.map((p) => p.x),
     ys = vertices.map((p) => p.y);

@@ -360,8 +360,15 @@ export function provisionalEntries(
         if (key === 'mtoc-evening-dress-coat') {
           rings.forepart = forepartWithDartList(fore, eveningBodyDarts(p), p['21']);
         } else {
-          // The morning coat's V is also seamed in the marks.
-          rings.forepart = { ...fore, stretches: fore.stretches.map((s, i) => i === 8 ? { ...s, by: 0 } : s) };
+          // Close the chest V and sew LC–D to the fall. Only D–LP is free.
+          const paper = flipRing(fore);
+          rings.forepart = flipRing({ ...paper, stretches: [
+            ...paper.stretches.slice(0, -3),
+            { by: 0, segments: lineRun([p.LP, p.D]) },
+            { by: JACKET_SEAM_ALLOWANCE, segments: lineRun([p.D, p.LC]) },
+            { by: 0, dart: 'wedge', segments: e['chest dart']!.segments },
+            paper.stretches.at(-1)!,
+          ] });
         }
 
         // Walk Diagram 24 over all three pieces. Translate NX onto N for
@@ -510,13 +517,13 @@ export function provisionalEntries(
         const evening = key === 'mtoc-evening-dress-coat';
         const lapel: NonNullable<BuiltCoat['lapel']> = {
           ...b.lapel, edges: b.lapel.edges.slice(-3),
-          // Stop at the morning coat dart. SRJM ends at the crease,
+          // The morning coat turns at D. SRJM ends at the crease,
           // so extend along the lapel top to give the fall room to turn.
-          notch: key === 'mtoc-morning-coat' ? e.gorge!.start : key === 'srjm-jacket'
+          notch: key === 'mtoc-morning-coat' ? p.D : key === 'srjm-jacket'
             ? { x: b.lapel.notch.x + 1, y: b.lapel.notch.y } : b.lapel.notch,
         };
-        // Diagram 28. LC–D continues the gorge beyond the chest dart.
-        const dart = evening ? { mouthA: p.GE, mouthB: p.LC, tip: p.CD } : undefined;
+        // Diagrams 27 and 28. LC–D continues the gorge beyond the chest dart.
+        const dart = morning ? { mouthA: p.GE, mouthB: p.LC, tip: p.CD } : undefined;
         if (lounge) {
           // The gorge continues to the lapel point. Finish the exposed
           // part net and take the collar seam only from the notch.
@@ -540,7 +547,7 @@ export function provisionalEntries(
         const sew: Parameters<typeof stepCollarPlan>[3] = (collar) => garmentSewingPlan({ ...rings, ...collar.rings }, {
           ...joins, seams: [...seams, ...collar.seams], mirrors: [...joins.mirrors, collar.mirror],
         }, unitName);
-        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart);
+        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart, key === 'mtoc-morning-coat' ? 'sewn' : undefined);
         const joined = sewnUnder ? joinDartToScye(plan, sewnUnder.tipUp) : plan;
         // Leave the tails free below the fashion waist. Diagram 27
         // gives no underlap width, so use the other MTOC coats' inlay.

@@ -27,7 +27,7 @@ import type { Cubic } from './bezier';
 import { EPS } from './eps';
 import { reverseRun } from './path';
 import type { Path, Point, Segment } from './types';
-import { clamp01 } from './vec';
+import { clamp01, dist } from './vec';
 
 /**
  * Default tolerance, in inches.
@@ -257,4 +257,19 @@ function cutHead(run: Path, s: number, tol: number): Path {
     from = seg.to;
   }
   throw new Error('trimRun: nothing left of the run');
+}
+
+/** Arc length along a run to the point on it nearest `to`: a coarse sweep, then halving steps round the best. */
+export function lengthTo(run: Path, to: Point): number {
+  const total = runLength(run.start, run.segments);
+  const off = (s: number): number => dist(runPointAtLength(run.start, run.segments, Math.min(total, Math.max(0, s))), to);
+  let step = 0.1;
+  let best = 0;
+  for (let s = 0; s <= total; s += step) if (off(s) < off(best)) best = s;
+  while (step > 1e-7) {
+    step /= 2;
+    if (off(best - step) < off(best)) best -= step;
+    else if (off(best + step) < off(best)) best += step;
+  }
+  return Math.min(total, Math.max(0, best));
 }

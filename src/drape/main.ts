@@ -21,11 +21,12 @@ import { figurePanel } from './figurePanel';
 import { hasAlteration, type WaistcoatFit } from '../draft/muller/waistcoatAlteration';
 import { waistcoatFit } from './waistcoatFit';
 import { waistcoatPanel } from './waistcoatPanel';
-import { collarPattern, fitCollar, turnAllowance } from './automaticCollar';
+import { collarPattern, fitCollar } from './automaticCollar';
 import { trimBlank, pressBlank, rollChords } from './universalCollar';
 import { undercollarGrain, undercollarRoll, softenStand, easeLoungeCollar } from './undercollar';
 import { poseKey, loadPose, savePose } from './poseCache';
 import { startViewer } from './startup';
+import { greatcoatBackDetails } from './greatcoatBackDetails';
 import { cutFlaps } from './flaps';
 import { patrolTexture } from './patrolCuffs';
 import { pocketTexture } from './pockets';
@@ -56,7 +57,7 @@ import { loadReviews, reviewControl, reviewName } from './review';
 import { buildMesh, cropMesh, loungeFittingStage, type DrapeMesh, type MeshSeam } from './mesh';
 import { waistcoatPlan } from '../draft/muller/waistcoatInsert';
 import { transferWaistcoatPose } from './waistcoatRemesh';
-import { cutFacings, cutTopcollar, withFacing, type Facing } from './facing';
+import { cutFacings, cutTopcollar, shawlFacing, withFacing, type Facing } from './facing';
 import { clothLayout, insideOut, outseamDistance } from './onTheCloth';
 import { measureTool } from './measureTool';
 import { createGlView, onScreen, pleatLighting, rgb, splitPresses, type Camera, type Fabric, type Surface } from './glView';
@@ -364,10 +365,14 @@ pleatSelect.onchange = () => {
   });
 };
 
+const chesterfield = 'cpg-db-chesterfield';
+const rafCoat = 'cpg-raf-greatcoat';
 const blazerKey = 'mtoc-single-breasted-blazer';
 const adjustableShoulder = (key: string) => ['cpg18-sb-jacket', 'cpg-sb-jacket', 'cpg-jacket-sleeve'].includes(key);
 const plusFours = (key: string) => key.endsWith('-plus-fours-trousers');
 function preferredFabric(draft: string, fallback: string) {
+  if (draft === chesterfield) return localStorage.getItem('drape.chesterfieldFabric') ?? 'camel';
+  if (draft === rafCoat) return localStorage.getItem('drape.rafCoatFabric') ?? 'rafBlue';
   const choice = plusFours(draft) ? localStorage.getItem('drape.plusFourFabric') ?? 'tweed'
     : draft === blazerKey ? localStorage.getItem('drape.blazerFabric') ?? 'boating' : fallback;
   // Older saved outfits used two names for the same solid grey.
@@ -380,7 +385,7 @@ if (fabricSelect.value === '') fabricSelect.value = 'flannel';
 fabricSelect.onchange = () => {
   outfit[worn.length]!.fabric = fabricSelect.value;
   renderLayers();
-  localStorage.setItem(plusFours(key) ? 'drape.plusFourFabric' : outfit[worn.length]!.key === blazerKey ? 'drape.blazerFabric' : 'drape.fabric', fabricSelect.value);
+  localStorage.setItem(key === chesterfield ? 'drape.chesterfieldFabric' : key === rafCoat ? 'drape.rafCoatFabric' : plusFours(key) ? 'drape.plusFourFabric' : outfit[worn.length]!.key === blazerKey ? 'drape.blazerFabric' : 'drape.fabric', fabricSelect.value);
   peer?.display(displayState());
   draw();
 };
@@ -439,7 +444,7 @@ function changeDraft(index: number, next: string) {
   return changePattern(
     () => Promise.all([preparePattern(next), preloadForm(outfit.length > 1 ? 'outfit' : next)]),
     ([pattern]) => {
-      const fallback = layer.key === blazerKey || plusFours(layer.key) ? localStorage.getItem('drape.fabric') ?? 'flannel' : layer.fabric;
+      const fallback = layer.key === chesterfield || layer.key === rafCoat || layer.key === blazerKey || plusFours(layer.key) ? localStorage.getItem('drape.fabric') ?? 'flannel' : layer.fabric;
       layer.fabric = preferredFabric(next, fallback);
       layer.key = next;
       layer.pattern = pattern;
@@ -581,6 +586,7 @@ function editFrom(i: number) {
 }
 
 function defaultWeight(layer: Layer) {
+  if (layer.key === rafCoat || layer.key === chesterfield) return 22;
   if (plusFours(layer.key)) return 16;
   return layer.key === 'muller-basic-shirt' ? shirting.weight : tailoring.weight;
 }
@@ -1591,8 +1597,6 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     const layer = jacket.collarLayer;
     const rows = collarDraft?.sides.map(s => s.hem) ?? fallEdges.map(s => s.vertices);
     topcollar = { ...topcollar, fallEdges: rows,
-      ...(collarDraft && { turnAllowance: new Map(collarDraft.sides.flatMap(({ hem, edge }) =>
-        hem.map((v, i) => [v, turnAllowance(edge[i]!)] as const))) }),
       ...(hasCollar && { interlining: new Float32Array(topcollar.source.length).fill(controls.collarMM / (10 * CM_PER_IN)) }) };
     if (collarDraft && layer) finishCollar = pose => {
       const locked = new Set(collarDraft.locked);
@@ -1774,6 +1778,15 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       faceStiffness,
       ...(extraPlies && { extraPlies }),
       ...jacket,
+      // The deep RAF fall reaches the back neck between the shoulder
+      // contact regions. Include the back lip of the stand seam as well.
+      ...(garment.key === rafCoat && jacket.collarShoulders && {
+        collarShoulders: [
+          ...jacket.collarShoulders,
+          ...mesh.seams.filter(s => s.join === 'collar' && s.b.startsWith('back'))
+            .flatMap(s => s.pairs.map(([, v]) => v)),
+        ],
+      }),
       ...(jacket.neckline && hasCollar && controls.collarMM > 0 && {
         collarSet: [
           ...collarSet(mesh, jacket.neckline, garment.form.levels.nape, neckScale, lounge),
@@ -1922,7 +1935,7 @@ function turnTheFolds(p: Float32Array, worker: WorkerDrape): Float32Array {
     return p;
   }
   const P = Float64Array.from(p, (v) => v / IN);
-  const wideLapel = garment.key === 'mtoc-evening-dress-coat' || /^mtoc-(db-|shawl-)?dinner-jacket$/.test(garment.key);
+  const wideLapel = garment.plan.peakedLapel || garment.key === chesterfield || garment.key === 'cpg-raf-greatcoat' || garment.key === 'mtoc-evening-dress-coat' || /^mtoc-(db-|shawl-)?dinner-jacket$/.test(garment.key);
   turnFolds(mesh, garment.form, P, garment.key === 'mtoc-lounge-jacket', wideLapel);
   const turned = Float32Array.from(P, (v) => v * IN);
   worker.turn(turned);
@@ -2531,7 +2544,7 @@ function listGuesses(figures: readonly SeamFigure[]): void {
 // THE VIEW: the form and the cloth lit in WebGL, orbited by dragging
 // ---------------------------------------------------------------------------
 
-const longCoat = (key: string) => key.endsWith('-cape') || key.endsWith('-overcoat') || key === 'mtoc-morning-coat' || key === 'mtoc-evening-dress-coat';
+const longCoat = (key: string) => key === 'cpg-clerical-frock-coat' || key.endsWith('-cape') || key.endsWith('-overcoat') || key === 'mtoc-morning-coat' || key === 'mtoc-evening-dress-coat';
 
 function lowerGarment(key: string) { return key.endsWith('-trousers') || key.endsWith('-skirt'); }
 
@@ -2775,6 +2788,7 @@ function draw(): void {
     const thickness = thicknessInches(layer.weight ?? defaultWeight(layer));
     layers.push({ surface, fabric: material, thickness });
     if (surface.buckles) layers.push({ surface: surface.buckles, fabric: BUTTONS.brass });
+    if (surface.backDetails) layers.push({ surface: surface.backDetails, fabric: material, thickness });
     if (surface.flaps) layers.push({ surface: surface.flaps, fabric: material, thickness });
     if (buttons && layer.buttons !== 'none') {
       layers.push({ surface: buttons, fabric: buttonFabric(layer.key, layer.fabric, material, layer.buttons) });
@@ -2839,6 +2853,7 @@ let drawingCache: {
   fabric: Fabric | undefined;
   show: string;
   surface: Surface;
+  backDetails: ReturnType<typeof greatcoatBackDetails>;
   flaps: ReturnType<typeof cutFlaps>;
   attached?: Uint32Array;
   deform: ((positions: Float32Array) => void)[];
@@ -2878,7 +2893,7 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   if (reuse) {
     for (const deform of cached.deform) deform(inches);
     const lip = cached.surface.lip && flat.lighting?.(inches);
-    return { ...cached.surface, positions: inches, buckles, lip, flaps: cached.flaps?.(inches) };
+    return { ...cached.surface, positions: inches, buckles, lip, backDetails: cached.backDetails?.(inches), flaps: cached.flaps?.(inches) };
   }
   const lined = mesh.panels.map(label => !!fabric && fabric.finish !== 'draft' && liningBack(garment.key, label));
   const unmarked = mesh.panels.filter((label, i) => !lined[i] && !label.endsWith(' mirrored') && garment.grain[label] === undefined);
@@ -2887,7 +2902,9 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
       : '1″ grid and seam lines. Numbered draft points are available on the MTOC lounge jacket.'
     : fabric?.finish === 'barathea'
     ? flat.outseam ? 'Black barathea with a ½in silk satin stripe down each outer seam'
-      : (facing && topcollar ? 'Black barathea with silk satin lapels and topcollar' : 'Black barathea')
+      : mesh.shawlFacing && facing && topcollar ? 'Black barathea with a continuous silk satin shawl facing'
+      : facing && topcollar ? 'Black barathea with silk satin lapels and a self-fabric topcollar'
+      : facing ? 'Black barathea with silk satin lapels' : 'Black barathea'
     : fabric?.lines === undefined || unmarked.length === 0 ? '' : `Stripes run straight up the pattern on ${unmarked.join(', ')}: no grainline or crease marked`;
   const colours = new Float32Array(inches.length);
   const palette = COLOURS.map((c) => rgb(fabric?.colour ?? c));
@@ -2928,12 +2945,15 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   const printedFacing = (layer: Facing): Facing => print ? { ...layer,
     flat: Float32Array.from(layer.flat, (_, k) => print.uv[2 * layer.source[k >> 1]! + k % 2]!),
   } : layer;
-  const fronts = facing && garment.facing && !hidden.has(FACING_LABEL)
+  const shawl = mesh.shawlFacing && facing && topcollar
+    && !hidden.has(FACING_LABEL) && !hidden.has(TOPCOLLAR_LABEL)
+    && shawlFacing(mesh, topcollar, facing, inches);
+  const fronts = !shawl && facing && garment.facing && !hidden.has(FACING_LABEL)
     ? withFacing(shell, printedFacing(facing), rgb(fabric?.colour ?? '#b58c62'), !hidden.has(garment.facing.piece), thickness)
     : shell;
   const cuffs = garment.turnUp && withTurnUps(shell, mesh, source, garment.turnUp, print?.point ?? clothUV.point, thickness);
   const result = cuffs ?? (topcollar && !hidden.has(TOPCOLLAR_LABEL)
-    ? withFacing(fronts, printedFacing(topcollar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(topcollar.piece), thickness)
+    ? withFacing(fronts, printedFacing(shawl || topcollar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(topcollar.piece), thickness)
     : fronts);
   const size = result.positions.length / 3;
   if (flat.holes?.pattern.length !== 3 * size) flat.holes = buttonLayout?.buttonholes(source, size);
@@ -2943,12 +2963,14 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   const pockets = print ? undefined
     : garment.pockets?.patrol ? patrolTexture(garment.pockets, mesh, source, size)
     : garment.pockets ? pocketTexture(garment.pockets, garment.plan.units === 'cm', mesh, source, size, !!flaps) : undefined;
-  const surface = { ...result, buckles, pockets, flaps: flaps?.(result.positions), draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
+  const backDetails = !hidden.has('back') && !print
+    ? greatcoatBackDetails(garment.key, mesh, garment.waist!, clothUV.point, colours) : undefined;
+  const surface = { ...result, buckles, pockets, backDetails: backDetails?.(result.positions), flaps: flaps?.(result.positions), draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
   if (mesh.fallBelowKnee && surface.lip) bandEdges(garment.plan, mesh, source, surface.lip);
   const deform = [];
   if ('deform' in fronts) deform.push(fronts.deform);
   if (result !== fronts && 'deform' in result) deform.push(result.deform);
-  if (!frozen) drawingCache = { thickness, fabric, show, surface, deform, flaps, ...(cuffs && { attached: cuffs.attached }) };
+  if (!frozen) drawingCache = { thickness, fabric, show, surface, deform, flaps, backDetails, ...(cuffs && { attached: cuffs.attached }) };
   return surface;
 }
 
@@ -3657,11 +3679,7 @@ canvas.addEventListener('pointerup', ev => {
   if (hit === null) return;
   const id = hit.surface === liveButtons ? fastening.buttonAt(hit.vertex)
     : hit.surface === liveSurface && hit.pattern ? fastening.holeAt(...hit.pattern) : -1;
-  if (id >= 0) {
-    const closed = [...fastening.closed];
-    closed[id] = !closed[id];
-    changeButtons(closed.map(Number).join(''));
-  }
+  if (id >= 0) changeButtons(fastening.toggle(id));
 });
 canvas.addEventListener(
   'wheel',

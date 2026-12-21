@@ -15,8 +15,14 @@ const mix = (a: V, b: V, t: number) => add(a, mul(sub(b, a), t));
 const mm = 25.4;
 
 // Allow for the turn beyond the felt, in inches along the flat edge.
-// Both the topcloth springs and rendered rim use this same allowance.
-export const turnAllowance = (run: number) => (1.5 + 1.6 * Math.exp(-(((run - 3) / 1.25) ** 2))) / mm;
+// The springs account for this extra cloth while the rendered edges stay flush.
+export function turnAllowance(run: number, sewnRevers = false) {
+  const back = Math.exp(-(((run - 3) / 1.25) ** 2));
+  // With a sewn gorge the topcloth turns furthest beyond the felt
+  // around the shoulder, not at the back of the neck.
+  const shoulder = Math.exp(-(((run - 5.6) / 1.45) ** 2));
+  return (1.5 + (sewnRevers ? back + 4 * shoulder : 4 * back)) / mm;
+}
 
 function segment(p: V, a: V, b: V) {
   const d = sub(b, a);
@@ -141,7 +147,10 @@ export function collarPattern(mesh: DrapeMesh, layer: Int8Array, top: Facing & {
     if (!(station > 0 && edge.at(-1)! > 0)) return;
     sides.push({ hem, roll, along, edge, station, stand: length(sub(flat[roll[at]!]!, flat[match]!)) * mm, panel });
   }
-  return { sides, flat, locked, vertices, springs, centre };
+  // A dart divides the mess revers into two gorge runs. The fall is
+  // sewn all the way to the notch, so it cannot flare like a free end.
+  const sewnRevers = !!top.sewnRevers;
+  return { sides, flat, locked, vertices, springs, centre, sewnRevers };
 }
 
 type Pattern = NonNullable<ReturnType<typeof collarPattern>>;
@@ -193,16 +202,56 @@ function proposals(pattern: Pattern, xyz: V[], gaps: number[][]): Shape[] {
   const flare = clamp((Math.max(...gaps.flatMap(h => h.slice(220, 300))) - peak) / 3);
   const rear = clamp(gaps.flatMap(h => h.slice(40, 100)).reduce((a, b) => a + b, 0) / 120 - .8, 0, 4);
   const spread = clamp(stand / 32, .95, 1.18) + .08 * Math.abs(station - lift) + .16 * flare;
-  return ([[1, 1, 0], [1.12, 1.18, .08], [.9, .9, .16], [1.08, .92, -.16]] as const).map(([size, press, shift]) => ({
+  const shapes = ([[1, 1, 0], [1.12, 1.18, .08], [.9, .9, .16], [1.08, .92, -.16]] as const).map(([size, press, shift]) => ({
     width: width * size, turn: turn * press, centre: centre + shift, spread,
     front: 2 - 3 * flare, rear: rear + flare, spring: (-6 + 11 * flare) * Math.PI / 180, lapel: 8 * flare * Math.PI / 180,
   }));
+  if (!pattern.sewnRevers) return shapes;
+  // Carry the inward press through the shoulder towards the sewn notch.
+  // Try a shorter front and less shoulder fullness before accepting lift.
+  return shapes.map(shape => ({
+    ...shape, width: shape.width * .3, turn: shape.turn * .65,
+    front: -7, rear, spring: -18 * Math.PI / 180, lapel: -24 * Math.PI / 180,
+  }));
+}
+
+// Press out short waves in the fall without flattening its roll. Mean
+// value weights reproduce a flat panel even on an uneven triangulation.
+function pressStencils(mesh: DrapeMesh, pattern: Pattern, free: Set<number>) {
+  const { flat, sides } = pattern;
+  const boundary = new Set(sides.flatMap(s => s.hem));
+  for (const pair of pattern.centre.pairs) for (const v of pair) boundary.add(v);
+  const rings = new Map<number, Map<number, number>>();
+  for (let i = 0; i < mesh.faces.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const v = mesh.faces[i + j]!;
+      if (!free.has(v) || boundary.has(v)) continue;
+      const a = mesh.faces[i + (j + 1) % 3]!, b = mesh.faces[i + (j + 2) % 3]!;
+      const p = sub(flat[a]!, flat[v]!), q = sub(flat[b]!, flat[v]!);
+      const w = length(cross(p, q)) / Math.max(1e-9, length(p) * length(q) + dot(p, q));
+      const ring = rings.get(v) ?? new Map<number, number>();
+      ring.set(a, (ring.get(a) ?? 0) + w / Math.max(1e-9, length(p)));
+      ring.set(b, (ring.get(b) ?? 0) + w / Math.max(1e-9, length(q)));
+      rings.set(v, ring);
+    }
+  }
+  for (const { hem, edge } of sides) {
+    for (let i = 1; i + 1 < hem.length; i++) {
+      const a = hem[i - 1]!, v = hem[i]!, b = hem[i + 1]!;
+      if (edge[i]! <= 4 || !free.has(v) || dot(unit(sub(flat[v]!, flat[a]!)), unit(sub(flat[b]!, flat[v]!))) < .93) continue;
+      rings.set(v, new Map([[a, edge[i + 1]! - edge[i]!], [b, edge[i]! - edge[i - 1]!]]));
+    }
+  }
+  return [...rings].map(([v, ring]) => {
+    const sum = [...ring.values()].reduce((a, b) => a + b, 0) || 1;
+    return { v, weights: [...ring].map(([a, w]) => ({ a, w: w / sum })) };
+  });
 }
 
 /** Finish the bias fall on a sewn coat, in mm. The coat, stand and roll
  * are the boundary of this local solve. All motion is relative to them.
  * Positions supplied by Newton and the book pattern remain immutable. */
-export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, pose: Float32Array) {
+export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, pose: Float32Array, finish = true) {
   const { flat, sides, locked, vertices, springs, centre } = pattern;
   const xyz = Array.from(mesh.panelOf, (_, v): V => [pose[3 * v]! * 1000, pose[3 * v + 1]! * 1000, pose[3 * v + 2]! * 1000]);
   const heights = vertices.map(v => xyz[v]![1]);
@@ -217,12 +266,16 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
     return Math.max(0, surface(p).distance - .55);
   }));
   function score(h: number[][]) {
-    const shoulder = h.flatMap(row => row.slice(100, 201));
+    const shoulder = h.flatMap(row => row.slice(100, pattern.sewnRevers ? undefined : 201));
     return shoulder.reduce((a, b) => a + b, 0) / shoulder.length + .5 * Math.max(...shoulder)
       + .12 * Math.max(...h.flatMap(row => row.slice(220)))
       + .08 * h.flatMap(row => row.slice(0, 100)).reduce((a, b) => a + b, 0) / 200;
   }
   const original = gaps(xyz);
+  // Improvements at the shoulder must not hide a larger bubble on
+  // the approach to a stitched gorge. Check the final press as well.
+  const frontPeak = (h: number[][]) => Math.max(...h.flatMap(row => row.slice(201)));
+  const limit = pattern.sewnRevers ? frontPeak(original) : Infinity;
   const field = sides.flatMap(({ panel, roll, along, hem, edge }, hand) => {
     const paper = banana(along.at(-1)!);
     return vertices.filter(v => mesh.panelOf[v] === panel).map(v => {
@@ -238,7 +291,7 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
       const raw = sub(vec, mul(tangent, dot(vec, tangent)));
       const direction = unit(sub(flat[v]!, mix(flat[a]!, flat[b]!, u)));
       const across = best * Math.sign(layer[v]!);
-      const turn = hem.includes(v) ? turnAllowance(edge[hem.indexOf(v)]!) : 0;
+      const turn = hem.includes(v) ? turnAllowance(edge[hem.indexOf(v)]!, pattern.sewnRevers) : 0;
       return { v, s, raw, tangent, direction, hand, across, paper, uv: paper(s, across + turn) };
     });
   });
@@ -273,15 +326,20 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
       return [{ a, b, t, left, right, point, normal: unit(sub(p, point)) }];
     });
   }));
+
   function relax(shape: Shape) {
     const rest = xyz.slice(), cut = mesh.rest.slice();
     let width = 0;
     for (const { v, s, raw, tangent, direction, hand, across } of field) {
       if (!free.has(v) || length(raw) < 1e-6) continue;
       const zone = (at: number, span: number) => Math.exp(-(((s - at) / span) ** 2));
-      const w = zone(shape.centre, shape.spread), head = zone(3.95, 1.06);
-      const amount = (shape.width * w + shape.front * head + shape.rear * zone(1.68, .67)) * clamp(across / 1.74);
-      const angle = (shape.turn * w + shape.spring * head + shape.lapel * zone(4.58, .55)) * (hand ? -1 : 1);
+      const w = zone(shape.centre, shape.spread), head = pattern.sewnRevers ? zone(4.25, 1.25) : zone(3.95, 1.06);
+      const notch = pattern.sewnRevers ? zone(5.95, 1.25) : zone(4.58, .55);
+      // One continuous correction across CB avoids two lobes either
+      // side of the seam when the lapel holds the front of the fall.
+      const back = pattern.sewnRevers ? zone(0, 1.9) : zone(1.68, .67);
+      const amount = (shape.width * w + shape.front * head + shape.rear * back) * clamp(across / 1.74);
+      const angle = (shape.turn * w + shape.spring * head + shape.lapel * notch) * (hand ? -1 : 1);
       const rotated = add(mul(raw, Math.cos(angle)), mul(cross(tangent, raw), Math.sin(angle)));
       rest[v] = add(xyz[v]!, sub(mul(rotated, 1 + amount / length(raw)), raw));
       cut[2 * v] = flat[v]![0] + amount * direction[0] / mm;
@@ -346,7 +404,75 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
     }
     if (!valid) continue;
     const h = gaps(result.x), cost = score(h);
-    if (cost < best.score) best = { ...result, score: cost, gaps: h };
+    if (cost < best.score && (!pattern.sewnRevers || frontPeak(h) <= limit)) best = { ...result, score: cost, gaps: h };
+  }
+  // Finish the free fall only. The shoulder section of its edge has
+  // already settled. Keep it, the paired centre, roll and gorge intact.
+  const press = finish && centre.a === 'collar' && centre.join === 'centreBackSeam'
+    ? pressStencils(mesh, pattern, free) : [];
+  const start = best.x;
+  const pressed = start.slice();
+  const normals = new Map<number, V>();
+  for (const { v, tangent, raw, hand } of field) normals.set(v, mul(unit(cross(tangent, raw)), hand ? -1 : 1));
+  for (let iter = 0; iter < 28; iter++) {
+    for (const { v, weights } of press) {
+      let avg: V = [0, 0, 0];
+      for (const { a, w } of weights) avg = add(avg, mul(pressed[a]!, w));
+      const n = normals.get(v)!;
+      const step = sub(mix(pressed[v]!, avg, weights.length === 2 ? .55 : .25), start[v]!);
+      // A short sideways limit traps the inward bend below the shoulder.
+      // Allow up to 12 mm of glide with 15 mm total travel per point.
+      // Allow for the rounded turn of the two layers. The allowance is
+      // zero at the fold and tapers away over the first 1.3 inches.
+      const { across: d, s } = byId.get(v)!;
+      const allowance = (3.5 + 1.5 * clamp((4 - s) / 1.5)) * Math.sin(Math.PI * clamp(d / 1.3));
+      let out = Math.max(allowance, dot(step, n));
+      if (pattern.sewnRevers) {
+        // Keep the rounded roll at the nape and lapel. Through the
+        // shoulder press out the surplus crown, fading to zero stroke
+        // at both edges. All dimensions are relative to the cloth.
+        const keep = Math.max(clamp((3.5 - s) / 1.5), clamp((s - 5.3) / .9));
+        const crown = Math.exp(-(((s - 4.4) / 1.35) ** 2)) * Math.sin(Math.PI * clamp(d / 1.85));
+        out = dot(step, n) + keep * Math.max(0, allowance - dot(step, n)) - .45 * crown;
+      }
+      const side = sub(step, mul(n, dot(step, n)));
+      const delta = add(mul(n, out), mul(side, Math.min(1, 12 / Math.max(length(side), 1e-6))));
+      const candidate = add(start[v]!, mul(delta, Math.min(1, 15 / Math.max(length(delta), 1e-6))));
+      const plane = planes.get(v);
+      // Slide along the coat when a stroke would cross it. Discarding
+      // the whole stroke here leaves a kink where the fall meets the lapel.
+      if (!plane) { pressed[v] = candidate; continue; }
+      const floor = Math.min(.55, dot(sub(start[v]!, plane.point), plane.normal));
+      const push = Math.max(0, floor - dot(sub(candidate, plane.point), plane.normal));
+      pressed[v] = add(candidate, mul(plane.normal, push));
+    }
+  }
+  // Recheck adjacent triangles after each rollback. Each rejected
+  // vertex returns to its settled position at most once.
+  const triangles = [];
+  for (let i = 0; i < mesh.faces.length; i += 3) {
+    const a = mesh.faces[i]!, b = mesh.faces[i + 1]!, c = mesh.faces[i + 2]!;
+    if (!free.has(a) && !free.has(b) && !free.has(c)) continue;
+    const normal = (x: V[]) => cross(sub(x[b]!, x[a]!), sub(x[c]!, x[a]!));
+    triangles.push({ a, b, c, normal, n: normal(start) });
+  }
+  let changed;
+  do {
+    changed = false;
+    for (const { a, b, c, normal, n } of triangles) {
+      if (pressed[a] === start[a] && pressed[b] === start[b] && pressed[c] === start[c]) continue;
+      if (dot(normal(pressed), n) < .1 * dot(n, n) || dot(normal(pressed), normal(xyz)) <= 0) {
+        pressed[a] = start[a]!; pressed[b] = start[b]!; pressed[c] = start[c]!;
+        changed = true;
+      }
+    }
+  } while (changed);
+  if (press.length) {
+    const finished = gaps(pressed);
+    if (!pattern.sewnRevers || frontPeak(finished) <= limit) {
+      best.x = pressed;
+      best.gaps = finished;
+    }
   }
   const positions = pose.slice();
   for (const v of free) positions.set(mul(best.x[v]!, .001), 3 * v);

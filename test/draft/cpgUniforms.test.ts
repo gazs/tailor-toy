@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { flipPoint } from '../../src/draft/pieces';
+import { uniform } from '../../src/draft/cpg/uniforms/uniform';
 import { CPG_UNIFORMS } from '../../src/draft/cpg/uniforms';
 import { edges, signedArea } from '../../src/geom/path';
 import { segmentIntersect } from '../../src/geom/intersect';
@@ -88,15 +90,16 @@ it('includes the attachment pieces from 55 and half-belt from 57', () => {
 for (const mod of CPG_UNIFORMS) {
   it(mod.name + ' rounds the front neck off the shoulder and into the gorge', () => {
     const fore = mod.draft(mod.exampleMeasures).pieces.find((piece) => piece.label === 'forepart')!.path;
-    const start = fore.segments[3]!.to;
-    const neck = fore.segments[4]!;
+    const n = Number(mod.source.at.match(/\d+/)![0]);
+    const { armEnd } = uniform(n, mod.exampleMeasures);
+    const start = fore.segments[armEnd]!.to;
+    const neck = fore.segments[armEnd + 1]!;
     if (neck.kind !== 'cubic') throw Error('Missing front neck curve');
     expect(neck.c1.y).toBeGreaterThan(start.y);
     expect(neck.c1.x).toBeGreaterThan(start.x);
     expect(neck.c2.x).toBeLessThan(neck.to.x);
-    const n = Number(mod.source.at.match(/\d+/)![0]);
     if ([45, 46, 48, 50, 51, 54].includes(n)) {
-      const end = fore.segments[5]!.to;
+      const end = fore.segments[armEnd + 2]!.to;
       expect((neck.to.x - neck.c2.x) * (end.y - neck.to.y)).toBeCloseTo(
         (neck.to.y - neck.c2.y) * (end.x - neck.to.x),
         7,
@@ -106,5 +109,201 @@ for (const mod of CPG_UNIFORMS) {
 }
 it('walks the sloping 27–28 on the RAF greatcoat', () => {
   const { get } = example('raf-greatcoat');
-  expect(dist(get(27), get(28))).toBeCloseTo(dist(get(20), get(27)) - 0.375, 7);
+  expect(dist(get(27), get(28))).toBeCloseTo(dist(get(20), get(27)) + 0.125, 7);
+});
+
+it.each([30, 34, 36, 38, 42, 46, 50])('walks Diagram 48 through the break, darts and seam head at chest %i', (chest) => {
+  const { table, darts, pieces, buttons, armEnd } = uniform(48, { chest, waist: chest - 3, naturalWaist: 16.75 });
+  const at = (n: string | number) => table.find(t => t.id === String(n))!.at;
+  const front = pieces.find(p => p.label === 'forepart')!.path;
+  const side = pieces.find(p => p.label === 'sidebody')!.path;
+  expect(at(11).x - at(1).x).toBeCloseTo(chest / 2 + 3.25);
+  expect(at(44).x - at(12).x).toBeCloseTo(0.5);
+  expect(at(44).y).toBeGreaterThan(at(12).y);
+  expect(at(13).x - at(45).x).toBeCloseTo(0.75);
+  expect(at(45).y).toBe(at(13).y);
+  expect(front.segments[armEnd]!.kind).toBe('cubic');
+  expect(front.segments[armEnd + 3]!.to.x).toBeGreaterThan(at(44).x);
+  expect(front.segments[armEnd + 4]!.to).toEqual(flipPoint(at(44)));
+  expect(front.segments[armEnd + 5]!.to).toEqual(flipPoint(at(45)));
+  expect(front.start.x).toBeGreaterThan(at(26).x);
+  expect(side.segments[1]!.to.x).toBeLessThan(at(26).x);
+  expect(side.segments[2]!.to).toEqual(flipPoint(at(26)));
+  expect(at(35).x - at(34).x).toBeCloseTo((at(12).x - at('B').x) * 2 / 3);
+  expect(at(37).x).toBeLessThan(at(35).x);
+  const lens = darts.find(d => d.kind === 'front')!;
+  expect(lens.belly).toEqual(at(38));
+  expect(lens.belly.y).toBe(at(12).y);
+  expect(lens.width).toBeCloseTo(at(12).x - at('C').x);
+  expect(lens.tipUp.x).toBeGreaterThan(lens.belly.x);
+  expect(lens.tipDown.x).toBeLessThan(lens.belly.x);
+  expect(lens.tipDown.y).toBeLessThan(lens.belly.y);
+  const neck = darts.find(d => d.kind === 'gorge')!;
+  expect(neck.tipDown.x).toBeLessThan(at(42).x);
+  expect(buttons).toHaveLength(3);
+  expect(buttons[0]!.x).toBeGreaterThan(at(38).x);
+  expect(buttons[2]!.x).toBeLessThan(at(45).x);
+});
+
+it('locates the lowered RAF scye, balance marks, pleats and pocket dart from Diagram 56', () => {
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-raf-greatcoat')!;
+  const { get } = example('raf-greatcoat');
+  const { darts, rows, annotations, buttons } = uniform(56, mod.exampleMeasures);
+  expect(get('M').x - get('B').x).toBeCloseTo(.75);
+  expect(get('B').y - get('M').y).toBeCloseTo(.625);
+  expect(get('front pitch').y).toBeCloseTo(get(16).y);
+  expect(get('front pitch').x).toBeGreaterThan(get('M').x);
+  expect(get('10').y - get('front scye').y).toBeCloseTo(.375);
+  expect(get('front scye').x).toBeCloseTo(get('10').x);
+  expect(get(9).y - get('balance mark (back)').y).toBeCloseTo(3);
+  expect(get('balance mark (back)').x - get('balance mark (forepart)').x).toBeCloseTo(.25);
+  const under = darts.find(d => d.kind === 'underarm')!;
+  expect(under.tipUp).toEqual(get('M'));
+  expect(under.tipDown).toEqual(get('H'));
+  expect(under.tipDown.x).toBeGreaterThan(under.tipUp.x);
+  const a = get('pocket back'), b = get('pocket front');
+  expect(dist(a, get('H')) + dist(b, get('H'))).toBeCloseTo(dist(a, b));
+  expect(get(19).y - get('break').y).toBeCloseTo(1.625);
+  expect(rows).toHaveLength(4);
+  expect(buttons).toHaveLength(6);
+  expect(annotations.filter(q => q.kind === 'guide' && q.role === 'fold').length).toBeGreaterThanOrEqual(10);
+});
+
+it.each(['army', 'naval', 'raf'])('draws 40-ligne front buttons on the %s greatcoat', name => {
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-' + name + '-greatcoat')!;
+  const buttons = mod.draft(mod.exampleMeasures).annotations!.filter(a => a.kind === 'button');
+  expect(buttons.length).toBeGreaterThan(0);
+  expect(buttons.every(b => b.diameter === 1)).toBe(true);
+});
+
+it.each([48, 49, 50, 52, 54])('joins the Diagram %i jacket round to the seam-head steps', (n) => {
+  const mod = CPG_UNIFORMS.find(m => Number(m.source.at.match(/\d+/)![0]) === n)!;
+  const { pieces, darts, armEnd, turnIndex } = uniform(n, mod.exampleMeasures);
+  const fore = pieces.find(piece => piece.label === 'forepart')!.path;
+  const step = n === 48 ? 0.3125 : 0.25;
+  expect(fore.start.x - fore.segments.at(-2)!.to.x).toBeCloseTo(step);
+  expect(fore.start.y).toBeCloseTo(fore.segments.at(-2)!.to.y);
+  expect(turnIndex).toBeGreaterThan(0);
+  expect(turnIndex).toBeLessThan(armEnd);
+  const dart = darts.find(d => d.kind === 'underarm');
+  if (n !== 48 && n !== 49) expect(fore.segments.slice(0, turnIndex).some(s => dist(s.to, flipPoint(dart!.tipUp)) < 1e-6)).toBe(true);
+});
+
+it.each([51, 53, 56])('walks Diagram %i through the dart head below the breast line', n => {
+  const mod = CPG_UNIFORMS.find(m => Number(m.source.at.match(/\d+/)![0]) === n)!;
+  const { pieces, table, darts } = uniform(n, mod.exampleMeasures);
+  const at = (id: string) => table.find(t => t.id === id)!.at;
+  const path = pieces.find(p => p.label === 'forepart')!.path;
+  const low = at(n === 51 ? '38' : n === 53 ? '39' : 'M');
+  expect(flipPoint(path.segments[0]!.to)).toEqual(low);
+  expect(dist(darts.find(d => d.kind === 'underarm')!.tipUp, low)).toBeLessThan(1e-7);
+  expect(at('1').y - low.y).toBeCloseTo(n === 51 ? 1 : 0.625);
+  expect(at('front pitch').y).toBeGreaterThan(low.y);
+  if (n === 51) {
+    expect(at('27').x - low.x).toBeCloseTo(2);
+    expect(at('29').y - at('28').y).toBeCloseTo(2.5);
+  }
+});
+
+it('balances the tapered Diagram 51 box pleat between 48 and the hem', () => {
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-naval-greatcoat')!;
+  const { pieces, table, annotations, darts } = uniform(51, mod.exampleMeasures);
+  const at = (n: number) => table.find(t => t.id === String(n))!.at;
+  expect(at(48).y).toBe(-1.5);
+  expect(at(49).y).toBe(at(48).y);
+  expect(at(48).x - at(49).x).toBe(3.5);
+  expect(at(4).x - at(50).x).toBe(6);
+  const folds = annotations.flatMap(q => q.kind === 'guide' && q.role === 'fold' ? [[q.a, q.b]] : []);
+  expect(folds).toContainEqual([flipPoint(at(48)), flipPoint(at(4))]);
+  expect(folds).toContainEqual([{ x: -1.75, y: 1.5 }, { x: -3, y: -at(4).y }]);
+  expect(darts.some(d => d.kind === 'back')).toBe(false);
+  expect(folds).toContainEqual([{ x: at(37).x, y: 12 }, { x: at(37).x, y: 22 }]);
+  expect(signedArea(pieces.find(p => p.label === 'half-belt')!.path)).toBeCloseTo(13.5 * 2.25);
+});
+
+it('places the Diagram 51 forepart darts, pocket and six opposed button rows', () => {
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-naval-greatcoat')!;
+  const { table, darts, buttons, rows } = uniform(51, mod.exampleMeasures);
+  const at = (id: string) => table.find(t => t.id === id)!.at;
+  const dart = darts.find(d => d.kind === 'underarm')!;
+  expect(dart.tipDown.x).toBeGreaterThan(dart.belly.x);
+  expect(dart.belly.x).toBeGreaterThan(dart.tipUp.x);
+  expect(dart.tipDown.y).toBe(at('pocket back').y);
+  expect(dart.tipDown.x).toBeGreaterThan(at('pocket back').x);
+  expect(dart.tipDown.x).toBeLessThan(at('pocket front').x);
+  const gorge = darts.find(d => d.kind === 'gorge')!;
+  expect(gorge.tipDown.x).toBe(at('42').x);
+  expect(gorge.tipDown.y).toBeLessThan(at('42').y);
+  expect(rows).toHaveLength(6);
+  for (const [i, eye] of rows.entries()) {
+    const button = buttons.find(b => Math.abs(b.y - eye.y) < 1e-6)!;
+    expect(eye.x + button.x).toBeCloseTo(2 * at('12').x);
+    expect(eye.y).toBeCloseTo(at('break').y + (2 - i) * 3.5);
+  }
+});
+
+it('cuts Diagram 49 through the hip overlaps and keeps both darts off the scye', () => {
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-patrol-jacket')!;
+  const { table, pieces, darts, patches } = uniform(49, mod.exampleMeasures);
+  const at = (id: string) => table.find(t => t.id === id)!.at;
+  for (const [label, id] of [['sidebody', '43'], ['sidebody', '44'], ['forepart', '42']] as const)
+    expect(pieces.find(p => p.label === label)!.path.segments.map(s => flipPoint(s.to))).toContainEqual(at(id));
+  expect(at('43').x - at('42').x).toBeCloseTo(1);
+  expect(at('35').x - at('44').x).toBeCloseTo(0.25);
+  for (const [edge, centre] of [['51','47'], ['50','14'], ['52','18']] as const)
+    expect(at(edge).x - at(centre).x).toBeCloseTo(1);
+  const neck = darts.find(d => d.kind === 'gorge')!;
+  expect(neck.width).toBe(0.5);
+  expect(neck.tipDown.y).toBe(patches!.breast[0]!.y);
+  const front = darts.find(d => d.kind === 'front')!;
+  expect(front.belly).toEqual(at('45'));
+  expect(front.tipUp.x).toBeLessThan(front.belly.x);
+  expect(front.tipDown.x).toBeGreaterThan(front.belly.x);
+  expect(front.width).toBe(0.75);
+  expect(front.tipUp.y).toBeLessThan(at('13').y);
+  expect(front.tipDown.y).toBeLessThan(patches!.hip[0]!.y);
+  const fore = pieces.find(p => p.label === 'forepart')!.path;
+  const edge = fore.segments.find(s => dist(s.to, flipPoint(at('50'))) < 1e-6);
+  expect(edge?.kind).toBe('cubic');
+  if (edge?.kind === 'cubic') expect(edge.c2.x).toBeCloseTo(at('50').x);
+  const { hip, hipFlap } = patches!;
+  expect(hip[1]!.y).toBeLessThan(hip[0]!.y);
+  expect(hipFlap.slice(0, 2)).toEqual(hip.slice(0, 2));
+  const slope = (i: number, j: number) => (hip[j]!.y - hip[i]!.y) / (hip[j]!.x - hip[i]!.x);
+  expect(slope(0, 1)).toBeCloseTo(slope(4, 3));
+});
+
+it.each([30, 38, 50])('cuts the clerical stand and walks both skirt edges at chest %i', chest => {
+  const { table, pieces, buttons } = uniform(47, {
+    chest, waist: chest - 3, seat: chest + 2, naturalWaist: 17, fullLength: 40.5,
+  });
+  const at = (id: number) => table.find(t => t.id === String(id))!.at;
+  const front = pieces.find(piece => piece.label === 'forepart')!.path;
+  const outline = front.segments.map(s => flipPoint(s.to));
+  const side = pieces.find(piece => piece.label === 'sidebody')!.path;
+  expect(side.segments[1]!.to.x).toBeCloseTo(at(30).x - 0.25);
+  expect(flipPoint(side.segments[2]!.to)).toEqual(at(30));
+  expect(flipPoint(front.segments.at(-2)!.to)).toEqual(at(30));
+  expect(front.start.x).toBeCloseTo(at(30).x + 0.25);
+  expect(dist(at(53), at(54))).toBeCloseTo(dist(at(19), at(53)));
+  expect(at(54).x).toBeGreaterThan(at(53).x);
+  const neck = front.segments.find(s => dist(s.to, flipPoint(at(55))) < 1e-7)!;
+  if (neck.kind !== 'cubic') throw Error('Missing 19–55 curve');
+  expect(neck.c2.y).toBeLessThan(neck.to.y - 0.3);
+  const skirt = pieces.find(piece => piece.label === 'skirt')!.path;
+  const back = pieces.find(piece => piece.label === 'back')!.path;
+  for (const i of [6, 7]) expect(back.segments[i]!.to.x).toBeCloseTo(at(34).x + 1);
+  for (const [i, id] of [[4, 47], [5, 46], [6, 38]] as const) {
+    expect(skirt.segments[i]!.to.x).toBeCloseTo(at(id).x - 1.5);
+    expect(skirt.segments[i]!.to.y).toBeCloseTo(-at(id).y);
+  }
+  for (const id of [55, 54, 56, 48, 49]) expect(outline).toContainEqual(at(id));
+  for (const [edge, centre] of [[56, 54], [48, 14], [49, 17]] as const)
+    expect(at(edge).x - at(centre).x).toBeCloseTo(1.25);
+  expect(buttons[0]!.y).toBeCloseTo(at(54).y - 1);
+  expect(buttons.at(-1)).toEqual(at(15));
+  for (const [start, hip, hem] of [[38, 45, 47], [49, 51, 52]] as const) {
+    expect(dist(at(start), at(hem))).toBeCloseTo(dist(at(3), at(4)) + 0.5, 7);
+    expect(dist(at(start), at(hip)) + dist(at(hip), at(hem))).toBeCloseTo(dist(at(start), at(hem)), 7);
+  }
 });

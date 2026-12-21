@@ -215,7 +215,7 @@ console.log('  is why: "slanting side pockets, with flaps".\n');
 console.log(`     mouth length              ${formatInches(dist(mouth.back, mouth.front)).padStart(9)}   (the tailor's 6 1/2in standard; the plate draws 6.37in)`);
 console.log(`     rise, back end to front   ${formatInches(mouth.front.y - mouth.back.y).padStart(9)}   0.257in per inch, measured`);
 console.log('\n  The darts. The under-arm one is the book\'s: "terminated 2in below the chest line",');
-console.log('  dying on the mouth. The front one is closed at both ends, as the plate draws it:\n');
+console.log('  dying on the mouth. The front dart through 39 also ends on the mouth:\n');
 console.log(`     under-arm dart, width     ${formatInches(underArmDart(points).width).padStart(9)}   (E to 30 — see the waist section)`);
 console.log(`     front dart, width         ${formatInches(dart.width).padStart(9)}   from ${formatInches(p('1').y - dart.tipUp.y)} below the chest line`);
 console.log(`                                             to ${formatInches(p('2').y - dart.tipDown.y)} below the waist line`);

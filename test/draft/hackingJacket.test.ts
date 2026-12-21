@@ -162,13 +162,23 @@ describe('the front', () => {
     expect(mouth.front.y).toBeGreaterThan(mouth.back.y);
   });
 
-  it('starts the under-arm dart 2in below the chest line and closes the front dart inside the piece', () => {
-    expect(hacking['1'].y - underArmDart(hacking).tipUp.y).toBeCloseTo(2, 10);
+  it('places 39 on the Diagram 19 waist mark and ends both darts on the sloped pocket', () => {
+    expect(hacking['39'].x).toBeCloseTo(15.125, 6);
+    expect(hacking['39'].y).toBe(hacking['2'].y);
     const front = frontDart(hacking);
-    // Both ends above the pocket mouth's height, unlike the lounge's, which dies on it.
-    expect(front.tipDown.y).toBeGreaterThan(hacking['37'].y);
-    expect(front.tipUp.y).toBeGreaterThan(front.belly.y);
-    expect(front.tipDown.y).toBeLessThan(front.belly.y);
+    expect(front.belly).toEqual(hacking['39']);
+    expect(front.width).toBe(0.5);
+    expect(front.tipUp.x).toBe(front.belly.x);
+    expect(front.tipDown.x).toBe(front.belly.x);
+    expect(hacking['1'].y - front.tipUp.y).toBeCloseTo(4.25, 10);
+    expect(hacking['1'].y - underArmDart(hacking).tipUp.y).toBeCloseTo(2, 10);
+    const { back, front: end } = pocketMouth(hacking);
+    for (const { tipDown } of [front, underArmDart(hacking)]) {
+      const t = (tipDown.x - back.x) / (end.x - back.x);
+      expect(t).toBeGreaterThan(0);
+      expect(t).toBeLessThan(1);
+      expect(tipDown.y).toBeCloseTo(back.y + t * (end.y - back.y), 10);
+    }
   });
 
   it('rounds the lapel edge as this plate draws it, not as the lounge does', () => {

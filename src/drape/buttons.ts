@@ -1,3 +1,4 @@
+import { greatcoatBelt } from '../draft/cpg/uniforms/backPleat';
 import { unmirrored } from '../draft/sewingPlan';
 import { BUTTON_DIAMETER } from '../draft/mtoc/loungeJacket';
 import { CM_PER_IN } from '../units';
@@ -16,10 +17,10 @@ export type ButtonChoice = keyof typeof BUTTONS | 'auto' | 'none';
 
 export function defaultButtons(key: string, fabric: string): keyof typeof BUTTONS {
   if (key === 'muller-basic-shirt') return 'ivory';
-  if (key === 'mtoc2-no1-dress-jacket') return 'brass';
+  if (key === 'mtoc2-no1-dress-jacket' || key === 'cpg-raf-greatcoat') return 'brass';
   if (key === 'mtoc-evening-dress-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
   if (key.includes('blazer')) return 'brass';
-  return fabric === 'flannel' ? 'brown' : 'black';
+  return fabric === 'flannel' || fabric === 'camel' ? 'brown' : 'black';
 }
 
 export function buttonFabric(key: string, cloth: string, fabric: Fabric | undefined, choice: Exclude<ButtonChoice, 'none'>): Fabric {
@@ -84,6 +85,14 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     const bit = state.length === 1 ? state : state[i];
     return bit === undefined ? i < original : bit === '1';
   });
+  // The jigger is the reverse of a working tie across the same row.
+  // Keep its saved slot, but operate both ends from the visible button.
+  // Multi-row overcoats can undo one row while keeping the inside tied.
+  const reflected = (a: number, b: number) => m.panelOf[a] === front && m.panelOf[b] === mirror &&
+    Math.hypot(rest[2*a]! + rest[2*b]!, rest[2*a+1]! - rest[2*b+1]!) < 1e-4;
+  const linked = original === 2 && working.includes(0) && !working.includes(1) &&
+    reflected(pairs[0]![0], pairs[1]![1]) && reflected(pairs[1]![0], pairs[0]![1]);
+  if (linked) closed[1] = closed[0]!;
   const buttons = marks.map(({ x, y, mirrored }, index) => {
     const id = working[index]!;
     if (id < 0) return [mirrored ? mirror : front, mirrored ? -x : x, y] as const;
@@ -98,6 +107,13 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     const seam = m.seams.find(s => s.a === 'back' + suffix && s.b === 'skirt' + suffix);
     const v = seam?.pairs[0]?.[0];
     if (v !== undefined) backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.25 : -0.25), rest[2*v+1]!]);
+  }
+  const belt = greatcoatBelt(g.key);
+  if (belt) {
+    for (const hand of [1, -1]) {
+      const panel = m.panels.indexOf(hand === 1 ? 'back' : 'back mirrored');
+      backMarks.push([panel, hand * belt.button, g.waist!]);
+    }
   }
   const pocket = g.pockets?.patrol?.button;
   const pocketMarks: (readonly [number, number, number])[] = pocket
@@ -125,6 +141,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     }
   }
   const anchors = [...buttons, ...backMarks, ...pocketMarks, ...sleeveMarks].flatMap(([panel, x, y], index) => {
+    if (g.buttonMarks?.[index]?.holeOnly) return [];
     for (let i = 0; i < faces.length; i += 3) {
       const a = faces[i]!, b = faces[i + 1]!, c = faces[i + 2]!;
       if (m.panelOf[a] !== panel) continue;
@@ -138,7 +155,9 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     }
     return [];
   });
-  const radius = g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN : g.key.includes('waistcoat') ? 0.27 : g.key.includes('overcoat') ? 0.5 : BUTTON_DIAMETER / 2;
+  const radius = g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN
+    : g.key.includes('waistcoat') ? 0.27 : (g.frontButtonDiameter ?? BUTTON_DIAMETER) / 2;
+  const slitLength = g.frontButtonDiameter ? g.frontButtonDiameter + 0.125 : 0.82;
   // The solver leaves only a cloth thickness between fronts. Give the
   // undone button the depth of the underlap so the outer front can cover
   // any part of it. Clip the patch to a circle in the button shader.
@@ -164,6 +183,12 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   return {
     piece,
     closed,
+    toggle(id: number) {
+      const next = [...closed];
+      next[id] = !closed[id];
+      if (linked && id === 0) next[1] = next[0]!;
+      return next.map(Number).join('');
+    },
     ties: pairs.filter((_, i) => closed[i]),
     buttonAt(vertex: number) {
       for (let i = starts.length - 1; i >= 0; i--) {
@@ -174,7 +199,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     holeAt(x: number, y: number) {
       return holePairs.find((id, i) => {
         const dx = x - holes[2*i]!;
-        return id >= 0 && Math.hypot(dx - Math.max(-0.82, Math.min(0, dx)), y - holes[2*i+1]!) <= 0.2;
+        return id >= 0 && Math.hypot(dx - Math.max(-slitLength, Math.min(0, dx)), y - holes[2*i+1]!) <= 0.2;
       }) ?? -1;
     },
     count: anchors.filter(a => a.closure).length,
@@ -186,7 +211,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
       source.forEach((v, i) => {
         if (m.panelOf[v] === front) pattern.set([rest[2 * v]!, rest[2 * v + 1]!, 1], 3 * i);
       });
-      return { pattern, centres: Float32Array.from(holes) };
+      return { pattern, centres: Float32Array.from(holes), slitLength };
     },
     surface(p: Float32Array, hidden?: ReadonlySet<string>): Surface {
       const visible = hidden?.size ? anchors.filter(a => !hidden.has(unmirrored(m.panels[a.panel]!))) : anchors;
@@ -234,7 +259,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
             const x = r * Math.cos(phi), y = r * Math.sin(phi);
             for (let k = 0; k < 3; k++) {
               const centre = p[3 * a + k]! + u * ab[k]! + v * ac[k]!;
-              positions.push(centre + buttonRadius * (x * right[k]! + y * up[k]! + (h + 0.07) * n[k]!));
+              positions.push(centre + (belt && m.panels[anchor.panel]!.startsWith('back') ? 0.18 * n[k]! : 0)
+                + buttonRadius * (x * right[k]! + y * up[k]! + (h + 0.07) * n[k]!));
             }
             if (!geometry) flat.push(x, y);
             const s = first + i, t = first + (i + 1) % segments;

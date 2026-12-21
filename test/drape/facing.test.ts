@@ -3,12 +3,12 @@ import { apply, reflectAcross } from '../../src/geom/mat';
 import { CM_PER_IN } from '../../src/units';
 import { jacketLayers } from '../../src/drape/dress';
 import { collarFallStrips } from '../../src/drape/interlining';
-import { cutFacings, cutTopcollar, withFacing } from '../../src/drape/facing';
+import { cutFacings, cutTopcollar, shawlFacing, withFacing } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
-import { buildMesh } from '../../src/drape/mesh';
+import { buildMesh, gorgeDarts } from '../../src/drape/mesh';
 import { clothLayout } from '../../src/drape/onTheCloth';
 
-it.each(['cpg-hacking-jacket', 'cpg-morning-coat', 'cpg-db-roll-collar-tuxedo', 'first-course-lounge-jacket', 'vincent-lounge-jacket', 'muller-basic-jacket', 'cpg18-sb-jacket', 'mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
+it.each(['cpg-mess-jacket', 'cpg-hacking-jacket', 'cpg-morning-coat', 'cpg-db-roll-collar-tuxedo', 'first-course-lounge-jacket', 'vincent-lounge-jacket', 'muller-basic-jacket', 'cpg18-sb-jacket', 'mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
   '%s cuts each facing along the curved edge and matches the front at chest level',
   (key) => {
     const g = drapeGarment(key);
@@ -96,4 +96,93 @@ it('rounds both collar edges through the original stitches and updates the rim w
   rounded.deform(rounded.positions);
   const rebuilt = withFacing({ ...shell, positions: bent }, { ...top, fallEdges }, [1,1,1], true);
   expect(rounded.positions.every((x, i) => x === rebuilt.positions[i])).toBe(true);
+});
+
+it.each([
+  'cpg-hunt-tail-coat', 'cpg-hunt-frock-coat', 'cpg-naval-reefer-jacket',
+  'cpg-raf-service-jacket', 'cpg-naval-greatcoat', 'cpg-army-greatcoat', 'cpg-raf-greatcoat',
+  'cpg-block-overcoat', 'cpg-db-chesterfield', 'cpg-corpulent-chesterfield',
+  'cpg-db-ulster', 'cpg-guards-coat', 'cpg-split-sac-overcoat',
+  'cpg-overcoat-sleeve', 'cpg-split-sleeve',
+])('%s faces both turned fronts through to the lapel points', key => {
+  const g = drapeGarment(key);
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+  const cut = g.facing!;
+  expect(cut.piece).toBe('forepart');
+  const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
+  const f = cutFacings(m, cut, jacketLayers(m).rollAngle!, layout.point);
+  expect(f.flat.every(Number.isFinite)).toBe(true);
+  expect(new Set(f.facingId)).toEqual(new Set([1, 2]));
+  for (const sign of [1, -1]) {
+    const label = sign === 1 ? 'forepart' : 'forepart mirrored';
+    const panel = m.panels.indexOf(label);
+    const rim = f.rim.map(([i]) => f.source[i]!).filter(v => m.panelOf[v] === panel);
+    // The nearest shell vertex to the break may be below the turn.
+    // Follow the actual fold and require coverage at its first interior stitch.
+    const fold = m.foldEdges.filter(([a]) => m.panelOf[a] === panel);
+    expect(fold.length).toBeGreaterThan(1);
+    expect(rim).toContain(fold[0]![1]);
+    const distance = (v: number) => Math.hypot(m.rest[2*v]! - sign * cut.point.x, m.rest[2*v+1]! - cut.point.y);
+    const nearest = m.panelOf.reduce((d, id, v) => id === panel ? Math.min(d, distance(v)) : d, Infinity);
+    expect(Math.min(...rim.map(distance))).toBeCloseTo(nearest, 5);
+  }
+}, 20000);
+
+it.each(['mtoc-dinner-jacket', 'mtoc-db-dinner-jacket'])('%s faces both sides of the sewn dart across the roll', key => {
+  const g = drapeGarment(key);
+  const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const roll = jacketLayers(m).rollAngle!;
+  const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
+  const facing = cutFacings(m, g.facing!, roll, layout.point);
+  const darts = gorgeDarts(m);
+  expect(darts).toHaveLength(2);
+  for (const { pairs } of darts) {
+    const crossing = pairs.findIndex(([v], i) => i > 0 && !!roll[v] !== !!roll[pairs[i - 1]![0]]);
+    expect(crossing).toBeGreaterThan(0);
+    const stitches = new Set(pairs.slice(crossing - 1, crossing + 1).flat());
+    for (let i = 0; i < m.faces.length; i += 3) {
+      if (m.faces.subarray(i, i + 3).some(v => stitches.has(v))) expect(facing.shellFaces[i / 3]).toBe(1);
+    }
+  }
+});
+
+it.each([0.5, 0.75, 'comparison'] as const)('cuts an uninterrupted shawl facing over the closed dart at %s spacing', spacing => {
+  const g = drapeGarment('mtoc-shawl-dinner-jacket');
+  const m = buildMesh(g.plan, g.creases, spacing, g.folds, g.pleatFolds, g.fine);
+  const { rollAngle, faced } = jacketLayers(m);
+  const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
+  const top = cutTopcollar(m, faced!, layout.uv)!;
+  const lapel = cutFacings(m, g.facing!, rollAngle!, layout.point);
+  // The whole shawl follows the facing grain, independent of the
+  // stripe match applied to a separate topcollar at the back neck.
+  top.flat.fill(NaN);
+  const cloth = shawlFacing(m, top, lapel);
+  const pose = new Float32Array(3 * m.panelOf.length);
+  cloth.source.forEach((v, i) => pose.set([cloth.flat[2*i]!, cloth.flat[2*i+1]!, 0], 3*v));
+  const relaxed = shawlFacing(m, top, lapel, pose);
+  expect(relaxed.flat.every(Number.isFinite)).toBe(true);
+  for (const [i] of cloth.rim) {
+    expect(relaxed.flat[2*i]).toBe(cloth.flat[2*i]);
+    expect(relaxed.flat[2*i+1]).toBe(cloth.flat[2*i+1]);
+  }
+  const rim = new Set(cloth.rim.flat().map(i => cloth.source[i]));
+  expect(cloth.flat.every(Number.isFinite)).toBe(true);
+  for (const label of ['forepart', 'forepart mirrored']) {
+    const seams = m.seams.filter(s => s.join === 'collar' && s.b === label);
+    expect(seams).toHaveLength(2);
+    const gorge = seams[1]!.pairs;
+    // The shared check stays within one stitch of the facing even
+    // where the dart or ease maps two samples onto one.
+    for (const [a,b] of gorge) {
+      const i = top.source.indexOf(a), j = lapel.source.indexOf(b);
+      expect(Math.hypot(cloth.flat[2*i]! - lapel.flat[2*j]!,
+        cloth.flat[2*i+1]! - lapel.flat[2*j+1]!)).toBeLessThan(0.25);
+    }
+    for (const [a,b] of gorge.slice(0,-1)) {
+      expect(rim.has(a) || rim.has(b)).toBe(false);
+    }
+    expect(rim.has(gorge.at(-1)![0])).toBe(true);
+    const dart = gorgeDarts(m).find(s => s.a === label)!;
+    expect(dart.pairs.some(([a,b]) => cloth.source.includes(a) && cloth.source.includes(b))).toBe(false);
+  }
 });

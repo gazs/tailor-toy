@@ -45,6 +45,8 @@
  * chest").
  */
 
+import { frontScye, hemDir, jacketPitch } from './sbJacketSeams';
+export { hemDir } from './sbJacketSeams';
 import type { Point } from '../../geom/types';
 import { deriveJacket, type JacketDerived, type JacketMeasures } from '../jacketMeasures';
 import { along, at, dist, down, halfway, left, normalTo, rayMeetsLine, right, up } from '../bookGeometry';
@@ -192,12 +194,6 @@ export const BUTTON_DIAMETER = 0.75;
 /** The under-arm cut's width at the waist: "the remaining one-third of 31 to 15". */
 export function underArmCutWidth(p: SbJacketPoints): number {
   return dist(p['31'], p['15']) / 3;
-}
-
-/** The hem's direction, 36 → 18: what "parallel to the hem" means on this coat. */
-export function hemDir(p: SbJacketPoints): Point {
-  const len = dist(p['36'], p['18']);
-  return { x: (p['18'].x - p['36'].x) / len, y: (p['18'].y - p['36'].y) / len };
 }
 
 /** The pocket mouth off the table as it resolves — the darts die on it. */
@@ -698,8 +694,10 @@ export const SB_JACKET_POINTS: readonly PointDef[] = [
     id: 'P',
     part: 'forepart',
     book: 'The pitch P is ⅝in. square from line 13, 29.',
-    reading: 'The sleeve pitch: on the front scye where it stands ⅝in back from the 13–29 line. The page gives the offset and the scye gives the height, which the plate draws 0.25in above the chest line; the drafted scye passes within a few hundredths of it.',
-    resolve: (c) => at(c.p('13').x - 0.625, c.p('1').y + 0.25),
+    reading: 'The lower intersection of the shaped front scye with the vertical ⅝in behind 13–29.',
+    resolve: (c) => jacketPitch(frontScye({
+      '28': c.p('28'), '29': c.p('29'), '37': c.p('37'), '30': c.p('30'),
+    }, c.t), c.p('13')),
   },
 ];
 

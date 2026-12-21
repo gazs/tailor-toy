@@ -1,6 +1,7 @@
 import { dist, lerp } from '../../../geom/vec';
 import type { Point } from '../../../geom/types';
 import { onHorizontal, along } from '../../bookGeometry';
+import { measureSetIn } from './setIn';
 import { body, example } from './body';
 import { at, shift, curve, bow, Drawing } from './drawing';
 
@@ -25,7 +26,8 @@ function sweep(a: Point, ra: number, b: Point, rb: number, sign: number) {
   return shift(pivot, (a.y - b.y) * h, (b.x - a.x) * h);
 }
 
-export function sleeve(id: Sleeve, m: SleeveMeasures) {
+export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<typeof measureSetIn>) {
+  if (measured && id !== 34) throw Error('Measured set-in scye requires Diagram 34');
   const d = new Drawing(),
     p = d.point;
   const basis = id === 34,
@@ -34,13 +36,25 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
     two = id === 39,
     pivot = id === 41;
   const coat = basis ? 33 : split ? 35 : pivot ? 40 : 37;
-  const { scyeBack, shoulder, tip, pitch, baseY, frontHorn, backHorn, low, actualBack, actualFront } = body(coat, {
+  const block = body(coat, {
     ...example(coat),
     chest: m.chest,
   });
+  const { scyeBack, shoulder, tip, pitch, baseY, frontHorn, backHorn, low, actualBack, actualFront } = block;
+  if (basis && !measured) {
+    // The standalone worked example takes its pitches from Diagram 33
+    // and keeps the entered scye circumference for the crown height.
+    const f = block.d.outline('forepart'), b = block.d.outline('back');
+    const start = f.segments.findIndex(seg => seg.to === tip) + 1;
+    measured = measureSetIn(
+      { start: tip, segments: f.segments.slice(start, start + 3) },
+      { start: b.segments[1]!.to, segments: b.segments.slice(2, 4) },
+    );
+  }
   const s = m.chest / 3 + 6;
   d.part = 'sleeve';
   const frontRise = pitch.y - baseY;
+  const offset = measured ? measured.front.x - measured.frontPitch.x : 0.625;
   p(
     'O',
     at(0, 0),
@@ -55,7 +69,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   );
   const one = p(
     1,
-    at(0, pitch.y - scyeBack.y),
+    at(0, measured ? measured.front.y - measured.backPitch.y : pitch.y - scyeBack.y),
     basis
       ? 'mark from 30 to 1, two seams or ½in.'
       : split
@@ -67,7 +81,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   );
   const twoPoint = p(
     2,
-    shift(one, 0, -frontRise + (two || pivot ? 0 : 0.25)),
+    measured ? at(0, measured.frontPitch.y - measured.backPitch.y) : shift(one, 0, -frontRise + (two || pivot ? 0 : 0.25)),
     basis
       ? '2 is squared from the pitch P.'
       : split
@@ -79,10 +93,11 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
             : '2 from 1 equals 25 to 20 less ¼in.',
     'Base line through the forearm.',
   );
-  const frontId = basis ? 7 : two || pivot ? 3 : 5;
+  // Use Diagram B numbering throughout. Its 5–8 correspond to A's 7–10.
+  const frontId = two || pivot ? 3 : 5;
   const line = p(
     frontId,
-    back(one, 0, dist(tip, pitch)),
+    back(one, 0, measured ? dist(measured.frontShoulder, measured.front) : dist(tip, pitch)),
     basis
       ? '7 from 1 direct equals from 30 to 29 direct.'
       : split
@@ -96,7 +111,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   );
   const rear = p(
     frontId + 1,
-    shift(line, -dist(shoulder, scyeBack) - (three ? 0 : 0.25), 0),
+    shift(line, -(measured ? dist(measured.backShoulder, measured.backPitch) : dist(shoulder, scyeBack)) - (three ? 0 : 0.25), 0),
     basis
       ? '8 from 7 equals 23 to 27 plus a seam ¼in.'
       : split
@@ -120,7 +135,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
     );
   }
   const top = p(
-    basis ? 'A9' : split ? 7 : three ? 8 : 6,
+    basis || split ? 7 : three ? 8 : 6,
     shift(summitBase, 0, m.scye / 12),
     basis
       ? '9 from 7 equals one-twelfth of the scye circumference.'
@@ -348,19 +363,19 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   }
   const fp = p(
     3,
-    shift(twoPoint, basis ? 0.625 : 0.875, 0),
+    shift(twoPoint, basis ? offset + 0.25 : 0.875, 0),
     basis
       ? '3 from 2 equals the same distance P is from the front of scye line 32 to 30.'
       : split
         ? '3 from 2 equals the distance P is from line 27 to 26 plus ¼in. equals ⅞in.'
         : '3 from 2 equals ⅞in.',
-    'Offset outside forearm line.',
+    basis ? 'Diagram B uses the cut edge. Add the ¼ inch seam of Diagram A beyond the pitch offset.' : 'Offset outside forearm line.',
   );
   const underside = p(
     4,
-    shift(twoPoint, basis ? -0.625 : -0.875, 0),
+    shift(twoPoint, basis ? -offset - 0.25 : -0.875, basis ? -0.25 : 0),
     basis ? '19 from 4 equals the distance round the underscye between the pitches.' : '4 from 2 equals 2 to 3.',
-    basis ? 'Diagram B underside forearm offset mirrored as in the split sleeve, guessed.' : 'Reverse forearm offset.',
+    basis ? 'Balance the opposite cut edge about 2 as in Diagram A.' : 'Reverse forearm offset.',
   );
   const lower = p(
     basis ? 'A' : 9,
@@ -374,7 +389,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   );
   const lineEnd = p(
     basis ? 10 : three ? 10 : 11,
-    shift(lower, three ? 0 : -1, three ? -1.5 : 1.5),
+    shift(lower, three ? 0 : basis ? 1 : -1, three ? -1.5 : 1.5),
     three ? '10 from 9 equals 1½ins.' : basis ? '10 from 9 equals 1½ins.' : '11 from 10 equals 1½ins.',
     'Square up for the cuff slope.',
   );
@@ -397,7 +412,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
     'Set back under sleeve at elbow.',
   );
   const cf = three ? lower : lineEnd,
-    cu = shift(cf, -1.5, 0);
+    underCuff = shift(cf, -1.5, 0);
   const elbowWidth = s / 3 + 2.5;
   const elbow = p(
     split ? 19 : 18,
@@ -411,7 +426,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   );
   const wrist = p(
     split ? 18 : 17,
-    back(basis ? cf : mid(cf, cu), lower.y - (three ? 1.5 : 0), m.cuff / 2 + 0.5),
+    back(basis ? cf : mid(cf, underCuff), lower.y - (three ? 1.5 : 0), m.cuff / 2 + 0.5),
     split
       ? '18 from 17 equals the cuff width, one-third scale plus 1½ins.'
       : three
@@ -419,7 +434,8 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
         : '17 from 10 equals half cuff width plus ½in.',
     'Half cuff plus seam allowance.',
   );
-  const outer = split
+  const cu = basis ? along(cf, wrist, 1.5) : underCuff;
+  const outer = basis ? rear : split
     ? p(
         20,
         shift(rear, -1.25, -1.5),
@@ -428,7 +444,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
       )
     : shift(rear, three ? -1.25 : -1.5, -1.5);
   if (basis) {
-    p(9, shift(lower, -1, 0), '9 from A equals 1in.', 'Rake back from the forearm length.');
+    p(9, shift(lower, 1, 0), '9 from A equals 1in.', 'Extend forward of A, then square up to 10.');
     p(14, mid(ef, eu), '14 is midway.', 'Mid-elbow between the two seams.');
     p(15, cu, '15 from 10 equals 1½ins.', 'Step back from cuff to undersleeve.');
     p(16, mid(cf, cu), '16 is midway.', 'Centre between the cuff seams.');
@@ -450,19 +466,61 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
   }
   const inner = p(
     three ? 26 : split ? 21 : 19,
-    back(underside, outer.y, dist(pitch, low) + dist(low, shift(scyeBack, 0, -1.5))),
+    back(underside, outer.y, measured?.under ?? dist(pitch, low) + dist(low, shift(scyeBack, 0, -1.5))),
     three
       ? 'Measure round the underscye from P to 9 and J and apply from 4 to 26.'
       : split
         ? 'Measure round the underscye from P to 9 and R and apply diagonally from 4 to 21.'
         : '19 from 4 equals the distance round the underscye between the pitches.',
-    'Guessed chords via base of scye.',
+    measured ? 'Walk between the pitch marks.' : 'Guessed chords via base of scye.',
   );
+  if (basis) {
+    // Diagram 34B. Both hindarms meet at 18 and follow one line to
+    // 17. The split sleeve's separate elbow and cuff offsets do not apply.
+    const frontGuide = p(8, at(-m.scye / 12, 0), '10 from O equals one-twelfth of the scye circumference.',
+      'Diagram A point 10 is the front crown guide numbered 8 in B.');
+    d.guides.push(['1', '5'], ['5', '7'], ['3', 'A'], ['3', '10'], ['A', '9'], ['A', '17'], ['9', '10'], ['11', '18'], ['4', '19']);
+    const hind = bow(wrist, elbow, -0.09, 0);
+    const rearWidth = top.x - rear.x, frontWidth = frontGuide.x - top.x;
+    // Freehand curves read from B. Horizontal tangent at 7, a common
+    // tangent at 8 and a short turn through 1 into the forearm seam.
+    const tangent = (length: number) => along(frontGuide, shift(frontGuide, 1, -1.16), length);
+    // Diagram A ends the crown at 3, then angles out to the cut
+    // forearm edge at 4 (the corner labelled 3 in the full sleeve B).
+    const pitchEdge = shift(fp, -0.25, 0.1875);
+    d.piece('topsleeve', fp,
+      curve(shift(fp, -0.18, -m.forearm * 0.16), shift(ef, 0, m.forearm * 0.16), ef),
+      curve(shift(ef, 0, -m.forearm * 0.17), shift(cf, -0.72, m.forearm * 0.16), cf),
+      wrist, hind, bow(elbow, rear, -0.52, 0),
+      curve(shift(rear, rearWidth * 0.26, top.y * 0.68), shift(top, -rearWidth * 0.4, 0), top),
+      curve(shift(top, frontWidth * 0.48, 0), tangent(-top.y * 0.8), frontGuide),
+      curve(tangent(-one.y * 0.4), shift(one, one.y * 0.11, -one.y * 0.25), one),
+      curve(shift(one, 0.055, -0.125), shift(pitchEdge, -0.1, 0.075), pitchEdge), fp);
+    // The hollow dips below 4 before turning up at the forearm.
+    // The cut corner projects just above and in front of 19 in B.
+    // Diagram A 11 (B 19) and B 4. Both short diagonal cuts are
+    // part of the outline, across the ends of the seam allowances.
+    const rearClip = shift(inner, 0.25, 0.25);
+    const frontClip = shift(underside, -0.25, 0.25);
+    // Pitch marks at the ends of both caps, then the matching elbows.
+    // The hindarm tick at 18 is common to both outlines.
+    for (const [q, dx, dy] of [
+      [fp, -0.75, -1], [underside, -1, -1], [rear, 0.5, -1], [inner, 0.33, -1],
+      [ef, -1, 0], [eu, -1, 0], [elbow, 1, 0],
+    ] as const) d.mark(q, along(q, shift(q, dx, dy), 0.1875));
+    const span = frontClip.x - rearClip.x, drop = rearClip.y - frontClip.y;
+    d.piece('undersleeve', underside,
+      curve(shift(underside, -0.32, -m.forearm * 0.16), shift(eu, 0, m.forearm * 0.16), eu),
+      curve(shift(eu, 0, -m.forearm * 0.17), shift(cu, -0.9, m.forearm * 0.16), cu),
+      wrist, hind, bow(elbow, inner, -0.31, 0), rearClip,
+      curve(shift(rearClip, span * 0.38, -drop * 0.48), shift(frontClip, -span * 0.33, -0.84), frontClip), underside);
+    return d;
+  }
   const wf = shift(wrist, -0.5, 0),
     wu = shift(wrist, 0.5, 0),
     eb = shift(elbow, -0.5, 0),
     ei = shift(elbow, 0.5, 0);
-  if (!basis) {
+  {
     const elbowQuote = split ? '22 and 23 are each ½in. from 19.' : '19 and 20 are each ½in. from 18.';
     const cuffQuote = split ? '24 and 25 are each ½in. from 18.' : '21 and 22 are each ½in. from 17.';
     p(split ? 22 : 20, ei, elbowQuote, 'Inside the hindarm elbow.');
@@ -482,17 +540,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures) {
     bow(ei, inner, -0.35, 0),
     curve(shift(inner, 2, -3), shift(underside, -4, -1.25), underside),
   );
-  if (basis) {
-    d.piece(
-      'topsleeve',
-      fp,
-      ...forearm,
-      wf,
-      ...hindarm,
-      curve(shift(outer, 1, 2), shift(top, -3, 0), top),
-      curve(shift(top, 3, 0), shift(fp, -1, 0.25), fp),
-    );
-  } else {
+  {
     const a = p(
       'A',
       mid(mid(ef, eu), elbow),

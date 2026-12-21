@@ -132,6 +132,7 @@ const RANGES: Record<string, string> = {
   'cpg-pivot-raglan-sleeve': '30–50 ok',
   'cpg-plus-fours-trousers': '33–50 ok, 52 refused',
   'cpg-raf-greatcoat': '30–50 ok',
+  'cpg-raf-greatcoat-sleeve': '30–50 ok',
   'cpg-raf-service-jacket': '30–50 ok',
   'cpg-raglan-overcoat': '30–50 ok',
   'cpg-sb-blazer': '30–50 ok',

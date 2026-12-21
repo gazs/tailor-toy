@@ -39,7 +39,7 @@ it.each(['mtoc-lounge-jacket', 'mtoc-west-end-sb-lounge', 'mtoc-db-overcoat', 'm
   }
 });
 
-it.each(['mtoc-evening-dress-coat', 'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket',
+it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat', 'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket',
   'mtoc-reefer-jacket', 'mtoc-db-overcoat', 'mtoc2-no1-dress-jacket'])('closes the neck wedge under one collar stitch on %s', key => {
   const { plan } = drapeGarment(key);
   for (const label of ['forepart', 'forepart mirrored']) {
@@ -55,6 +55,21 @@ it.each(['mtoc-evening-dress-coat', 'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket
     const seam = plan.seams.find(s => s.join === 'dart' && s.a === label && s.pairs[0]![0] === wedge.from)!;
     expect(seam.pairs.at(-1)).toEqual([wedge.apex! - 1, wedge.apex! + 1]);
   }
+});
+
+it('places the Section B shawl dart just beyond the crease, crossing back into the chest', () => {
+  const g = drapeGarment('mtoc-shawl-dinner-jacket');
+  const front = g.plan.panels.find(p => p.label === 'forepart')!;
+  const dart = front.darts.find(d => d.waist === undefined)!;
+  const [foot, neck] = g.folds!.forepart![0]!;
+  const across = (i: number) => {
+    const p = front.points[i]!;
+    return p.x - neck!.x - (p.y - neck!.y) * (foot!.x - neck!.x) / (foot!.y - neck!.y);
+  };
+  // The plate shows about half an inch between the crease and the mouth.
+  expect(across(dart.to)).toBeGreaterThan(0);
+  expect(across(dart.from)).toBeLessThan(0.75);
+  expect(across(dart.apex!)).toBeLessThan(0);
 });
 
 it('spreads the evening coat skirt ease along both tails without a mid-seam tuck', () => {

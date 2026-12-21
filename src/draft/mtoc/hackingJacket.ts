@@ -298,21 +298,12 @@ export const POCKET_FLAP_SLANTED: FlapFigures = { ...POCKET_FLAP, sides: 'plumb'
 export const BUTTON_PITCH = 4.5;
 
 /**
- * Where the **front dart** starts and stops, which on this draft is neither of the
- * places the lounge's does.
- *
- * The lounge's front dart runs from the top button's height down to the pocket mouth —
- * the tailor's two sentences, and its record carries them. Neither carries over here:
- * the top button is at the waist on a button-two front, so a dart starting there would
- * be widest at its own point; and the drawn dart does not reach the pocket at all.
- *
- * The plate draws it closed at both ends, from **4.27in below the chest line** to
- * **2.30in below the waist line**, widest ½in at 39 on the waist. Taken as 4¼ and 2¼,
- * plate-only, flagged. The under-arm dart is the one that still dies on the mouth, and
- * it is the one the book gives an end for: *"terminated 2″ below the chest line."*
+ * Diagram 19 places 39 at x ≈ 15.12in (1930px on the 99px/in plate).
+ * Keep it 1⅞in forward of the pocket centre vertical, following the
+ * nearly plumb dart on the plate. Its head is 4.27in below the chest.
  */
+const FRONT_DART_FROM_POCKET_CENTRE = 1.875;
 export const FRONT_DART_TOP_BELOW_CHEST = 4.25;
-export const FRONT_DART_FOOT_BELOW_WAIST = 2.25;
 
 /**
  * The **notch** and the **lapel peak**, as offsets from 24 — style, measured off the
@@ -438,7 +429,7 @@ export const HACKING_POINTS: readonly PointDef[] = variantDefs<
         part: 'forepart',
         book: '23 from 21 is ⅙ working scale plus ¾" (a little more than in the lounge).',
         reading:
-          'On the chest line, 3¾in in front of 21 — the neck width at the front, a quarter inch wider than the lounge\'s and the book says so in the same breath. **Working** scale. The plate draws 3.60in, which is between the two readings and inside its own scatter (this engraver runs about 0.2in short across the mid-chest on all three plates); the parenthesis settles it. 24 is squared up from here, the front dart points at here, and 40 and H hang below here.',
+          'On the chest line, 3¾in in front of 21 — the neck width at the front, a quarter inch wider than the lounge\'s and the book says so in the same breath. **Working** scale. The plate draws 3.60in, which is between the two readings and inside its own scatter (this engraver runs about 0.2in short across the mid-chest on all three plates); the parenthesis settles it. 24 is squared up from here, and 40 and H hang below here.',
         resolve: (c) => right(c.p('21'), c.d.workingScale / 6 + 0.75),
       },
       {
@@ -502,8 +493,8 @@ export const HACKING_POINTS: readonly PointDef[] = variantDefs<
         part: 'forepart',
         book: 'Shape the under-arm and front darts at 38 and 39 in the same way as explained in the lounge draft, but suppress them slightly lower.',
         reading:
-          'Where the front dart is at its widest, on the waist line beside 38 — the lounge\'s construction (aimed at 23, ½in wide) dropped the same quarter inch. The plate draws it on the waist line and at the same height as 38, as the lounge\'s pair are at the same height as each other.',
-        resolve: (c) => at(c.p('23').x - 0.55, c.p('2').y),
+          'The front dart takes ½in at 39 on the waist line, level with 38. Diagram 19 places its centre 1⅞in forward of the vertical through 36 and 37. Carry it down to the sloping pocket mouth.',
+        resolve: (c) => at(c.p('36').x + FRONT_DART_FROM_POCKET_CENTRE, c.p('2').y),
       },
       {
         id: '40',
@@ -609,23 +600,14 @@ export function underArmDart(p: HackingPoints): { tipUp: Point; tipDown: Point; 
   };
 }
 
-/**
- * The front dart: the lounge's axis — aimed at 23, ½in wide at 39 — **closed at both
- * ends inside the piece**, which is what the plate draws. See
- * `FRONT_DART_TOP_BELOW_CHEST`.
- */
+/** The front dart runs through 39 to the sloping pocket mouth. */
 export function frontDart(p: HackingPoints): { tipUp: Point; tipDown: Point; belly: Point; width: number } {
-  const axisFrom = p['23'];
-  const axisTo = p['39'];
-  const onAxisAtY = (y: number): Point => {
-    const t = (y - axisFrom.y) / (axisTo.y - axisFrom.y);
-    return at(axisFrom.x + (axisTo.x - axisFrom.x) * t, y);
-  };
+  const x = p['39'].x;
   return {
-    tipUp: onAxisAtY(p['1'].y - FRONT_DART_TOP_BELOW_CHEST),
-    tipDown: onAxisAtY(p['2'].y - FRONT_DART_FOOT_BELOW_WAIST),
+    tipUp: at(x, p['1'].y - FRONT_DART_TOP_BELOW_CHEST),
+    tipDown: at(x, onMouth(p, x)),
     belly: p['39'],
-    width: 0.5,
+    width: FRONT_DART_WIDTH,
   };
 }
 

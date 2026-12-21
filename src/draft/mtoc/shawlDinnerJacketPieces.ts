@@ -93,7 +93,7 @@ export function draftShawlPieces(m: JacketMeasures = DINNER_EXAMPLE_MEASURES, t?
       makePiece(flipOutline(cutLine(forepart)), { label: 'forepart' }),
     ],
     rings: { back: flipRing(back), forepart: flipRing(forepart) },
-    annotations: [...draftShawlAnnotations(points), ...lapelFoldedOver(lapel)],
+    annotations: [...draftShawlAnnotations(points, edges.gorge!), ...lapelFoldedOver(lapel)],
     points,
     edges,
     lapel,

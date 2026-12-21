@@ -6,6 +6,9 @@ import { buildAnnotations } from '../../annotations';
 import { flipOutline } from '../../pieces';
 import type { DraftedPoint } from '../../registry';
 
+// Front buttons in inches, 40 ligne. Cuff buttons are sized separately.
+export const OVERCOAT_BUTTON_DIAMETER = 1;
+
 export const at = (x: number, y: number): Point => ({ x, y });
 export const shift = (a: Point, x: number, y: number) => at(a.x + x, a.y + y);
 export const curve = (c1: Point, c2: Point, to: Point): Segment => ({ kind: 'cubic', c1, c2, to });
@@ -51,7 +54,7 @@ export class Drawing {
       guides: this.guides,
       markings: this.markings,
       buttons: this.buttons,
-      buttonDiameter: 0.875,
+      buttonDiameter: OVERCOAT_BUTTON_DIAMETER,
     });
   }
 }

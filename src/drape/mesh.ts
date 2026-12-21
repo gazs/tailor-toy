@@ -6,6 +6,7 @@
  * each starts in space and the solver works in metres.
  */
 
+import { backSection } from './backPleat';
 import { ROLL_END, ROW_COUNT, ROW_PITCH } from './lapelRoll';
 import { crownRuns, isCoatFront } from './coatSleeves';
 import type { Point } from '../geom/types';
@@ -44,6 +45,11 @@ export interface MeshSeam {
 }
 
 export interface DrapeMesh {
+  /** Support the collar fall on the shoulder and upper front during dressing. */
+  readonly collarOverShoulders?: boolean;
+  /** A continuous topcollar and facing over the sewn gorge. */
+  readonly shawlFacing?: boolean;
+  readonly backPleat?: SewingPlan['backPleat'];
   /** Centre line of an open forepart, for placement without fastening the fronts. */
   readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
@@ -112,6 +118,8 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   const creaseEdges: [number, number][] = [];
   const foldEdges: [number, number][] = [];
   const foldSides: number[] = [];
+  const waistTacks: MeshSeam[] = [];
+  const lips: { label: string; vertices: number[] }[] = [];
   const flatPleats: Record<string, PleatFold[]> = {};
   /** Per panel: outline index -> vertex id. */
   const vertexOf: Map<number, number>[] = [];
@@ -358,7 +366,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const pitch = comparison ? coarse : fineCap && unmirrored(panel.label) === 'topsleeve'
       ? Math.min(outerSpacing, 0.375) : outerSpacing;
     const [spacing, keep] = isFine(panel.label) ? [Math.min(pitch, FINE_SPACING), 1] : [pitch, KEEP];
-    const foldSpacing = comparison ? Math.min(spacing, 0.5) : spacing;
+    // The body-coat return runs just ¼″ inside the skirt seam. Keep
+    // the press clear of the boundary even on the coarsest mesh.
+    const skirtReturn = unmirrored(panel.label) === 'skirt' && creases[panel.label]?.length;
+    const foldSpacing = skirtReturn ? Math.min(spacing, 0.4) : comparison ? Math.min(spacing, 0.5) : spacing;
     const n = pts.length;
     // Where the outline comes back to a point it has visited, either a fish's two mouths
     // meet on an edge (CPG Diagram 1's waist), and are parted a hair along the outline so
@@ -566,6 +577,48 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         }
       }
     });
+    // Internal pleats need no slit to the hem. Match the rows on the
+    // two hinges and keep the tacks on those same mesh vertices.
+    const pleat = unmirrored(panel.label) === 'back' ? plan.backPleat : undefined;
+    const firstPleatLine = lines.length;
+    let beltRow = 0, smallRow = 0, releaseRow = -1;
+    const topstitch: [number, number][] = [];
+    if (pleat) {
+      const sign = panel.label === 'back' ? 1 : -1;
+      const { start, length, waist, waistLength, waistPleat, intake } = pleat;
+      const levels = (a: number, b: number) => {
+        const n = Math.ceil((b - a) / Math.min(foldSpacing, 0.5));
+        return Array.from({ length: n }, (_, i) => a + (b - a) * i / n);
+      };
+      const neck = pleat.vent ? levels(start + 0.35, pleat.vent.release) : [];
+      if (pleat.vent) releaseRow = neck.length;
+      const upper = [...neck, ...levels(pleat.vent?.release ?? start + 0.35, waist)];
+      const lower = [...levels(waist, length - 0.35), length - 0.35];
+      const ys = [...upper, ...lower];
+      beltRow = upper.length;
+      const run = (rows: number[], fraction: number) => rows.map(y => {
+        const { centre, width } = backSection(pleat, y);
+        return { x: sign * (centre - fraction * width), y: -y };
+      });
+      lines.push(run(ys, 0));
+      if (pleat.vent) {
+        // Catch all three plies on the ⅝″ line down to the release.
+        for (const y of [...neck, pleat.vent.release]) {
+          const i = supports.length;
+          for (const x of [0.625, -0.625, 0.625 - pleat.top]) supports.push({ x: sign*x, y: -y });
+          topstitch.push([i, i+1], [i+1, i+2]);
+        }
+        // Do not press across the diagonal step between the two returns.
+        lines.push(run(upper, 0.5), run(lower, 0.5), run(lower, 1));
+      } else lines.push(run(ys, 0.5));
+      const half = waistLength / 2;
+      const up = levels(waist - half, waist);
+      smallRow = up.length;
+      const short = [...up, ...levels(waist, waist + half), waist + half];
+      for (const offset of [intake / 2, intake])
+        lines.push(short.map(y => ({ x: sign * (waistPleat + offset), y: -y })));
+      supports.push({ x: sign * waistPleat, y: -waist });
+    }
     const fixed: Point[] = [...lines.flat(), ...ties.map(flat), ...anchors.map(a => a.point), ...supports];
     // Starting at minX on both sides gives a different grid phase on
     // the two shoulders. Reflect the grid, keeping each panel's own cuts.
@@ -617,7 +670,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     for (const [a, b, c] of triangles) faces.push(base + a, base + b, base + c);
     vertexOf.push(new Map(order.map((i, k) => [i, base + outlineVertex[k]!])));
     let at = base + vertices.length - interior.length;
+    const foldStarts: number[] = [];
     for (const [li, line] of lines.entries()) {
+      if (li >= firstPleatLine) foldStarts.push(at);
       const press = presses.get(li);
       if (press && line.length > 0) {
         foldEdges.push([base + outlineVertex[press.anchor]!, at]);
@@ -625,7 +680,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       }
       for (let k = 0; k < line.length; k += 1) {
         if (k > 0) {
-          if (li < pressedLines.length) creaseEdges.push([at - 1, at]);
+          if (li < pressedLines.length || li >= firstPleatLine) creaseEdges.push([at - 1, at]);
           else {
             foldEdges.push([at - 1, at]);
             foldSides.push(press?.side ?? 0);
@@ -636,6 +691,20 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     }
     for (const t of ties) tieVertex.set(tieKey(panel.label, t), at++);
     for (const anchor of anchors) anchor.vertex = at++;
+    if (pleat) {
+      // Catch the two outside folds together under the belt. Stitching
+      // through to the buried centre seam would pull it through the return.
+      const vertices = [foldStarts[0]! + beltRow];
+      // Close the upper lips from the nape to the release mark.
+      for (let i = 0; i <= releaseRow; i++) vertices.push(foldStarts[0]! + i);
+      lips.push({ label: panel.label, vertices });
+      if (topstitch.length) waistTacks.push({
+        join: 'centreFold', a: panel.label, b: panel.label,
+        pairs: topstitch.map(([a,b]) => [at+a, at+b] as const), lengthA: 0, lengthB: 0,
+      });
+      waistTacks.push({ join: 'centreFold', a: panel.label, b: panel.label,
+        pairs: [[foldStarts.at(-1)! + smallRow, at + supports.length - 1]], lengthA: 0, lengthB: 0 });
+    }
   });
 
   const seams: MeshSeam[] = plan.seams.map((s, si) => {
@@ -645,6 +714,12 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       .map(([a, b]) => [vertexOf[ia]!.get(a)!, vertexOf[ib]!.get(b)!] as const)
       .filter(([a, b]) => a !== b);
     return { ...(s.construction && { construction: s.construction }), join: s.join, a: s.a, b: s.b, pairs, lengthA: s.lengthA * scale, lengthB: s.lengthB * scale };
+  });
+  seams.push(...waistTacks);
+  const [leftLip, rightLip] = lips;
+  if (leftLip && rightLip) seams.push({
+    join: 'centreFold', a: leftLip.label, b: rightLip.label,
+    pairs: leftLip.vertices.map((v, i) => [v, rightLip.vertices[i]!] as const), lengthA: 0, lengthB: 0,
   });
   for (const { ia, ib, stitches } of ventHeads) {
     const pairs = stitches.map(({ vertex, index }) => [vertex, vertexOf[ib]!.get(index)!] as const);
@@ -669,6 +744,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   }
 
   return {
+    ...(plan.shawlFacing && { shawlFacing: true }),
+    ...(plan.collarOverShoulders && { collarOverShoulders: true }),
+    ...(plan.backPleat && { backPleat: plan.backPleat }),
     ...(plan.panels.some(p => p.underlap) && {
       vents: plan.seams.flatMap(s => {
         const ia = panels.indexOf(s.a), ib = panels.indexOf(s.b);
@@ -804,7 +882,7 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
   const seams: MeshSeam[] = [];
   for (const s of mesh.seams) {
     const kept = s.pairs.filter(([a, b]) => used[a] && used[b]);
-    if (kept.length < (s.join === 'fastening' ? 1 : 2)) continue;
+    if (kept.length < (s.join === 'fastening' || s.join === 'centreFold' ? 1 : 2)) continue;
     const pairs = kept.map(([a, b]) => [index[a]!, index[b]!] as const);
     seams.push(s.join === 'fastening' ? { ...s, pairs } : { ...s, pairs, lengthA: length(kept.map(([a]) => a)), lengthB: length(kept.map(([, b]) => b)) });
   }
@@ -813,6 +891,7 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
     faces: Uint32Array.from(faces, (v) => index[v]!),
     panelOf: Uint16Array.from(panelOf),
     panels: mesh.panels,
+    ...(mesh.backPleat && { backPleat: mesh.backPleat }),
     seams,
     braces: mesh.braces.filter((v) => used[v]).map((v) => index[v]!),
     creaseEdges: mesh.creaseEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
@@ -860,4 +939,17 @@ function frontCapEase(t: number): number {
   const rise = 0.75;
   const u = Math.min(t / rise, 1);
   return (rise * u * u * u * (1 - u * 0.5) + Math.max(t - rise, 0)) / (1 - rise * 0.5);
+}
+
+// A dart dividing the gorge has both lips sewn to the same collar
+// stitch. Identify it by that shared stitch, including on mirrored fronts.
+export function gorgeDarts(mesh: DrapeMesh) {
+  const at = new Map<number, number>();
+  for (const s of mesh.seams) {
+    if (s.join !== 'collar' && s.join !== 'gorge') continue;
+    if (!isCoatFront(s.b)) continue;
+    for (const [collar, front] of s.pairs) at.set(front, collar);
+  }
+  return mesh.seams.filter(s => s.join === 'dart' && s.pairs.some(([a, b]) =>
+    at.has(a) && at.get(a) === at.get(b)));
 }

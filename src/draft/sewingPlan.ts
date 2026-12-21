@@ -175,7 +175,28 @@ export interface SewnTie {
   readonly at: readonly (readonly [Point, Point])[];
 }
 
+export interface BackPleat {
+  /** A shaped centre line and a separate lower vent return on Diagram 56. */
+  readonly vent?: { chest: number; suppression: number; release: number; returnX: number };
+  /** Depths below O and widths of the cut extension on one half, in inches. */
+  readonly start: number;
+  readonly top: number;
+  readonly hem: number;
+  readonly length: number;
+  readonly waist: number;
+  readonly waistPleat: number;
+  readonly waistLength: number;
+  readonly intake: number;
+}
+
 export interface SewingPlan {
+  /** Support the collar fall on the shoulder and upper front during dressing. */
+  readonly collarOverShoulders?: boolean;
+  /** A continuous topcollar and facing over the sewn gorge. */
+  readonly shawlFacing?: boolean;
+  /** Allow the rising lapel tip to clear the collar during the initial turn. */
+  readonly peakedLapel?: boolean;
+  readonly backPleat?: BackPleat;
   /** Centre line of an open forepart, for placement without fastening the fronts. */
   readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
@@ -214,6 +235,8 @@ export interface PieceRun {
  * pair, and the plan sews the second side as the mirror of the first.
  */
 export interface GarmentJoins {
+  /** Pieces with open slits that resemble V darts. Explicit darts still sew. */
+  readonly skipNotchDarts?: readonly string[];
   /** Between two pieces, walked from the corner the join is aligned at (`joins.ts`). */
   readonly seams: readonly { readonly join: SewnJoin; readonly construction?: SeamConstruction; readonly onto: PieceRun; readonly moving: PieceRun; readonly marks?: BalanceMarks }[];
   /** A piece sewn to its own reflection: the fly, the seat seam, a centre back. */
@@ -270,7 +293,7 @@ export function garmentSewingPlan(
   units: 'in' | 'cm' = 'in',
   spacing: number = spacingFor(units),
 ): SewingPlan {
-  const halves = Object.keys(rings).map((label) => panelOf(label, rings[label], spacing));
+  const halves = Object.keys(rings).map((label) => panelOf(label, rings[label], spacing, joins.skipNotchDarts?.includes(label)));
   const byLabel = new Map(halves.map((p) => [p.label, p]));
   const panel = (label: string): Panel => {
     const found = byLabel.get(label);
@@ -546,7 +569,7 @@ function nearestKept(along: readonly { t: number; kept: boolean }[], t: number):
  * twice; the ring's first point is `ring.start`, and the last stretch's end lands back on
  * it and is dropped.
  */
-function panelOf(label: string, cut: AllowedRing | undefined, spacing: number): Panel {
+function panelOf(label: string, cut: AllowedRing | undefined, spacing: number, skipNotchDarts = false): Panel {
   if (cut === undefined) throw new Error(`sewingPlan: the draft has no "${label}" piece to sew`);
   const ring = insetStretches(cut.start, cut.stretches);
 
@@ -605,7 +628,7 @@ function panelOf(label: string, cut: AllowedRing | undefined, spacing: number): 
     ...(d.waist !== undefined && { waist: met.remap(d.waist) }) }));
 
   const inset = Math.max(0, ...cut.stretches.map((q) => q.by));
-  return { label, points: met.points, darts: [...metDarts, ...notchDarts(met.points, metDarts)], drafted, inset };
+  return { label, points: met.points, darts: skipNotchDarts ? metDarts : [...metDarts, ...notchDarts(met.points, metDarts)], drafted, inset };
 }
 
 /** How many outline points either side of an allowance change a crossing is looked for in. */

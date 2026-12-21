@@ -12,6 +12,7 @@
 import type { DraftModule } from './registry';
 import { NAVAL_CAPE_MODULE } from './mtoc2/navalCapeModule';
 import { BASIC_SKIRT_MODULE } from './mtoc2/basicSkirtModule';
+import { RAF_SLEEVE } from './cpg/uniforms/rafSleeve';
 import { CPG_UNIFORMS } from './cpg/uniforms';
 import { CPG_OVERCOATS } from './cpg/overcoats';
 import { WAISTCOATS } from './cpg/waistcoats';
@@ -90,6 +91,7 @@ const pocketDrafts: readonly DraftModule<any>[] = [
   ...WAISTCOATS,
   ...CPG_JACKETS,
   ...CPG_OVERCOATS,
+  RAF_SLEEVE,
   ...CPG_UNIFORMS,
 ];
 const diagramNumber = (m: DraftModule<any>) => Number(m.source.at.match(/\d+/)?.[0]);

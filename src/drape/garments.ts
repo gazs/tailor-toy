@@ -41,7 +41,7 @@ import { shirtFigures } from '../draft/muller/shirt';
 import { openVent, type Vent } from './vents';
 import { VENT_LENGTH as OVERCOAT_VENT, VENT_WIDTH } from '../draft/mtoc/overcoatAnnotations';
 import { reverseRun } from '../geom/path';
-import { edgeLength, runLength, runPointAtLength, trimRun } from '../geom/arclen';
+import { edgeLength, lengthTo, runLength, runPointAtLength, trimRun } from '../geom/arclen';
 import type { Path, Point } from '../geom/types';
 import { dist } from '../geom/vec';
 import { CM_PER_IN, formatInches } from '../units';
@@ -110,11 +110,13 @@ import { ENTRIES as COAT_ENTRIES } from '../draft/coatCatalog';
 import { draftReeferPieces as draftTcReeferPieces } from '../draft/tailorAndCutter/reeferPieces';
 import { REEFER_SLEEVE_EXAMPLE_MEASURES as TC_EXAMPLE } from '../draft/tailorAndCutter/sleeveMeasures';
 import { draftReeferSleevePieces } from '../draft/tailorAndCutter/sleevePieces';
+import { OVERCOAT_BUTTON_DIAMETER } from '../draft/cpg/overcoats/drawing';
 import menu from './menu.generated.json';
 import { draftReeferPieces } from '../draft/mtoc/reeferJacketPieces';
 import { reeferGorgeDart, reeferButtons, SHOW_BUTTON_BELOW_CHEST, BUTTONS_APART, SHOW_BUTTON_OUT } from '../draft/mtoc/reeferJacket';
 import { draftDbDinnerPieces } from '../draft/mtoc/dbDinnerJacketPieces';
 import { dbButtons } from '../draft/mtoc/dbDinnerJacket';
+import { SHAWL_DART_ALONG } from '../draft/mtoc/shawlDinnerJacket';
 import { draftShawlPieces } from '../draft/mtoc/shawlDinnerJacketPieces';
 import { draftHackingPieces } from '../draft/mtoc/hackingJacketPieces';
 import { underArmDart as hackingUnder, frontDart as hackingFront, HACKING_EXAMPLE_MEASURES, INLAY, BUTTON_PITCH as HACKING_PITCH } from '../draft/mtoc/hackingJacket';
@@ -154,7 +156,7 @@ function facingCut(piece: string, lapel: Lapel, chest: number, scale = 1): Facin
   return { piece, point: { x: lapel.point.x * scale, y: lapel.point.y * scale }, chest: chest * scale };
 }
 
-type ButtonMark = Point & { readonly mirrored?: boolean; readonly buttonhole?: boolean };
+type ButtonMark = Point & { readonly mirrored?: boolean; readonly buttonhole?: boolean; readonly holeOnly?: boolean };
 
 /** Single-breasted rows run top down. A worked button comes through
  * the outer front. An undone one stays on the underlap. */
@@ -173,6 +175,7 @@ export interface DrapeGarment {
   readonly waistcoatBlock?: WaistcoatBlock;
   /** Visible front buttons in draft coordinates, including unfastened and show buttons. */
   readonly pockets?: CoatPockets;
+  readonly frontButtonDiameter?: number;
   readonly buttonMarks?: readonly ButtonMark[];
   readonly key: string;
   readonly name: string;
@@ -237,6 +240,7 @@ export interface Landmarks {
 }
 
 export interface DrapeEntry {
+  readonly frontButtonDiameter?: number;
   /** The draft it is, by its key in `modules.ts`, where that is not the entry's own key. Named as the Drafts page names it. */
   readonly draft?: string;
   /** What the entry does to that draft, in words after its name, where it hangs something other than the draft. */
@@ -983,21 +987,6 @@ function buttons(line: Path, waist: Point, opening: Point, spacing: number, clea
   return out;
 }
 
-/** Arc length along a run to the point on it nearest `to`: a coarse sweep, then halving steps round the best. */
-function lengthTo(run: Path, to: Point): number {
-  const total = runLength(run.start, run.segments);
-  const off = (s: number): number => dist(runPointAtLength(run.start, run.segments, Math.min(total, Math.max(0, s))), to);
-  let step = 0.1;
-  let best = 0;
-  for (let s = 0; s <= total; s += step) if (off(s) < off(best)) best = s;
-  while (step > 1e-7) {
-    step /= 2;
-    if (off(best - step) < off(best)) best -= step;
-    else if (off(best + step) < off(best)) best += step;
-  }
-  return Math.min(total, Math.max(0, best));
-}
-
 // ---------------------------------------------------------------------------
 // MÜLLER, BASIC WAISTCOAT
 // ---------------------------------------------------------------------------
@@ -1259,7 +1248,11 @@ function mtocDinner(t: SeamTuning | undefined): ReturnType<typeof mtocCoat> {
   const m = hisDinnerMeasures(t);
   const pieces = draftDinnerPieces(m, t);
   const p = pieces.points as unknown as JacketPoints;
-  return mtocCoat(m, pieces, { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [p['30']], { gorge: gorgeDart(pieces.points, pieces.edges.gorge!), under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) }, 4, undefined, 'A', t);
+  const gorge = gorgeDart(pieces.points, pieces.edges.gorge!);
+  return mtocCoat(m, { ...pieces, followPeak: 'dinner' },
+    { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [p['30']],
+    { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
+    4, undefined, 'A', t);
 }
 
 /**
@@ -1297,7 +1290,19 @@ function mtocHacking(t: SeamTuning | undefined, _lay: PleatLay, vent?: Vent): Re
       edges[name] = { ...seam, segments: [...seam.segments, { kind: 'line', to: pieces.points[foot] }] };
     }
   }
-  const coat = mtocCoat(m, { ...pieces, edges }, { style: 'flap', hip: hackingPocket(pieces.points) }, marks.slice(0, 1), { under: hackingUnder(pieces.points), front: hackingFront(pieces.points) }, 6, undefined, 'A', t, marks);
+  // Split the finished lapel top at NP so the fitted stand ends exactly at the notch.
+  const fore = pieces.rings.forepart!;
+  const top = edges['lapel top']!;
+  const notch = lengthTo(top, pieces.lapel.notch);
+  const forepart = { ...fore, stretches: [
+    ...fore.stretches.slice(0, -2),
+    ...[tail(top, notch), head(top, notch)].map(run => ({ by: 0, segments: applyToPath(FLIP, reverseRun(run)).segments })),
+    fore.stretches.at(-1)!,
+  ] };
+  const coat = mtocCoat(m, { ...pieces, edges, rings: { ...pieces.rings, forepart }, fitStand: true },
+    { style: 'flap', hip: hackingPocket(pieces.points) }, marks.slice(0, 1),
+    { under: hackingUnder(pieces.points), front: hackingFront(pieces.points) }, 6, undefined, 'A', t, marks);
+  coat.plan = { ...coat.plan, collarOverShoulders: true };
   if (vent === 'side') coat.plan = openVent(coat.plan, 'side', 0, INLAY, { back: pieces.points.C, front: pieces.points.F });
   return coat;
 }
@@ -1330,7 +1335,12 @@ function mtocDbDinner(draft: typeof draftDbDinnerPieces | typeof draftShawlPiece
     const pieces = draft(m, t);
     const p = pieces.points as unknown as JacketPoints;
     const fastening = dbButtons(p)[1]!;
-    return mtocCoat(m, pieces, { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [fastening], { gorge: gorgeDart(pieces.points, pieces.edges.gorge!), under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) }, 4, [{ x: 2 * p['22'].x - fastening.x, y: fastening.y }], draft === draftShawlPieces ? 'B' : 'A', t, dbButtons(p));
+    const shawl = draft === draftShawlPieces;
+    const gorge = gorgeDart(pieces.points, pieces.edges.gorge!, shawl ? SHAWL_DART_ALONG : undefined);
+    return mtocCoat(m, shawl ? pieces : { ...pieces, followPeak: 'dinner' },
+      { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [fastening],
+      { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
+      4, [{ x: 2 * p['22'].x - fastening.x, y: fastening.y }], shawl ? 'B' : 'A', t, dbButtons(p));
   };
 }
 
@@ -1345,7 +1355,7 @@ function mtocReefer(t: SeamTuning | undefined): ReturnType<typeof mtocCoat> {
   const pieces = draftReeferPieces(m, t);
   const p = pieces.points as unknown as JacketPoints;
   const centre = reeferButtons(pieces.points)[1]!;
-  return mtocCoat(m, pieces, { style: 'jets', hip: reeferPocket(pieces.points) }, [centre], { gorge: reeferGorgeDart(pieces.points, pieces.edges.gorge!), under: underArmDart(p), front: frontDart(p, p['1'].y - SHOW_BUTTON_BELOW_CHEST) }, 4, [{ x: 2 * p['22'].x - centre.x, y: centre.y }], 'A', t, reeferButtons(pieces.points));
+  return mtocCoat(m, { ...pieces, followPeak: 'sewn' }, { style: 'jets', hip: reeferPocket(pieces.points) }, [centre], { gorge: reeferGorgeDart(pieces.points, pieces.edges.gorge!), under: underArmDart(p), front: frontDart(p, p['1'].y - SHOW_BUTTON_BELOW_CHEST) }, 4, [{ x: 2 * p['22'].x - centre.x, y: centre.y }], 'A', t, reeferButtons(pieces.points));
 }
 
 function labMeasures(t?: SeamTuning) {
@@ -1440,22 +1450,28 @@ function labLounge(t?: SeamTuning, alternate = false): ReturnType<DrapeEntry['bu
 
 function stepCollarPlan(
   edges: Readonly<Record<string, Path>>, lapel: Lapel, t: SeamTuning | undefined,
-  sew: (collar: ReturnType<typeof mtocCollar>) => SewingPlan, fit: boolean, dart?: GorgeDart,
+  sew: (collar: ReturnType<typeof mtocCollar>) => SewingPlan, fit: boolean, dart?: GorgeDart, followPeak?: MtocCoatPieces['followPeak'], section: CollarSection = 'A',
 ) {
-  const initial = mtocCollar(edges, lapel, 'A', t, undefined, dart);
+  const initial = mtocCollar(edges, lapel, section, t, undefined, dart, followPeak);
   const first = sew(initial);
   if (!fit) return { collar: initial, plan: first };
   // Fit the stand after taking out the shoulder allowances.
   const neck = loungeNeckline(first);
-  const collar = mtocCollar(edges, lapel, 'A', t, neck, dart);
+  const collar = mtocCollar(edges, lapel, section, t, neck, dart, followPeak);
   // Sample the shoulder match explicitly so rounding to the nearest mesh
   // stitch cannot transfer length from the back neck to the gorge.
   const ring = collar.rings.collar;
   const stand = collar.seams.map(s => ({ by: 0, segments: applyToPath(FLIP, s.onto.run).segments }));
   const sewn = sew({ ...collar, rings: { collar: { ...ring, stretches: [...stand, ...ring.stretches.slice(1)] } } });
-  const plan = { ...sewn, mirrorGrid: true, seams: sewn.seams.map(s => s.join === 'collar'
-    ? { ...s, evenStitches: true, lengthB: neckRunLength(sewn, s) }
-    : s) };
+  const plan = {
+    ...sewn, mirrorGrid: true,
+    ...((followPeak || section === 'B') && { collarOverShoulders: true }),
+    ...(section === 'B' && { shawlFacing: true }),
+    ...(followPeak && { peakedLapel: true }),
+    seams: sewn.seams.map(s => s.join === 'collar'
+      ? { ...s, evenStitches: true, lengthB: neckRunLength(sewn, s) }
+      : s),
+  };
   return { collar, plan };
 }
 
@@ -1504,6 +1520,8 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
     const forepart = coat['forepart']!;
     const [under, ...others] = c.darts(p);
     const darts = [c.underarmToScye ? dartAtScye(forepart, under) : under, ...others];
+    const row = COAT_ENTRIES.find((e) => e.key === c.key)!;
+    const peak = row.lapel === 'peaked';
     const gorge = c.gorge?.(p);
     const rings = { ...coat, forepart: forepartWithDartList(forepart.stretches[c.hem]!.by > 0 ? taperedHem(forepart, c.hem) : forepart, darts, ref, c.hem), ...sleeve?.rings };
     const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
@@ -1523,11 +1541,10 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
       },
       'in',
     );
-    const { collar, plan: sewn } = stepCollarPlan(edges, lapel, t, sew, c.fitStand ?? false, gorge);
+    const { collar, plan: sewn } = stepCollarPlan(edges, lapel, t, sew, peak || !!c.fitStand, gorge, peak ? 'sewn' : undefined);
     let plan = c.underarmToScye ? joinDartToScye(sewn, darts[0]!.tipUp) : sewn;
     if (eyes !== undefined) plan = buttonDoubleBreasted(plan, at, eyes);
     // GUESSED, every grainline, as the lounge's: plumb at a fifth of the way from the centre back to the centre line (the back) and four fifths (the forepart).
-    const row = COAT_ENTRIES.find((e) => e.key === c.key)!;
     const centres = row.centres(p);
     const chestY = row.chestY(p);
     const plumb = (x: number): Point[] => [{ x, y: chestY - 10 }, { x, y: chestY + 10 }];
@@ -1739,6 +1756,12 @@ const tcReefer = coatBodyOf({
       start = reversed.start;
       return { by, segments: reversed.segments };
     }).reverse();
+    // GE–GN is sewn to the peaked collar. Carry the gorge allowance
+    // through GE so the sewing line doesn't step out to the cut edge.
+    const top = stretches.at(-2)!, gorge = stretches.at(-1)!;
+    stretches.splice(-2, 2,
+      { ...top, segments: top.segments.slice(0, -1) },
+      { ...gorge, segments: [top.segments.at(-1)!, ...gorge.segments] });
     // FA–SB is exactly the side seam allowance. Offsetting that short
     // step again makes the inset double back and closes the scye as a dart.
     const scye = stretches[1]!;
@@ -1822,6 +1845,8 @@ function hisDinnerMeasures(t: SeamTuning | undefined): JacketMeasures {
 
 /** A Ch X coat as it comes off its pieces file: the lounge's pieces, or a variation's named alike. */
 interface MtocCoatPieces {
+  readonly followPeak?: 'sewn' | 'dinner';
+  readonly fitStand?: boolean;
   readonly rings: Readonly<Record<string, AllowedRing>>;
   readonly points: Readonly<Record<string, Point>>;
   readonly edges: Readonly<Record<string, Path>>;
@@ -1917,7 +1942,7 @@ function cutGorgeDart(ring: AllowedRing, gorge: Path, dart: GorgeDart): AllowedR
  * reflection. Its fall turns on the roll line, 6 through N to 7 and on down the crease to
  * the stand, and the forepart's lapel on the crease up to the gorge.
  */
-function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section: CollarSection, t: SeamTuning | undefined, neck?: ReturnType<typeof loungeNeckline>, dart?: GorgeDart) {
+function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section: CollarSection, t: SeamTuning | undefined, neck?: ReturnType<typeof loungeNeckline>, dart?: GorgeDart, followPeak?: MtocCoatPieces['followPeak']) {
   const backNeck = named(edges, 'back neck', 'mtocCollar');
   // The lapel's edges end with its top edge (where it has one) and the gorge; the gorge from 24.
   const last = lapel.edges[lapel.edges.length - 1]!;
@@ -1925,7 +1950,7 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
   const gorge = from24(last);
   const top = lapel.edges.length === 3 ? lapel.edges[1]! : undefined;
   const end = gorge.segments[gorge.segments.length - 1]!.to;
-  // Diagram 28 has a cut V between the gorge and the lapel top.
+  // Diagrams 27 and 28 have a cut V between the gorge and the lapel top.
   // Bridge the mouth for drafting, then omit it from the sewn length below.
   const bridge = dart && dist(end, dart.mouthA) < 1e-6 ? lineRun([end, dart.mouthB]) : [];
   const run: Path = top === undefined ? gorge : {
@@ -1933,7 +1958,11 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
     segments: [...gorge.segments, ...bridge,
       ...(dist(top.start, end) < dist(top.segments.at(-1)!.to, end) ? top : reverseRun(top)).segments],
   };
-  const collar = draftCollar({ neck: gorge.start, lapel, gorge: run, backNeck: len(backNeck), followPeak: bridge.length > 0, ...(neck && { sewnNeckline: neck.back + neck.front }) }, section, t);
+  const collar = draftCollar({
+    neck: gorge.start, lapel, gorge: run, backNeck: len(backNeck),
+    ...(followPeak ? { followPeak } : bridge.length && { followPeak: 'flat' as const }),
+    ...(neck && { sewnNeckline: neck.back + neck.front }),
+  }, section, t);
   const forepart = section === 'A' ? gorgeTo(run, lapel.notch) : gorge;
   const stand = collar.edges['collar stand'];
   // Close the wedge before walking the collar. Both mouths meet one
@@ -1982,16 +2011,16 @@ function mtocCoat(
   const { rings: coat, edges, lapel } = pieces;
   const p = pieces.points as unknown as JacketPoints;
   const sleeve = d24Sleeve(m, { points: p, edges }, edges, dropped, frontCrown);
-  const collar = mtocCollar(edges, lapel, section, t, neck, darts.gorge);
+
   const edge = (name: string): Path => named(edges, name, 'mtocCoat');
   const reachesScye = dist(darts.under.tipUp, p['20']) < 1e-6;
   const under = reachesScye ? dartAtScye(coat.forepart!, darts.under) : darts.under;
   const fore = forepartWithDartList(taperedHem(coat.forepart!, hem), darts.front ? [under, darts.front] : [under], p.F, hem);
-  const rings = { ...coat, forepart: darts.gorge ? cutGorgeDart(fore, edges.gorge!, darts.gorge) : fore, ...sleeve.rings, ...collar.rings };
+  const rings = { ...coat, forepart: darts.gorge ? cutGorgeDart(fore, edges.gorge!, darts.gorge) : fore, ...sleeve.rings };
   const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
 
-  let plan = garmentSewingPlan(
-    rings,
+  const sew = (collar: ReturnType<typeof mtocCollar>) => garmentSewingPlan(
+    { ...rings, ...collar.rings },
     {
       seams: [
         { join: 'shoulderSeam', onto: on('back', reverseRun(edge('back shoulder'))), moving: on('forepart', reverseRun(edge('forepart shoulder'))) },
@@ -2004,6 +2033,9 @@ function mtocCoat(
     },
     'in',
   );
+  const fitted = (section === 'B' || pieces.fitStand || pieces.followPeak) && stepCollarPlan(edges, lapel, t, sew, true, darts.gorge, pieces.followPeak, section);
+  const collar = fitted ? fitted.collar : mtocCollar(edges, lapel, section, t, neck, darts.gorge, pieces.followPeak);
+  let plan = fitted ? fitted.plan : sew(collar);
   if (reachesScye) plan = joinDartToScye(plan, under.tipUp);
   if (eyes !== undefined) plan = buttonDoubleBreasted(plan, buttons, eyes);
   // GUESSED, every grainline: neither plate draws one. The coat's plumb, down the draft's own
@@ -2599,6 +2631,7 @@ const STANDARD: Readonly<Record<string, DrapeEntry>> = {
   'mtoc-shawl-dinner-jacket': mtocJacket(mtocDbDinner(draftShawlPieces), hisDinnerMeasures),
   'mtoc-reefer-jacket': mtocJacket(mtocReefer, hisJacketMeasures),
   'mtoc-db-overcoat': {
+    frontButtonDiameter: OVERCOAT_BUTTON_DIAMETER,
     family: 'torso',
     defaultVent: 'centre',
     form: (t) => ({ pads: tuned(SHOULDER_PAD, t) }),
@@ -2617,7 +2650,7 @@ const STANDARD: Readonly<Record<string, DrapeEntry>> = {
     landmarks: hisJacketTapes,
     drafted: t => {
       const m = tcMeasures(t);
-      return `1938 reefer, breast ${formatInches(m.breast)}, natural waist length ${formatInches(m.waistLength)}, coat length ${formatInches(m.fullLength)}, sleeve ${formatInches(m.sleeveLength)} from the head as printed on the plate, MTOC step collar`;
+      return `1938 reefer, breast ${formatInches(m.breast)}, natural waist length ${formatInches(m.waistLength)}, coat length ${formatInches(m.fullLength)}, sleeve ${formatInches(m.sleeveLength)} from the head as printed on the plate, MTOC peaked-lapel collar`;
     },
   },
   'lab-lounge-jacket': {
@@ -2848,6 +2881,7 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
     ...(built.waistcoatBlock && { waistcoatBlock: built.waistcoatBlock }),
     ...(built.turnUp && { turnUp: built.turnUp }),
     ...(built.pockets && { pockets: built.pockets }),
+    ...(entry.frontButtonDiameter && { frontButtonDiameter: entry.frontButtonDiameter }),
     ...(built.buttonMarks && { buttonMarks: built.buttonMarks }),
     ...(built.facing && { facing: built.facing }),
     ...(fine === undefined ? {} : { fine }),

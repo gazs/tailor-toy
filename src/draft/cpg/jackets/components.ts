@@ -3,13 +3,13 @@ import type { Path, Point, Segment } from '../../../geom/types';
 import { dist, lerp } from '../../../geom/vec';
 import { apply, applyToPath, fromRotateAbout } from '../../../geom/mat';
 import { reverseRun } from '../../../geom/path';
-import { edgeLength, runLength, runPointAtLength } from '../../../geom/arclen';
+import { edgeLength, lengthTo } from '../../../geom/arclen';
 import { at, down, up, left, right, rayMeetsLine } from '../../bookGeometry';
 import { buildAnnotations } from '../../annotations';
-import { flipOutline } from '../../pieces';
+import { sewingStretches } from '../../allowances';
+import { flipOutline, flipRing } from '../../pieces';
 import { draftSbJacketPieces } from '../../cpg18/sbJacketPieces';
 import type { DraftModule, DraftedPoint } from '../../registry';
-import { spline } from '../../plateTrace';
 import type { Measures } from './construction';
 
 function diagonal(length: number, span: number) {
@@ -18,28 +18,17 @@ function diagonal(length: number, span: number) {
   return Math.sqrt(length * length - span * span);
 }
 function sleeve(m: Measures) {
-  const { points: p, edges } = draftSbJacketPieces(m);
-  const back = edges['back scye']!,
-    front = edges['front scye']!;
-  const total = edgeLength(back) + edgeLength(front);
-  // 29 and 22 are knots in the two scye runs. P is the intersection
-  // below 29 with a vertical ⅝in behind the front scye line.
-  const frontTo29 = runLength(
-    front.start,
-    front.segments.slice(0, front.segments.findIndex((seg) => dist(seg.to, p['29']) < 1e-6) + 1),
-  );
-  const backTo22 = runLength(
-    back.start,
-    back.segments.slice(0, back.segments.findIndex((seg) => dist(seg.to, p['22']) < 1e-6) + 1),
-  );
-  let lo = frontTo29,
-    hi = edgeLength(front);
-  for (let i = 0; i < 22; i++) {
-    const mid = (lo + hi) / 2;
-    if (runPointAtLength(front.start, front.segments, mid).x > p.P.x) lo = mid;
-    else hi = mid;
-  }
-  const under = total - hi - backTo22;
+  const { points: p, edges, rings } = draftSbJacketPieces(m);
+  const front = edges['front scye']!;
+  const sewnFront = sewingStretches(flipRing(rings.forepart!))[1]!;
+  const sewnBack = sewingStretches(flipRing(rings.back!))[2]!;
+  const total = edgeLength(sewnBack) + edgeLength(sewnFront);
+  // Diagram 15 names the paper shoulder points for 1–5 and 5–6.
+  // Walk to them on the cut curves. The full scye and the underscye
+  // between pitches are garment measurements on the stitching line.
+  const frontTo29 = lengthTo(front, p['29']);
+  const backTo22 = lengthTo(edges['back scye']!, p['22']);
+  const under = total - lengthTo(sewnFront, p.P) - lengthTo(sewnBack, p['22']);
   return sleeveForScye(m, total, dist(p['21'], p['22']), dist(p['29'], p['13']), frontTo29, backTo22, under);
 }
 export function sleeveForScye(
@@ -71,7 +60,7 @@ export function sleeveForScye(
     'Depth less the front pitch rise.',
   );
   const two = add(2, left(O, depth), '2 from O equals 21 to 22.', 'Left on the baseline from the origin.');
-  const three = add(3, left(two, 0.25), '3 from 2 equals ¼in.', 'Extend left by the seam width.');
+  const three = add(3, right(two, 0.25), '3 from 2 equals ¼in.', 'Measure back towards O by the seam width.');
   const four = add(
     4,
     down(three, 0.875),
@@ -131,9 +120,9 @@ export function sleeveForScye(
   );
   const lower = add(
     21,
-    up(O, diagonal(under, fourteen.x)),
+    up(O, fourteen.y + diagonal(under, fourteen.x)),
     'Measure round the underscye from P to 22 and apply diagonally from 14 to 21.',
-    'Sweep to vertical through O.',
+    'Sweep from 14 to the vertical through O.',
   );
   const hollow = add(
     22,
@@ -141,15 +130,41 @@ export function sleeveForScye(
     '22 from 3 equals one-sixth of the scye circumference.',
     'Square above point 3.',
   );
-  function half(label: string, head: Point[], elbow: Point, wrist: Point) {
-    const start = head[0]!;
+  // Diagram 15, p. 41. Shape the head independently of the long seams.
+  // Keep the crown vertical at 7 and ease into the flatter arc through 8.
+  const curve = (c1: Point, c2: Point, to: Point): Segment => ({ kind: 'cubic', c1, c2, to });
+  const line = (to: Point): Segment => ({ kind: 'line', to });
+  const crown = total / 12;
+  const topHead = [
+    curve(up(right(four, 0.38), 0.38), down(left(one, 0.55), 0.22), one),
+    curve(up(right(one, -one.x * 0.37), -one.x * 0.15), down(left(eight, 0.58), 0.43), eight),
+    curve(up(right(eight, 0.84), 0.62), down(seven, (five.y - eight.y) * 0.42), seven),
+    curve(up(seven, (six.y - five.y) * 0.44), down(right(six, crown * 0.8), 1.18), six),
+  ];
+  // The short angled ends at 14 and 21 stand proud of the numbered
+  // points. Their turnings are estimated from the engraving.
+  const foreClip = up(right(fourteen, 0.22), 0.22);
+  const backClip = down(right(lower, 0.25), 0.25);
+  const underHead = [
+    line(foreClip),
+    curve(up(left(foreClip, 0.55), 0.7), down(left(hollow, 0.28), 0.66), hollow),
+    curve(up(right(hollow, 0.6), 1.42), down(left(backClip, 1.5), 0.92), backClip),
+    line(lower),
+  ];
+  function half(label: string, start: Point, head: Segment[], elbow: Point, wrist: Point) {
+    const top = start === four;
+    const back = head.at(-1)!.to;
+    const span = -twenty.x / 3;
+    const slope = (twenty.y - nineteen.y) / (twenty.x - nineteen.x);
+    const fore = (start.x - elbow.x) / 3;
     const path: Path = {
       start,
       segments: [
-        ...spline(head),
-        ...spline([head.at(-1)!, twenty, nineteen]),
-        { kind: 'line', to: wrist },
-        ...spline([wrist, elbow, start]),
+        ...head,
+        curve(up(left(back, span), top ? 0.25 : 0.35), up(right(twenty, span), span * slope * (top ? 0.68 : 0.36)), twenty),
+        line(nineteen), line(wrist),
+        curve(up(right(wrist, fore), 0.55), down(left(elbow, fore), 0.19), elbow),
+        curve(up(right(elbow, fore), 0.19), down(left(start, fore), 0.05), start),
       ],
     };
     paths[label] = path;
@@ -162,6 +177,8 @@ export function sleeveForScye(
       ['O', '3'],
       ['O', '6'],
       ['4', '9'],
+      ['4', '14'],
+      ['11', '16'],
       ['4', '11'],
       ['9', '10'],
       ['12', '20'],
@@ -172,8 +189,8 @@ export function sleeveForScye(
   return {
     paths,
     pieces: [
-      half('topsleeve', [four, one, eight, seven, six], thirteen, eleven),
-      half('undersleeve', [fourteen, hollow, lower], fifteen, sixteen),
+      half('topsleeve', four, topHead, thirteen, eleven),
+      half('undersleeve', fourteen, underHead, fifteen, sixteen),
     ],
     annotations,
     table,
@@ -272,10 +289,10 @@ export function component(base: DraftModule<Measures>, n: 15 | 27): DraftModule<
           { key: 'cuff', label: 'Cuff', hint: 'Finished cuff girth.' },
         ]
       : [...base.fields.slice(0, 5), { key: 'wedge', label: 'Opening', hint: 'Distance between B and C at hem.' }],
-    exampleMeasures: { ...base.exampleMeasures, ...(arm ? { forearm: 18, elbow: 16, cuff: 12 } : { wedge: 1 }) },
+    exampleMeasures: { ...base.exampleMeasures, ...(arm ? { forearm: 18, elbow: 14.5, cuff: 11 } : { wedge: 1 }) },
     open: arm
       ? [
-          'Forearm, cuff and elbow example sizes are guessed. The armhole is measured on the cut outline. Check sleeve ease and cap shaping.',
+          'Forearm, cuff and elbow example sizes are guessed. The scye and underscye are measured on the stitching line. The two upper measurements follow the paper curves to 28 and 26. Curves and angled ends at 14 and 21 are estimated from the plate.',
         ]
       : [
           'The base garment is assumed to be Diagram 14. The split is taken through the waist dart centre with a quarter inch seam below. The alternative scye manipulation is omitted.',

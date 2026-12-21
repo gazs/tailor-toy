@@ -18,11 +18,11 @@ function points(n: number) {
   return (id: number | string) => table[id]!;
 }
 
-it('covers the garments in the 17th edition and the separate backless option', () => {
+it('covers the garments in the 17th edition and the backless and RAF sleeve variants', () => {
   // 8 is a collection of fly and pocket finishes. 55 and 57 are belt
   // details. 58 and 59 cover collars and posture changes.
   const numbers = Array.from({ length: 60 }, (_, i) => i + 1).filter((n) => ![8, 55, 57, 58, 59].includes(n));
-  expect(cpg.map(numberOf).sort((a, b) => a - b)).toEqual([...numbers, 12].sort((a, b) => a - b));
+  expect(cpg.map(numberOf).sort((a, b) => a - b)).toEqual([...numbers, 12, 34].sort((a, b) => a - b));
 });
 it.each(cpg)('$key has closed pieces with finite area at the printed measures', (mod) => {
   const m = mod.exampleMeasures;

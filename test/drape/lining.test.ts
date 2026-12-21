@@ -17,6 +17,7 @@ it('keeps jacket backs in the main cloth', () => {
 it('keeps both sides of the patrol stand in self cloth', () => {
   for (const panel of ['collar', 'collar mirrored']) {
     expect(feltUndercollar('mtoc2-no1-dress-jacket', panel)).toBe(false);
+    expect(feltUndercollar('cpg-patrol-jacket', panel)).toBe(false);
     expect(feltUndercollar('mtoc-lounge-jacket', panel)).toBe(true);
   }
 });

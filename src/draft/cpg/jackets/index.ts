@@ -45,10 +45,22 @@ function jacket(
       { key: 'seat', label: 'Seat', hint: 'Full seat girth.' },
       { key: 'fullLength', label: 'Full length', hint: 'Nape to hem.' },
     );
-  else input.push({ key: 'forearm', label: 'Forearm', hint: 'Inside sleeve length.' });
+  else
+    input.push(
+      {
+        key: 'cuff',
+        label: 'Cuff',
+        hint: 'Finished closed wrist girth before adding seams and button stand.',
+      },
+      { key: 'forearm', label: 'Forearm', hint: 'Inside sleeve length.' },
+    );
   if (direct)
     input.push(
-      { key: 'frontShoulder', label: 'Front shoulder', hint: 'From the nape round to the front of the scye.' },
+      {
+        key: 'frontShoulder',
+        label: 'Front shoulder',
+        hint: 'From the nape round to the front of the scye.',
+      },
       {
         key: 'overShoulder',
         label: 'Overshoulder',
@@ -78,7 +90,7 @@ function jacket(
       naturalWaist,
       fullLength,
       ...(direct ? { frontShoulder, overShoulder: 18.75 } : {}),
-      ...(n === 26 ? { forearm: 18 } : {}),
+      ...(n === 26 ? { forearm: 18, cuff: 9 } : {}),
     },
     ...(corpulent || direct || n === 26 ? { chartSuggestions: false } : {}),
     validate(m) {

@@ -65,3 +65,20 @@ it.each([
     expect(draw(f.min), k).not.toEqual(draw(f.max));
   }
 });
+
+it('fits the hacking collar to both notches', () => {
+  const m = { ...hisJacketMeasures(), fullLength: HACKING_EXAMPLE_MEASURES.fullLength };
+  const { NP } = draftHacking(m).points;
+  const { plan } = drapeGarment('mtoc-hacking-jacket');
+  expect(plan.collarOverShoulders).toBe(true);
+  expect(plan.mirrorGrid).toBe(true);
+  for (const sign of [1, -1]) {
+    const label = sign === 1 ? 'forepart' : 'forepart mirrored';
+    const front = plan.panels.find(p => p.label === label)!;
+    const seam = plan.seams.find(s => s.join === 'collar' && s.b === label)!;
+    expect(seam.lengthA).toBeCloseTo(seam.lengthB, 3);
+    const notch = front.points[seam.pairs.at(-1)![1]]!;
+    expect(notch.x).toBeCloseTo(sign * NP.x, 4);
+    expect(notch.y).toBeCloseTo(-NP.y, 4);
+  }
+});

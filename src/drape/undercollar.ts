@@ -75,7 +75,10 @@ export function undercollarRoll(mesh: DrapeMesh, radius: number, yielding = fals
     // back turn there so the felt cannot kick out at the gorge. The
     // transition length and exponent are fitted estimates, in radians
     // of neck arc and dimensionless power respectively.
-    const release = closed ? 0 : yielding ? Math.min(1, (radius * 2.25 / arc.at(-1)!) ** 9) : 1;
+    // The mesh stops the crease short of the seam. The last hinge
+    // carries the turn up to the midpoint of that unsampled interval.
+    const reach = arc.at(-1)! + Math.min(toSeam, length(tip, row.at(-2)!)) / 2;
+    const release = closed ? 0 : yielding ? Math.min(1, (radius * 2.25 / reach) ** 9) : 1;
     // Estimated roll set. The canvas yields towards the lapel, unlike
     // the hard crease used for a pleat. Both hands use the same arc law.
     row.forEach((v,i) => {

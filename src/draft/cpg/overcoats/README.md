@@ -13,3 +13,39 @@ The squared neck depth locates a point on the gorge. In the fitted coats, the la
 | 44 | Continue 46–44 by ¾″ to 45. |
 
 Diagrams 34, 36, 38, 39 and 41 are sleeve components. The fitting walks the curved front and back necklines and includes the raglan sleeve horns in the collar seam. The extra notch extensions remain free of that seam.
+
+### Diagram 34, set-in overcoat sleeve
+
+Use B's numbering for the finished draft. Its points 5, 6, 7 and 8 are
+A's 7, 8, 9 and 10. Set 9 forward of A. Both hindarms pass through 18
+to 17 and the two forearm edges finish at 10 and 15 on the same cuff
+line. The angled ends of the undersleeve at 19 (11 in A) and 4 are
+estimated at ¼″ across and ¼″ up. The curves between numbered points are read from the engraving.
+
+Page 78 uses the Chesterfield (33) to explain the common set-in sleeve.
+The standalone example keeps the printed 20½″ circumference. For fittings
+of 32, 33, 42–44, 51, 53 and 56, measure the actual armhole, including
+the curve below the pitches. Keep ¼″ on the seams and draw the wrist
+to finished length. Add the turning separately at cutting.
+
+Use the marks of 56 for the RAF preset. For the Army and Naval coats,
+estimate P at ⅝″ behind the front scye line and the back pitch halfway
+down to the breast line. Split and raglan sleeves retain their own drafts.
+The shoulder and side seam matches are walked on the inset stitching line
+between pitches and transferred to the cut. Match 12 to 13 and 18 to 18
+at the elbow. These ticks are sewing aids added to the construction.
+
+### Armhole above Diagram 34A
+
+Follow the front shoulder to the level of 30 with a half-inch hollow at
+mid-chord, using the marked offset at T on 56 as a guide for the other
+coats. Turn plumb, pass through P and come level at the bottom of the
+scye. The back approaches the upright at 23. The control lengths and
+the 1½″ side seam rise on 44 are estimates from the plates.
+
+Allow a quarter-inch flat on each piece where two seams are marked.
+Exclude these flats from both the sleeve walk and the side seam. Keep
+32's offset at 5 and 13 and 56's drop of ⅜″ from 10. On 51 read 27 and
+28 on the line one inch below the breast, with 38 two inches back from
+27. The plate puts 29 above 28, so the 2½″ rise is taken from 28 despite
+the text referring to 26. On 53 take the dart head to the lowered line at 39.

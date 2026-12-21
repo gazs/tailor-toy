@@ -79,9 +79,7 @@ const HACKING_SWEEPS: readonly (readonly [HackingPointId, HackingPointId])[] = [
 /**
  * The two darts, the sloped pocket mouth, and the dropped suppression line.
  *
- * The darts are marked on the piece rather than cut out of it, as the lounge's are. The
- * under-arm one dies on the mouth — which slopes here, so it leans with it — and the
- * front one is closed at both ends inside the piece.
+ * Both waist darts are marked on the forepart and finish on the sloping pocket mouth.
  */
 function folds(p: HackingPoints): FoldSpec<HackingPointId>[] {
   // The chest dart at the gorge, one line down from LN — this draft's own two figures on

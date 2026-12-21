@@ -59,3 +59,102 @@ it.each([
     }
   }
 });
+
+it.each([
+  'cpg-overcoat-sleeve', 'cpg-block-overcoat', 'cpg-db-chesterfield', 'cpg-db-ulster',
+  'cpg-guards-coat', 'cpg-corpulent-chesterfield', 'cpg-army-greatcoat',
+  'cpg-naval-greatcoat', 'cpg-raf-greatcoat',
+])('sets the Diagram 34 sleeve with a net wrist and matched elbows on %s', (key) => {
+  const { plan } = drapeGarment(key);
+  for (const join of ['forearmSeam', 'hindarmSeam']) {
+    const seams = plan.seams.filter(s => s.join === join);
+    expect(seams).toHaveLength(2);
+    for (const seam of seams) expect(seam.marks).toHaveLength(1);
+  }
+  const scye = plan.seams.filter(s => s.join === 'armhole' && !s.a.includes('mirrored'));
+  expect(scye).toHaveLength(4);
+  // Keep the fullness above the pitches on every set-in coat.
+  for (const seam of scye.filter(s => s.b === 'undersleeve')) {
+    const walk = (label: string, side: 0 | 1) => {
+      const points = plan.panels.find(p => p.label === label)!.points;
+      return seam.pairs.slice(1).reduce((sum, pair, i) => {
+        const a = points[seam.pairs[i]![side]]!, b = points[pair[side]]!;
+        return sum + Math.hypot(b.x - a.x, b.y - a.y);
+      }, 0);
+    };
+    expect(Math.abs(walk(seam.a, 0) - walk(seam.b, 1))).toBeLessThan(1 / 32);
+  }
+  const circumference = scye.reduce((n, seam) => n + seam.lengthA, 0);
+  const crown = plan.panels.find(p => p.label === 'topsleeve')!.drafted!;
+  expect(Math.min(...crown.map(p => p.cut.y))).toBeCloseTo(-circumference / 12, 5);
+  for (const label of ['topsleeve', 'undersleeve']) {
+    const panel = plan.panels.find(p => p.label === label)!;
+    const a = panel.drafted![2]!, b = panel.drafted![3]!;
+    for (const q of panel.points.slice(a.index, b.index + 1)) {
+      const area = (q.y - a.cut.y) * (b.cut.x - a.cut.x) - (q.x - a.cut.x) * (b.cut.y - a.cut.y);
+      expect(area).toBeCloseTo(0, 5);
+    }
+  }
+});
+
+it('sets the Diagram 34 sleeve at both Chesterfield pitches with the fullness above them', () => {
+  const { panels, seams } = drapeGarment('cpg-db-chesterfield').plan;
+  for (const suffix of ['', ' mirrored']) {
+    let crownEase = 0;
+    for (const part of ['forepart', 'back']) {
+      const front = part === 'forepart';
+      const a = part + suffix;
+      const points = panels.find(p => p.label === a)!.points;
+      for (const top of [true, false]) {
+        const b = (top ? 'topsleeve' : 'undersleeve') + suffix;
+        const { pairs } = seams.find(s => s.join === 'armhole' && s.a === a && s.b === b)!;
+        const pitch = points[pairs[front === top ? 0 : pairs.length - 1]![0]]!;
+        expect(Math.abs(pitch.x)).toBeCloseTo(front ? 14.125 : 9);
+        expect(pitch.y).toBeCloseTo(front ? 9.5 : 4.75);
+        const walk = (label: string, side: 0 | 1) => {
+          const ps = panels.find(p => p.label === label)!.points;
+          return pairs.slice(1).reduce((sum, pair, i) => {
+            const from = ps[pairs[i]![side]]!, to = ps[pair[side]]!;
+            return sum + Math.hypot(to.x - from.x, to.y - from.y);
+          }, 0);
+        };
+        const ease = walk(b, 1) - walk(a, 0);
+        if (top) crownEase += ease;
+        else expect(Math.abs(ease)).toBeLessThan(1 / 32);
+      }
+    }
+    expect(crownEase).toBeCloseTo(2, 1);
+  }
+});
+
+it('sews both Chesterfield collar falls from the notch through 47 and 51 to the roll', () => {
+  const { plan } = drapeGarment('cpg-db-chesterfield');
+  for (const side of ['', ' mirrored']) {
+    const front = plan.panels.find(p => p.label === 'forepart' + side)!;
+    const join = (name: string) => plan.seams.find(s => s.join === name && s.a === 'collar' + side && s.b === front.label)!;
+    const gorge = join('gorge').pairs;
+    expect(gorge.at(-1)).toEqual(join('collar').pairs.at(-1));
+    const a = front.points[gorge[0]![1]]!, b = front.points[gorge.at(-1)![1]]!;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2);
+  }
+});
+
+it('continues the Chesterfield collar along both peaks without sewing the tips down', () => {
+  const { plan } = drapeGarment('cpg-db-chesterfield');
+  for (const side of ['', ' mirrored']) {
+    const runs = plan.seams.filter(s => s.join === 'gorge' && s.a === 'collar' + side);
+    expect(runs).toHaveLength(2);
+    const [inner, outer] = runs;
+    expect(outer!.pairs.at(-1)).toEqual(inner!.pairs[0]);
+    const ps = plan.panels.find(p => p.label === 'forepart' + side)!.points;
+    const a = ps[outer!.pairs[0]![1]]!, b = ps[outer!.pairs.at(-1)![1]]!;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(1.875, 1);
+  }
+});
+
+it('sizes the fronts of civilian and service overcoats at 40 ligne, including sleeve previews', () => {
+  const keys = [...CPG_OVERCOATS.map(m => m.key), 'cpg-naval-greatcoat',
+    'cpg-army-greatcoat', 'cpg-raf-greatcoat', 'mtoc-db-overcoat'];
+  for (const key of keys) expect(drapeGarment(key).frontButtonDiameter, key).toBe(1);
+  expect(drapeGarment('cpg-raf-service-jacket').frontButtonDiameter).toBeUndefined();
+});

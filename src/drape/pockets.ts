@@ -7,6 +7,10 @@ export interface CoatPockets {
   readonly patrol?: ReturnType<typeof import('../draft/mtoc2/no1DressJacketAnnotations').patrolPockets>;
   readonly style: 'flap' | 'patch' | 'jets' | 'welts';
   readonly hip: readonly (readonly [Point, Point])[];
+  readonly patchFlap?: readonly Point[];
+  readonly breastFlap?: readonly Point[];
+  readonly belt?: readonly Point[];
+  readonly buckle?: readonly Point[];
   readonly breast?: readonly Point[];
 }
 
@@ -47,8 +51,8 @@ export function pocketCoordinates(mesh: DrapeMesh, source: readonly number[], si
 /** A modulating texture keeps checks and weave continuous under the raised
  * edges. Use one half per front so the breast welt appears only on the left. */
 export function pocketTexture(pockets: CoatPockets, metric: boolean, mesh: DrapeMesh, source: readonly number[], size: number, raised = false) {
-  const { hip, breast } = pockets;
-  const points = [...hip.flat(), ...(breast ?? [])];
+  const { hip, breast, breastFlap, belt, buckle } = pockets;
+  const points = [...hip.flat(), ...(breast ?? []), ...(belt ?? [])];
   const unit = metric ? CM_PER_IN : 1;
   const resolution = 64;
   const scale = resolution / unit;
@@ -96,7 +100,16 @@ export function pocketTexture(pockets: CoatPockets, metric: boolean, mesh: Drape
   for (const side of [0, 1]) {
     ctx.setTransform(scale, 0, 0, -scale, side * width - left * scale, top * scale);
     draw((jets ? hip.slice(0,-1) : hip).map(([p]) => p), jets ? hip.at(-1)! : hip[0]!, raised);
-    if ((side === 0 || pockets.patrol || pockets.style === 'welts') && breast) draw(breast, breast.slice(0,2));
+    if (pockets.patchFlap) draw(pockets.patchFlap, pockets.patchFlap.slice(2));
+    if ((side === 0 || breastFlap || pockets.patrol || pockets.style === 'welts') && breast) draw(breast, breast.slice(0,2));
+    if (breastFlap) draw(breastFlap, breastFlap.slice(2));
+    if (belt) draw(belt, belt.slice(0, 2));
+    if (side === 0 && buckle) {
+      draw(buckle, []);
+      ctx.lineWidth = 0.14;
+      ctx.strokeStyle = '#333';
+      ctx.strokeRect(buckle[0]!.x, buckle[0]!.y, buckle[2]!.x - buckle[0]!.x, buckle[2]!.y - buckle[0]!.y);
+    }
     if (pockets.patrol) {
       const { pleats, breastFlap, sideFlap } = pockets.patrol;
       for (const [a, b] of pleats) {
@@ -111,6 +124,12 @@ export function pocketTexture(pockets: CoatPockets, metric: boolean, mesh: Drape
     }
   }
   const uv = pocketCoordinates(mesh, source, size);
+  // Sample a plain section of the same belt across both backs.
+  if (belt) source.forEach((v, i) => {
+    const panel = mesh.panels[mesh.panelOf[v]!]!;
+    if (panel === 'back' || panel === 'back mirrored')
+      uv.set([belt[0]!.x + 1, mesh.rest[2*v+1]!, panel === 'back' ? 1 : -1], 3*i);
+  });
   for (let i = 0; i < uv.length; i += 3) {
     if (!uv[i+2]) continue;
     uv[i] = (uv[i]! * unit - left) * scale / width;

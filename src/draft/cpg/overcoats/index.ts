@@ -1,3 +1,4 @@
+import { setInLines } from './setIn';
 import type { DraftField, DraftModule } from '../../registry';
 import { positiveMeasureProblems } from '../../measures';
 import type { Drawing } from './drawing';
@@ -56,7 +57,7 @@ function pattern<M extends object>(
     },
     draft(m) {
       const d = draw(m);
-      return { pieces: d.pieces, annotations: d.annotations() };
+      return { pieces: d.pieces, annotations: d.annotations(), ...(id === 34 && { sewingLines: setInLines(d) }) };
     },
     points: (m) => draw(m).points,
     skeleton: (m) => draw(m).annotations(),
@@ -113,7 +114,9 @@ function arm(id: Sleeve, key: string, name: string, reference: number) {
     ],
     (measures) => sleeve(id, measures),
     [
-      'Sleeve for Diagram ' + reference + '. Match the coat chest and measure the finished armhole.',
+      id === 34
+        ? 'Set-in overcoat sleeve. Diagram 33 supplies the example scye. The wrist is drawn to finished length.'
+        : 'Sleeve for Diagram ' + reference + '. Match the coat chest and measure the finished armhole.',
       ...(id === 41
         ? ['Point 5 is measured from 3 as drawn. The text says 4, which narrows the back horn severely.']
         : []),
@@ -122,7 +125,9 @@ function arm(id: Sleeve, key: string, name: string, reference: number) {
             'The default 14 inch cuff gives the printed 7½ inch draft width at chest 36. Adjust the finished cuff independently for other sizes.',
           ]
         : []),
-      'Working draft. Pitch and shoulder lengths use chords. The seam shaping, split crown and cuff rake are estimates. Check the pitches and walk both seams before use.',
+      id === 34
+        ? 'The example uses the printed 20½ inch scye. For a fitting, measure the particular coat between pitches. Add a hem turning when cutting.'
+        : 'Working draft. Pitch and shoulder lengths use chords. The seam shaping, split crown and cuff rake are estimates. Check the pitches and walk both seams before use.',
     ],
   );
 }

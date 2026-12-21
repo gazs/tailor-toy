@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { loungeNeckline } from '../../src/drape/loungeSewing';
 import { dist } from '../../src/geom/vec';
 import { CM_PER_IN } from '../../src/units';
-import { collarSet, loungeStandStrips, foldSides, shapeCollar, jacketLayers, layCollarFall, turnFolds } from '../../src/drape/dress';
+import { dress, collarSet, loungeStandStrips, foldSides, shapeCollar, jacketLayers, layCollarFall, turnFolds } from '../../src/drape/dress';
 import { cutTopcollar } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
 import { collarFallStrips } from '../../src/drape/interlining';
@@ -103,7 +103,7 @@ it.each([
     expect(top.source[stand]).toBe(top.source[fall]);
     expect(new Set([fall, crown, stand]).size).toBe(3);
   }
-  expect(top.felt.some(x => x === 1)).toBe(true);
+  expect(top.source.every(v => top.felt[v] === 1)).toBe(true);
   const take = new Float32Array(m.faces.length);
   shapeCollar(m, key, collarLayer!, take);
   const shaped = new Set<number>();
@@ -147,6 +147,20 @@ it.each([
   top.match(positions);
   for (const [i, u] of checks) expect(top.flat[2 * i]).toBeCloseTo(u, 4);
 }, 20000);
+
+it('continues the 1938 reefer gorge smoothly to the peak on both fronts', () => {
+  const { plan } = drapeGarment('tc-db-reefer-jacket');
+  expect(plan.peakedLapel).toBe(true);
+  for (const label of ['forepart', 'forepart mirrored']) {
+    const front = plan.panels.find(p => p.label === label)!;
+    const seam = plan.seams.find(s => s.join === 'collar' && s.b === label)!;
+    // The last inch crosses GE. A step out to the cut edge here adds
+    // a quarter inch to the stand and buckles the fall beside the peak.
+    const end = seam.pairs.slice(-6).map(([, i]) => front.points[i]!);
+    const sewn = end.slice(1).reduce((sum, p, i) => sum + dist(end[i]!, p), 0);
+    expect(sewn - dist(end[0]!, end.at(-1)!)).toBeLessThan(0.01);
+  }
+});
 
 it('leaves clearance for the back when first turning the reefer collar', () => {
   const g = drapeGarment('tc-db-reefer-jacket');
@@ -200,7 +214,7 @@ it.each(['lab-lounge-jacket', 'mtoc-lounge-jacket', 'mtoc-single-breasted-blazer
   expect(p).toEqual(settled);
 });
 
-it.each(['lab-lounge-jacket', 'muller-two-button-jacket-sleeved', 'muller-three-button-jacket'])('%s protects both shoulders under the turned one-piece collar', key => {
+it.each(['lab-lounge-jacket', 'muller-two-button-jacket-sleeved', 'muller-three-button-jacket', 'mtoc-dinner-jacket'])('%s protects both shoulders under the turned one-piece collar', key => {
   const g = drapeGarment(key);
   const m = buildMesh({ ...g.plan, frontEase: 'fine-taper' }, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
   const seams = m.seams.filter(s => s.join === 'shoulderSeam');
@@ -255,19 +269,21 @@ it('keeps the facing and overlap but releases both roll shapes when raised', () 
   expect(up.rollAngle).toEqual(down.rollAngle);
 });
 
-it.each(['lab-lounge-jacket', 'tc-db-reefer-jacket'])('matches the %s stand to the net neckline on each side of the shoulder', key => {
+it.each(['lab-lounge-jacket', 'tc-db-reefer-jacket', 'mtoc-dinner-jacket', 'mtoc-shawl-dinner-jacket'])('matches the %s stand to the net neckline on each side of the shoulder', key => {
   const { plan } = drapeGarment(key);
   const neck = loungeNeckline(plan);
   const points = plan.panels.find(p => p.label === 'collar')!.points;
   const runs = plan.seams.filter(s => s.join === 'collar' && s.a === 'collar');
-  expect(runs.map(s => s.b)).toEqual(['back', 'forepart']);
-  expect(runs[0]!.pairs.at(-1)![0]).toBe(runs[1]!.pairs[0]![0]);
-  for (const run of runs) {
+  const dart = key === 'mtoc-dinner-jacket' || key === 'mtoc-shawl-dinner-jacket';
+  const lengths = dart ? [neck.back, neck.toDart, neck.front - neck.toDart] : [neck.back, neck.front];
+  expect(runs.map(s => s.b)).toEqual(dart ? ['back', 'forepart', 'forepart'] : ['back', 'forepart']);
+  for (const [index, run] of runs.entries()) {
+    if (index) expect(runs[index - 1]!.pairs.at(-1)![0]).toBe(run.pairs[0]![0]);
     let length = 0;
     for (let i = run.pairs[0]![0]; i < run.pairs.at(-1)![0]; i++) {
       length += dist(points[i]!, points[i + 1]!);
     }
-    expect(length).toBeCloseTo(run.b === 'back' ? neck.back : neck.front, 2);
+    expect(length).toBeCloseTo(lengths[index]!, 2);
   }
 });
 
@@ -288,4 +304,71 @@ it('keeps the reinforced nape on the fold at finer mesh spacing', () => {
     expect(length).toBeGreaterThan(1.9);
     expect(length).toBeLessThanOrEqual(2.35);
   }
+});
+
+it.each([
+  'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket', 'mtoc-reefer-jacket', 'mtoc-db-overcoat',
+  'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket',
+])('sews the %s gorge dart before attaching the collar', key => {
+  const g = drapeGarment(key);
+  const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const { start } = dress(g.family, m, g.form, g.waist);
+  const folds = foldSides(m);
+  for (const label of ['forepart', 'forepart mirrored']) {
+    const front = folds.find(f => m.panels[m.panelOf[f.on[0]!]!] === label)!;
+    const runs = m.seams.filter(s => (s.join === 'collar' || s.join === 'gorge') && s.b === label);
+    const neck = new Set(runs.flatMap(s => s.pairs.map(([, v]) => v)));
+    const dart = m.seams.find(s => s.join === 'dart' && s.a === label &&
+      s.pairs.some(([a, b]) => neck.has(a) && neck.has(b)))!;
+    expect(dart.pairs.length).toBeGreaterThan(1);
+    for (const [a, b] of dart.pairs) {
+      expect(start.slice(3 * a, 3 * a + 3)).toEqual(start.slice(3 * b, 3 * b + 3));
+      expect(front.side.includes(a)).toBe(front.side.includes(b));
+    }
+  }
+});
+
+// Compare the free edges after aligning the last half inch of stitching.
+// The separate gorge seam runs from the notch back to the roll.
+function peakOpening(key: string, peakDrop?: number) {
+  const { plan } = drapeGarment(key, peakDrop === undefined ? undefined : { peakDrop });
+  const gorge = plan.seams.find(s => s.join === 'gorge' && s.b === 'forepart');
+  const seam = gorge ?? plan.seams.filter(s => s.join === 'collar' && s.b === 'forepart').at(-1)!;
+  const pairs = gorge ? [...seam.pairs].reverse() : seam.pairs;
+  function turn(side: 0 | 1) {
+    const panel = plan.panels.find(p => p.label === (side ? seam.b : seam.a))!;
+    const points = panel.points;
+    const i = pairs.at(-1)![side];
+    const before = points[pairs.at(-3)![side]]!;
+    const step = Math.sign(i - pairs.at(-2)![side]);
+    // On the naval greatcoat the dart opens exactly at the notch.
+    const dart = panel.darts.find(d => d.from === i);
+    const free = dart?.to ?? i;
+    const at = points[i]!, start = points[free]!, after = points[free + step]!;
+    return Math.atan2(after.y - start.y, after.x - start.x) - Math.atan2(at.y - before.y, at.x - before.x);
+  }
+  return (turn(1) - turn(0)) * 180 / Math.PI;
+}
+
+it.each([
+  ['mtoc-reefer-jacket', 1.8], ['mtoc-reefer-jacket', 1], ['mtoc-reefer-jacket', 2.5],
+  ['mtoc-db-dinner-jacket', 1.28], ['mtoc-db-dinner-jacket', 0], ['mtoc-db-dinner-jacket', 2.5],
+  ['mtoc-dinner-jacket', 0.9], ['mtoc-dinner-jacket', 0], ['mtoc-dinner-jacket', 2.5],
+] as const)('keeps a narrow opening beside the %s peak at a %sin drop', (key, peakDrop) => {
+  const opening = peakOpening(key, peakDrop);
+  const target = key.includes('dinner') ? 2 : 8.5;
+  expect(opening).toBeGreaterThan(0);
+  expect(Math.abs(opening - target)).toBeLessThan(2.5);
+});
+
+it.each([
+  'mtoc-db-overcoat', 'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'tc-db-reefer-jacket',
+  'cpg-direct-sb-jacket', 'cpg-corpulent-sb-jacket', 'cpg-db-jacket', 'cpg-sb-dinner-jacket',
+  'cpg-db-tuxedo', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'cpg-morning-coat',
+  'cpg-corpulent-morning-coat', 'cpg-block-overcoat', 'cpg-db-ulster', 'cpg-guards-coat',
+  'cpg-corpulent-chesterfield', 'cpg-hunt-tail-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket', 'cpg-naval-greatcoat',
+])('the %s collar follows the exposed peak after sewing', key => {
+  const opening = peakOpening(key);
+  expect(opening).toBeGreaterThan(0);
+  expect(opening).toBeLessThan(11);
 });

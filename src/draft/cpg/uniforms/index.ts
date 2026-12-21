@@ -193,7 +193,7 @@ function moduleFor([
         : []),
       ...(n === 56
         ? [
-            'The half-belt length is guessed from the half back. Lower pleat depth is set to 6½ inches. The vent folding and tacking order is given on pp.124–125.',
+            'The half-belt length is estimated from the half back. M is estimated ¾ inch forward of B. The small pleat takes up 1 inch. Lower pleat depth is set to 6½ inches. The vent folding and tacking order is given on pp.124–125. The fitting uses the Diagram 34 overcoat sleeve.',
           ]
         : []),
       ...(n === 54

@@ -56,6 +56,10 @@ export type ShawlPoints = GenericDraftPoints<ShawlPointId>;
 export const STATED_WIDTH_AT_CHEST = 4;
 export const STATED_WIDTH_AT_WAIST = 3.25;
 
+/** Diagram 22B places the mouth about ⅞in along the gorge beyond the
+ * crease, roughly 3in forward of 24 and 3½in down on the plate. */
+export const SHAWL_DART_ALONG = 0.47;
+
 export const SHAWL_POINTS: readonly PointDef[] = variantDefs<ShawlPointId, DinnerPointId, JacketMeasures, JacketDerived>(
   DINNER_POINTS,
   {

@@ -82,7 +82,7 @@ it.each([
   const support = torsoSupport(mesh, g.form, start);
   const pressed = mesh.seams.filter(s => s.join === 'sideSeam' || s.join === 'forearmSeam' ||
     s.join === 'hindarmSeam' || (s.join === 'centreBackSeam' &&
-      (s.a === 'back' || (key === 'mtoc-lounge-jacket' && s.a === 'collar'))));
+      (s.a === 'back' || (key.startsWith('mtoc-') && s.a === 'collar'))));
   const runs = seamBending(mesh.seams);
   expect(runs.filter(s => s.multiplier === 80).map(s => s.pairs)).toEqual(pressed.map(s => s.pairs));
   const bendingVertices = new Set(runs.flatMap(s => s.pairs.flat()));

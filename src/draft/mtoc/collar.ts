@@ -37,10 +37,10 @@ export interface CollarCoat {
   readonly gorge: Path;
   /** The back's neck edge, centre back to the neck point: 4 to 5 on the plate. */
   readonly backNeck: number;
-  /** Fitting adaptation for the sewn lounge only. Omit for the book draft. */
+  /** Fitting adaptation for a sewn stand. Omit for the book draft. */
   readonly sewnNeckline?: number;
-  /** On the dress coat the fall ends beside the exposed D–peak edge. */
-  readonly followPeak?: boolean;
+  /** Follow the exposed peak in the flat draft or with seams aligned. Dinner coats have a longer, closer end. */
+  readonly followPeak?: 'flat' | 'sewn' | 'dinner';
 }
 
 export type CollarSection = 'A' | 'B';
@@ -204,6 +204,26 @@ function sectionDefs(s: CollarSection): readonly Def[] {
   ];
 }
 
+function peakEnd(coat: CollarCoat, start: Point, shoulder: Point, notch: Point): Point {
+  const edge = sub(coat.lapel.point, coat.lapel.notch);
+  const peak = unit(edge);
+  const towardNeck = squareToward(peak, notch, coat.neck);
+  const dinner = coat.followPeak === 'dinner';
+  // A closer opening (about 2°) along the dinner jacket’s longer end.
+  let end = unit(plus(peak, towardNeck, dinner ? 0.035 : 0.15));
+  if (dinner || coat.followPeak === 'sewn') {
+    // Transfer the opening into the stand's frame at 11.
+    const stand = { start, segments: [through(start, shoulder, notch)] };
+    const from = gorgeRunAt(coat.gorge, coat.lapel.notch);
+    const to = gorgeRunAt(stand, notch);
+    const cos = dot(from, to), sin = from.x * to.y - from.y * to.x;
+    end = { x: cos * end.x - sin * end.y, y: sin * end.x + cos * end.y };
+  }
+  // Estimate the dinner collar end at two thirds of the exposed lapel top.
+  const length = dinner ? Math.min(2.5, Math.hypot(edge.x, edge.y) * 2 / 3) : STEP_END;
+  return plus(notch, end, length);
+}
+
 /** Section A's front end: 10, the stand's passing point, 11 at the step, 12, and 13 the lapel point. */
 const STEP: readonly Def[] = [
   {
@@ -251,16 +271,10 @@ const STEP: readonly Def[] = [
     id: '12',
     part: 'collar',
     book: 'At the step, 12 is 1½″ from 11 and 13 is 1½″ from the line 11–12.',
-    reading: '1½in from 11, turned off the line 11–13 toward the collar until 13 stands 1½in square off the line 11–12. Where 13 is nearer 11 than that, 12 stands square above the gorge. On a peaked lapel 13 is the step\'s, so the collar keeps the step\'s shape.',
+    reading: '1½in from 11, turned off the line 11–13 toward the collar until 13 stands 1½in square off the line 11–12. Where 13 is nearer 11 than that, 12 stands square above the gorge. On a peaked lapel, set the end beside the actual peak.',
     resolve: (c) => {
       const [a, b] = [c.p('11'), c.p('13')];
-      if (c.m.followPeak) {
-        // Keep the 1½ inch end. Leave a small estimated opening between
-        // the two edges instead of swinging a step collar over the peak.
-        const peak = unit(sub(c.m.lapel.point, c.m.lapel.notch));
-        const towardNeck = squareToward(peak, a, c.m.neck);
-        return plus(a, unit(plus(peak, towardNeck, 0.15)), STEP_END);
-      }
+      if (c.m.followPeak) return peakEnd(c.m, c.p('8'), c.p('S'), a);
       const v = sub(b, a);
       const D = Math.hypot(v.x, v.y);
       const d = gorgeRunAt(c.m.gorge, c.m.lapel.notch);
@@ -362,29 +376,29 @@ export function draftCollar(coat: CollarCoat, section: CollarSection, t?: SeamTu
   const defs = DEFS[section];
   let p = resolvePoints<Id, CollarCoat, Derived>(defs, coat, { up, back }, `mtoc collar, Section ${section}`);
 
-  // On the made-up lounge, set 6 a quarter inch off the crease and
-  // walk the stand onto the actual neckline. Slide the whole CB group
-  // along the crease, preserving the spring, stand and fall widths.
-  const fitted = section === 'A' && coat.sewnNeckline !== undefined;
-  if (fitted) {
-    const target = coat.sewnNeckline!;
-    const shift = 0.25 - SECTION.A.sixFromTwo;
+  // Walk the stand onto the sewn neckline by moving the centre back
+  // group together, preserving the spring and the stand and fall widths.
+  function fitBack(end: Point, shift: number, remaining = 0) {
+    if (coat.sewnNeckline === undefined) return;
+    const target = coat.sewnNeckline - remaining;
     const start = plus(p['8'], back, shift);
     let advance = 0;
     for (let i = 0; i < 8; i++) {
       const a = plus(start, up, advance);
-      const error = target - runLength(a, [through(a, p.S, p['11'])]);
+      const error = target - runLength(a, [through(a, p.S, end)]);
       if (Math.abs(error) < 0.0001) break;
-      if (i === 7) throw new Error('Lounge collar could not be matched to the sewn neckline');
+      if (i === 7) throw new Error('Collar could not be matched to the sewn neckline');
       advance += error;
     }
     const move = (q: Point) => plus(plus(q, back, shift), up, advance);
     p = { ...p, '2': plus(p['2'], up, advance), '6': move(p['6']), '8': move(p['8']), '9': move(p['9']) };
   }
-  const centreBack = through(p['8'], p['6'], p['9']);
   let stand: Segment[];
   let front: Segment[];
   if (section === 'A') {
+    fitBack(p['11'], 0.25 - SECTION.A.sixFromTwo);
+    // Moving 8 changes the tangent at 11. Walk the peak on the fitted stand.
+    if (coat.sewnNeckline !== undefined && coat.followPeak) p = { ...p, '12': peakEnd(coat, p['8'], p.S, p['11']) };
     stand = [through(p['8'], p['S'], p['11'])];
     // 11 → 12, then the fall 9 ← 12 hollowing toward the collar.
     front = [{ kind: 'line', to: p['12'] }, bowed(p['12'], p['9'], figureIn(COLLAR_FIGURES, 'collarFallHollow', t), p['6'])];
@@ -402,12 +416,17 @@ export function draftCollar(coat: CollarCoat, section: CollarSection, t?: SeamTu
     });
     // One curve from 8 through S onto the line a quarter of the way along the gorge, then that line.
     const join = 10;
-    stand = [through(p['8'], p['S'], inside[join]!), ...lineRun([inside[join]!, ...inside.slice(join + 1, -1), p['13']])];
+    const tail = lineRun([...inside.slice(join, -1), p['13']]);
+    // Fit the back of the shawl to the closed neckline. Keep the rounded
+    // front fixed at 13 so the topcollar flows into the lapel edge.
+    fitBack(inside[join]!, 0, runLength(inside[join]!, tail));
+    stand = [through(p['8'], p.S, inside[join]!), ...tail];
     // The fall from 9 along its chord, rounding into 13 down the lapel's edge there: one round, as the plate draws it.
     const dir = directionAt(coat.lapel.edges[0]!, p['13']);
     const down = dot(dir, up) > 0 ? { x: -dir.x, y: -dir.y } : dir;
     front = [reverseSeg(p['9'], tangents(p['9'], sub(p['13'], p['9']), p['13'], down))];
   }
+  const centreBack = through(p['8'], p['6'], p['9']);
   const standPath: Path = { start: p['8'], segments: stand };
   // The ring: 8 → stand → 11 (13) → the front end and the fall → 9 → centre back → 8.
   const ring: AllowedRing = {
@@ -419,7 +438,7 @@ export function draftCollar(coat: CollarCoat, section: CollarSection, t?: SeamTu
     ],
   };
   // Run into the straight lapel crease tangentially at 7.
-  const curve = fitted
+  const curve = coat.sewnNeckline !== undefined
     ? tangents(p['6'], sub(p['7'], p['6']), p['7'], sub(p['1'], p.N))
     : through(p['6'], p['N'], p['7']);
   const roll = [...sample(p['6'], curve), meets(p['7'], { x: -up.x, y: -up.y }, flattenRun(standPath))];

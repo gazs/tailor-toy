@@ -474,12 +474,12 @@ export function creaseLine(p: DinnerPoints): { head: Point; foot: Point } {
  * 0.6 of the way along and runs about 3in down into the forepart, which is also the
  * reefer's figure on the reefer's plate. Flagged in the module's open list.
  */
-export function gorgeDart(p: Pick<DinnerPoints, '24'>, gorgeRun: { start: Point; segments: readonly Segment[] }): {
+export function gorgeDart(p: Pick<DinnerPoints, '24'>, gorgeRun: { start: Point; segments: readonly Segment[] }, along = GORGE_DART_ALONG): {
   mouthA: Point;
   mouthB: Point;
   tip: Point;
 } {
-  const [mouthA, mouthB] = mouthOnEdge(gorgeRun, GORGE_DART_ALONG, GORGE_DART);
+  const [mouthA, mouthB] = mouthOnEdge(gorgeRun, along, GORGE_DART);
   const centre = at((mouthA.x + mouthB.x) / 2, (mouthA.y + mouthB.y) / 2);
   return { mouthA, mouthB, tip: at(centre.x - GORGE_DART_LEAN, centre.y - GORGE_DART_LENGTH) };
 }
