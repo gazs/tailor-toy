@@ -39,6 +39,8 @@ export interface CollarCoat {
   readonly backNeck: number;
   /** Fitting adaptation for the sewn lounge only. Omit for the book draft. */
   readonly sewnNeckline?: number;
+  /** On the dress coat the fall ends beside the exposed D–peak edge. */
+  readonly followPeak?: boolean;
 }
 
 export type CollarSection = 'A' | 'B';
@@ -252,6 +254,13 @@ const STEP: readonly Def[] = [
     reading: '1½in from 11, turned off the line 11–13 toward the collar until 13 stands 1½in square off the line 11–12. Where 13 is nearer 11 than that, 12 stands square above the gorge. On a peaked lapel 13 is the step\'s, so the collar keeps the step\'s shape.',
     resolve: (c) => {
       const [a, b] = [c.p('11'), c.p('13')];
+      if (c.m.followPeak) {
+        // Keep the 1½ inch end. Leave a small estimated opening between
+        // the two edges instead of swinging a step collar over the peak.
+        const peak = unit(sub(c.m.lapel.point, c.m.lapel.notch));
+        const towardNeck = squareToward(peak, a, c.m.neck);
+        return plus(a, unit(plus(peak, towardNeck, 0.15)), STEP_END);
+      }
       const v = sub(b, a);
       const D = Math.hypot(v.x, v.y);
       const d = gorgeRunAt(c.m.gorge, c.m.lapel.notch);

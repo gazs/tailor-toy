@@ -20,7 +20,10 @@ export function braceSurface(fit: Braces) {
   }
   function frame(path: Vec3[], i: number) {
     const p = path[i]!, normal = fit.normal(p);
-    const along = unit(delta(path[Math.min(i+1,path.length-1)]!,path[Math.max(i-1,0)]!));
+    // Average the direction over several rows on the shoulder so
+    // adjacent strips do not twist at a change in body contour.
+    const span = path.length > 20 ? 3 : 1;
+    const along = unit(delta(path[Math.min(i+span,path.length-1)]!,path[Math.max(i-span,0)]!));
     return {p, normal, along, across:unit(cross(along,normal))};
   }
   function ribbon(path: Vec3[], leather = false) {
@@ -38,7 +41,9 @@ export function braceSurface(fit: Braces) {
     });
   }
   function patch(path: Vec3[], i: number, width: number, height: number, c: number[], offset: number, round = false) {
-    const {p,normal,along,across} = frame(path,i);
+    const {p,normal,across} = frame(path,i);
+    // Hardware lies flat on the surface even when the tab arches away.
+    const along = unit(cross(normal,across));
     const centre = move(p,normal,offset);
     const id = vertex(centre,c), n = round ? 20 : 4;
     for (let j=0;j<n;j++) {
@@ -74,7 +79,17 @@ export function braceSurface(fit: Braces) {
     gloss.length = fixed[2];
     for (const {ids,path} of fit.branches) for (const v of ids) {
       const p = button(P,v);
-      const tab = Array.from({length:15}, (_,i) => fit.outside(mix(p,path[0]!,i/14),.075));
+      // Lift the leather over the edge of the cloth above the button.
+      const outward = fit.normal(p);
+      // The raised back peaks stand proud of the lumbar hollow.
+      // Bring the tab out early, then ease it back to the web.
+      const raised = ids === rear!.ids && fit.highBack;
+      const tab = Array.from({length:15}, (_,i) => {
+        const t = i/14;
+        const q = mix(p,path[0]!,t);
+        const lift = raised ? (.07+6*t)*(1-t)**3 : 1.2*t*(1-t)**2;
+        return fit.outside(move(q,outward,lift),.075);
+      });
       ribbon(tab,true);
       patch(tab,0,.65,.7,hide,.095,true);
       patch(tab,0,.46,.46,horn,.13,true);

@@ -69,3 +69,21 @@ it('transmits front tension around the shoulder to the back button', async () =>
     expect((await d.positions())[10]).toBeGreaterThan(.0001);
   } finally { d.destroy(); }
 });
+
+it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers'])(
+  'supports %s on two front pairs and one button per raised back peak', key => {
+    const g = drapeGarment(key);
+    const m = buildMesh(g.plan, g.creases);
+    const p = Float32Array.from(dress(g.family, m, g.form, g.waist).start, x => x * IN);
+    const fit = fitBraces(m, g, p)!;
+    expect(fit.branches.map(b => b.ids.length)).toEqual([2, 2, 2]);
+    expect(fit.highBack).toBe(true);
+    const pairs = bracePairs(m);
+    expect(pairs).toHaveLength(4);
+    expect(new Set(pairs.flat()).size).toBe(6);
+    for (const { path } of fit.branches.slice(1)) {
+      // The contact solver must not push the web sideways over the shoulder.
+      for (const q of path.slice(13, 45)) expect(q.x).toBeCloseTo(path[12]!.x, 5);
+    }
+  },
+);

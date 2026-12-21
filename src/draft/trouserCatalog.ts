@@ -153,7 +153,7 @@ export interface Entry {
 export function figure(family: Family, m: any): { seat: number; waist: number; bodyrise: number } {
   return family === 'muller'
     ? { seat: m.hip, waist: m.waistband, bodyrise: m.sideLength - m.inseam }
-    : { seat: m.seat, waist: m.waist, bodyrise: derive(m).bodyrise };
+    : { seat: m.seat, waist: m.waist, bodyrise: m.rise ?? derive(m).bodyrise };
 }
 
 /**
@@ -216,7 +216,16 @@ const cornerAt = (corner: string, up: string, alongFork: string) => (p: any) => 
   alongFork: p[alongFork] as Point,
 });
 
+import { sportsEntry } from './cpg/sportsSeams';
+import { PLUS_FOURS } from './cpg/sports';
+import { BREECHES, JODHPURS } from './cpg/riding';
+import { SKI } from './cpg/ski';
+
 export const ENTRIES: readonly Entry[] = [
+  sportsEntry(4, PLUS_FOURS),
+  sportsEntry(5, BREECHES),
+  sportsEntry(6, JODHPURS),
+  sportsEntry(7, SKI),
   { name: 'CPG normal', key: 'cpg-normal-trousers', family: 'trouser', unit: 'in', example: EXAMPLE_MEASURES, proportionate: true, band: 0,
     build: (m) => normal.draftNormalTrouserPieces(m), joins: normal, seatSeam: buildNormalSeatSeam, figures: NORMAL_SEAT_SEAM_FIGURES,
     corner: cornerAt('O', '3', '9') },

@@ -16,13 +16,15 @@ import { PALETTE } from '../view/render';
 import { draftInHash, pageNav } from '../pages';
 import './style.css';
 
-const GARMENTS = ['trousers', 'waistcoat', 'shirt', 'coat', 'sleeve', 'one-off'] as const;
+const GARMENTS = ['trousers', 'waistcoat', 'shirt', 'skirt', 'cape', 'coat', 'sleeve', 'one-off'] as const;
 type Garment = (typeof GARMENTS)[number];
 
 function garmentOf(key: string): Garment {
   if (key.startsWith('oneoff:')) return 'one-off';
   if (key.endsWith('-trousers')) return 'trousers';
   if (key.endsWith('-shirt')) return 'shirt';
+  if (key.endsWith('-cape')) return 'cape';
+  if (key.endsWith('-skirt')) return 'skirt';
   if (key.endsWith('-waistcoat')) return 'waistcoat';
   if (key.endsWith('-sleeve')) return 'sleeve';
   return 'coat';
@@ -101,6 +103,7 @@ for (const [book, ms] of byBook) {
     const open = el('a', 'dr-name', m.name);
     open.href = `/index.html#${m.key}`;
     const at = el('span', 'dr-at', m.source.at);
+    if (m.workingDraft) at.append(el('span', 'dr-flag', 'working draft'));
     if (m.source.plate === undefined || m.source.plateUnframed !== undefined) at.append(el('span', 'dr-flag', 'no plate'));
     const alts = el('span', 'dr-alts');
     for (const [href, name] of [['/shaper.html', 'shaper'], ['/plate.html', 'plate']] as const) {

@@ -14,8 +14,8 @@
  * - **the back scye is plumb at 13**, the back pitch and the armhole's backmost point,
  *   and nowhere else — it does not run along 12's vertical;
  * - **the sidebody's and forepart's edges are plumb at 40 and 41** — each is its piece's
- *   extremum there — and plumb again at 48 and 49, where the run continues straight
- *   to the hem;
+ *   extremum there — and plumb again at 48 and 49, where the upper seams end
+ *   at the pocket;
  * - **the front scye is level where it meets the chest line at 37**, and the underarm
  *   curve arrives there level too — so the sidebody-to-forepart join is crossed level
  *   from both sides;
@@ -37,9 +37,6 @@ import { buildRun, fairThrough, type SeamRun } from '../seams';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import type { SrjmJacketPointId, SrjmJacketPoints } from './jacket';
-
-/** *"Mark up 3 inches from 7. Then mark in 1/8"* — and the two side seams' *"1 inch ... 1/8"*. */
-const TAKEN_IN = 0.125;
 
 /** The back neck's sag off its chord 0 → 11. *"draw in neck curve"*. */
 const BACK_NECK_SAG = 0.2;
@@ -176,9 +173,9 @@ export function sidebodyStep(p: SrjmJacketPoints): Run {
  */
 export function backSideSeam(p: SrjmJacketPoints): Run {
   return buildRun(p, '18', [
-    // Straight — "to nothing" — at the chest line end, ⅛in of bow toward the back, and
-    // the drawn corner at 23 where the ruled line to 24 takes over.
-    { kind: 'curve', to: '23', shape: [{ kind: 'flat', end: 'start' }, { kind: 'depth', by: TAKEN_IN, toward: p['4'] }] },
+    // At the marked intake the tangent runs parallel to the original guide.
+    { kind: 'curve', to: '23X', shape: [{ kind: 'flat', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: p['23'].x - p['18'].x, y: p['23'].y - p['18'].y } }] },
+    { kind: 'curve', to: '23', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'flat', end: 'end' }] },
     { kind: 'line', to: '24' },
   ]);
 }
@@ -190,18 +187,16 @@ export function backHem(p: SrjmJacketPoints): Run {
 
 /**
  * The centre back, 9 → 8 → 7 plumb, 7 → 1 with ⅛in taken in *"3 inches from 7 ... up to
- * nothing at Mark 1"*, then 1 → 0 bellying ⅛in forward at 2 and arriving plumb at 0 for
+ * nothing at Mark 1"*, then 1 → 0 bellying ⅛in backward at 2 and arriving plumb at 0 for
  * the mirror join. Net: *"Except for the ... back seam."*
  */
 export function centreBackSeam(p: SrjmJacketPoints): Run {
   return buildRun(p, '9', [
     { kind: 'line', to: '8' },
     { kind: 'line', to: '7' },
-    { kind: 'curve', to: '1', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'depth', by: TAKEN_IN, toward: p['25'] }] },
-    // Hollowed forward below the chest line and rounded out behind the line above it,
-    // over the blades: the seam changes side at 1, so the S is the book's own and is
-    // asked for outright.
-    { kind: 'curve', to: '2X', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: 1 } }], opts: { allowInflection: true } },
+    { kind: 'placed', to: '2X', segments: fairThrough([p['7'], p['7X'], p['1'], p['2X']], {
+      start: { x: 0, y: 1 }, end: { x: 0, y: 1 },
+    }) },
     { kind: 'curve', to: '0', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: 1 } }], opts: { allowInflection: true } },
   ]);
 }
@@ -253,9 +248,8 @@ export function sidebodyHem(p: SrjmJacketPoints): Run {
 export function sidebodyBack(p: SrjmJacketPoints): Run {
   return buildRun(p, '19', [
     { kind: 'line', to: '20' },
-    // 18 is plumb above 20, so the ⅛in stands forward of a plumb chord and runs out to
-    // nothing — straight — at 18. The drawn corner at 20 is the book's own.
-    { kind: 'curve', to: '18', shape: [{ kind: 'depth', by: TAKEN_IN, toward: p['25'] }, { kind: 'flat', end: 'end' }] },
+    { kind: 'curve', to: '20X', shape: [{ kind: 'flat', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: 1 } }] },
+    { kind: 'curve', to: '18', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'flat', end: 'end' }] },
   ]);
 }
 
@@ -314,12 +308,19 @@ function scyeArriving37(p: SrjmJacketPoints): Point {
   return { x: -continuing.x, y: -continuing.y };
 }
 
-/** *"front seam of forepart ... 43-41-49"*, then on down to 42. Plumb at 43, as the sidebody's is at 37; plumb at 41 and at 49. */
+/** *"front seam of forepart ... 43-41-49"*, ending at the pocket mouth. Plumb at 43, as the sidebody's is at 37; plumb at 41 and at 49. */
 export function forepartSideSeam(p: SrjmJacketPoints): Run {
   return buildRun(p, '43', [
     { kind: 'curve', to: '41', shape: [{ kind: 'tangent', end: 'start', dir: PLUMB }, { kind: 'tangent', end: 'end', dir: PLUMB }], opts: { allowInflection: true } },
     { kind: 'curve', to: '49', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: PLUMB }], opts: { allowInflection: true } },
-    { kind: 'line', to: '42' },
+  ]);
+}
+
+/** The ½in taken up by the dart ends at the mouth. Below it, start
+ * on 37's vertical and ease back to a plumb finish at the hem. */
+export function forepartBelowPocket(p: SrjmJacketPoints): Run {
+  return buildRun(p, '48', [
+    { kind: 'curve', to: '42', shape: [{ kind: 'flat', end: 'start' }, { kind: 'tangent', end: 'end', dir: PLUMB }] },
   ]);
 }
 
@@ -409,6 +410,8 @@ export function srjmJacketEdges(p: SrjmJacketPoints, t?: SeamTuning): Record<str
     'front scye': asPath(frontScye(p, t), p['34']),
     'forepart step': asPath(forepartStep(p), p['37']),
     'forepart side seam': asPath(forepartSideSeam(p), p['43']),
+    'pocket step': asPath(buildRun(p, '49', [{ kind: 'line', to: '48' }]), p['49']),
+    'forepart below pocket': asPath(forepartBelowPocket(p), p['48']),
     'forepart hem': asPath(forepartHem(p), p['42']),
     'front round': asPath(frontRound(p), p['58']),
     'front edge': asPath(frontEdge(p), p['57']),

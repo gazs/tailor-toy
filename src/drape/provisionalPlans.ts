@@ -1,6 +1,8 @@
 // Example cuts with temporary braces and approximate sleeve pitch.
 // These use the same construction as the before/after fitting photographs.
-import { JACKET_SEAM_ALLOWANCE } from '../draft/jacketMeasures';
+import { draftFcSleeve } from '../draft/firstCourse/sleeve';
+import { flapRun } from '../draft/pockets';
+import { FC_JACKET_EXAMPLE_MEASURES, JACKET_SEAM_ALLOWANCE } from '../draft/jacketMeasures';
 import { VENT_WIDTH } from '../draft/mtoc/overcoatAnnotations';
 import { openVent } from './vents';
 import { draftFigure } from './customFigure';
@@ -13,12 +15,14 @@ import type { Point, Path, Segment } from '../geom/types';
 import { ENTRIES as coats } from '../draft/coatCatalog';
 import { ENTRIES as trousers } from '../draft/trouserCatalog';
 import { draftVincentWaistcoatPieces } from '../draft/vincent/waistcoatPieces';
+import { FRONT_DART_TOP_ABOVE_32 } from '../draft/firstCourse/singleBreastedWaistcoat';
 import { draftFcWaistcoatPieces } from '../draft/firstCourse/waistcoatPieces';
+import { eveningBodyDarts, eveningSkirtDart, EVENING_DRESS_COAT_EXAMPLE_MEASURES } from '../draft/mtoc/eveningDressCoat';
 import { MORNING_COAT_EXAMPLE_MEASURES, frontButton as morningButton, type MorningPoints } from '../draft/mtoc/morningCoat';
+import { patrolBodyDarts, patrolNeckDart, patrolPockets } from '../draft/mtoc2/no1DressJacketAnnotations';
 import { frontButtons as patrolButtons } from '../draft/mtoc2/no1DressJacket';
-import { frontButtons as cpgButtons } from '../draft/cpg18/sbJacket';
-import { frontButtons as fcButtons } from '../draft/firstCourse/loungeJacket';
-import { frontButtons as vincentButtons } from '../draft/vincent/loungeJacket';
+import { frontDart as fcFront, underArmDart as fcUnder, frontButtons as fcButtons, pocketMouth as fcMouth, FC_POCKET_FLAP } from '../draft/firstCourse/loungeJacket';
+import { underarmCut, frontButtons as vincentButtons, pocketMouth as vincentMouth, weltMouth, VINCENT_POCKET_FLAP, WELT_DEPTH } from '../draft/vincent/loungeJacket';
 import { frontButtons as srjmButtons } from '../draft/srjm/jacket';
 import { draftSrjmJacketPieces } from '../draft/srjm/jacketPieces';
 import { draftSrjmSleevePieces } from '../draft/srjm/sleevePieces';
@@ -30,7 +34,7 @@ import { NO1_DRESS_EXAMPLE_MEASURES } from '../draft/mtoc2/uniformMeasures';
 import { draftLadiesSleevePieces } from '../draft/mtoc2/sleevePieces';
 import { garmentSewingPlan, trouserSewingPlan } from '../draft/sewingPlan';
 import { flattenCubic } from '../geom/bezier';
-import { reverseRun as rev } from '../geom/path';
+import { lineRun, reverseRun as rev } from '../geom/path';
 import { add, lerp, rotate, sub, scale } from '../geom/vec';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { insidePolygon } from '../geom/triangulate';
@@ -126,12 +130,8 @@ function legs(t: Entry, pressedTurnUp: SewingHelpers['pressedTurnUp']) {
   }
   return { plan: { ...plan, ties }, waist, ...(pressed && { turnUp: pressed.turnUp }) };
 }
-const sleeves: Record<string, () => { rings: Readonly<Record<string, AllowedRing>>; edges: Readonly<Record<string, Path>> }> = {
-  'vincent-lounge-jacket': draftVincentSleevePieces,
-  'mtoc2-sb-panel-jacket': draftLadiesSleevePieces,
-};
 export function provisionalEntries(
-  { d24Sleeve, mtocCanvas, pressedTurnUp, lengthTo, facingCut, singleBreasted, stepCollarPlan, pressed, crossing, sewRound, mapRing, mapPath, head, tail }: SewingHelpers,
+  { cutGorgeDart, forepartWithDartList, dartAtScye, joinDartToScye, d24Sleeve, mtocCanvas, pressedTurnUp, lengthTo, facingCut, singleBreasted, stepCollarPlan, pressed, crossing, sewRound, mapRing, mapPath, head, tail }: SewingHelpers,
 ) {
   const extra: Record<string, DrapeEntry> = {};
   function addEntry(key: string, family: DrapeEntry['family'], build: DrapeEntry['build']) {
@@ -146,7 +146,12 @@ export function provisionalEntries(
         return { tapes, marks };
       } }),
       figures: [],
-      drafted: () => key + ' · temporary basting, example measures',
+      drafted: () => ({
+        'first-course-lounge-jacket': 'First Course · example measures · standard sleeve, dropped pitch (pp. 91–93), MTOC step collar',
+        'vincent-lounge-jacket': 'Vincent · example measures · book sleeve and pitches, MTOC step collar',
+        'first-course-single-breasted-waistcoat': 'First Course · example measures · estimated six-button row anchored at 27',
+        'mtoc2-no1-dress-jacket': 'No. 1 Dress · example measures · Diagram 71 pockets and fitted standing collar',
+      } as Record<string, string>)[key] ?? key + ' · temporary basting, example measures',
     };
   }
   for (const key of [
@@ -158,11 +163,10 @@ export function provisionalEntries(
   }
   for (const key of [
     'mtoc-morning-coat',
-    'cpg18-sb-jacket',
+    'mtoc-evening-dress-coat',
     'first-course-single-breasted-waistcoat',
     'first-course-lounge-jacket',
     'vincent-lounge-jacket',
-    'muller-basic-jacket',
     'srjm-jacket',
     'mtoc2-sb-panel-jacket',
     'mtoc2-no1-dress-jacket',
@@ -191,9 +195,22 @@ export function provisionalEntries(
       });
       function closure() {
         switch (key) {
+          case 'mtoc-evening-dress-coat': {
+            // MTOC leaves the show buttons unmarked. Transfer the three
+            // centres from CPG Pocket 17th ed., Diagram 28, p. 67.
+            // Estimate from the plate: relative to the rise C–53 the
+            // centres are 30%, 86%, 142% above C. Across, the inset
+            // from C is about 0.8 of C–53's horizontal run, increasing
+            // by 0.55 per button. Round to quarters and anchor to 37
+            // since waist mark 28 can lie outside a stout forepart.
+            const rise = p['42'].y - p['37'].y;
+            const buttonMarks = [0, 1, 2].flatMap(i => [false, true].map(mirrored => ({
+              x: p['37'].x - 1 - i * 0.75, y: p['37'].y + rise * (0.30 + i * 0.56), mirrored,
+            })));
+            return { at: [], buttonMarks };
+          }
           case 'mtoc-morning-coat': return buttons(morningButton(p));
           case 'mtoc2-no1-dress-jacket': return buttons(patrolButtons(p));
-          case 'cpg18-sb-jacket': return buttons(cpgButtons(p), 2);
           case 'first-course-lounge-jacket': return buttons(fcButtons(p), 2);
           case 'vincent-lounge-jacket': return buttons(vincentButtons(p), 1);
           case 'srjm-jacket': return buttons(srjmButtons(p), 1);
@@ -204,10 +221,13 @@ export function provisionalEntries(
             const top = p['K′'].y - 1.5, bottom = cf.y - 1.5;
             return buttons(Array.from({ length: 6 }, (_, i) => ({ x: cf.x, y: top + (bottom - top) * i / 5 })));
           }
-          case 'muller-basic-jacket':
-            // The block ends at centre front. Keep the tie 1cm inside the cloth.
-            return buttons([{ x: p.waistCF.x - 1, y: p.waistCF.y }]);
-          default: return buttons([cf]);
+          case 'first-course-single-breasted-waistcoat': {
+            // p. 49 marks the opening B and waist 27 but gives no row.
+            // Estimate six evenly spaced buttons, four above the waist.
+            const spacing = (p.B.y - cf.y) / 5;
+            return buttons(Array.from({ length: 6 }, (_, i) => ({ x: cf.x, y: cf.y + (4 - i) * spacing })));
+          }
+          default: throw Error('Missing closure for ' + key);
         }
       }
       const { at, buttonMarks } = closure();
@@ -241,8 +261,31 @@ export function provisionalEntries(
           pair('back', { start: lower.start, segments: [...lower.segments, ...head(strap, drop).segments] },
             'sidebody', tail(rear, mr));
           pair('sidebody', 'sidebody front', front, 'forepart back');
-          pair('back', tail(strap, drop), 'skirt', rev(e['skirt back']!));
-          chain(
+          // Press the long seam open to keep the narrow back and tail
+          // hanging together, leaving the centre vent free.
+          seams.push({ join: 'sideSeam', onto: piece('back', tail(strap, drop)),
+            moving: piece('skirt', rev(e['skirt back']!)),
+            ...(key === 'mtoc-evening-dress-coat' && { construction: { kind: 'pressedOpen' as const } }),
+          });
+          if (key === 'mtoc-evening-dress-coat') {
+            // End each waist run at a dart leg. Walking the unsplit
+            // outline would sew both legs into the waist seam.
+            const waist = e['skirt waist']!, bottom = e['forepart bottom']!;
+            const { cutL, cutR, tip } = eveningSkirtDart(p, waist);
+            const rear = head(waist, lengthTo(waist, cutL));
+            const frontWaist = tail(waist, lengthTo(waist, cutR));
+            const skirt = flipRing(rings.skirt!);
+            rings.skirt = flipRing({ ...skirt, stretches: [
+              { by: JACKET_SEAM_ALLOWANCE, segments: rear.segments },
+              { by: 0, dart: 'wedge', segments: lineRun([rear.segments.at(-1)!.to, tip, frontWaist.start]) },
+              { by: JACKET_SEAM_ALLOWANCE, segments: frontWaist.segments },
+              ...skirt.stretches.slice(1),
+            ] });
+            pair('sidebody', 'sidebody bottom', 'skirt', rear, 'waistSeam');
+            const atR = lengthTo(bottom, p.R);
+            chain([piece(front, head(bottom, atR)), piece(front, tail(bottom, atR))],
+              [piece('skirt', frontWaist)], 'waistSeam');
+          } else chain(
             [piece('sidebody', 'sidebody bottom'), piece(front, 'forepart bottom')],
             [piece('skirt', 'skirt waist')],
             'waistSeam',
@@ -261,11 +304,45 @@ export function provisionalEntries(
             'sidebody',
             rev(e['sidebody patrol seam'] ?? e['sidebody back']!),
           );
-          pair('sidebody', e['sidebody side seam'] ?? e['sidebody front']!, front, 'forepart side seam');
+          if (marsh) {
+            // Match both ends of the pocket step to 48. The half inch
+            // between them closes with the dart, outside the side seam.
+            const side = e['sidebody front']!;
+            const above = { start: side.start, segments: side.segments.slice(0, -1) };
+            const below = { start: p['48'], segments: side.segments.slice(-1) };
+            const panel = flipRing(rings.sidebody!);
+            const seam = panel.stretches[2]!;
+            rings.sidebody = flipRing({ ...panel, stretches: [
+              ...panel.stretches.slice(0, 2),
+              { ...seam, segments: above.segments }, { ...seam, segments: below.segments },
+              ...panel.stretches.slice(3),
+            ] });
+            pair('sidebody', above, front, 'forepart side seam');
+            pair('sidebody', below, front, 'forepart below pocket');
+
+            // Open the slit slightly for triangulation so its two lips
+            // have distinct vertices before the pocket is sewn shut.
+            const backLeg = { ...p['47B'], y: p['47B'].y + 0.01 };
+            const opening = { start: p['49'], segments: lineRun([p['49'], backLeg]) };
+            const entry = { start: p['47F'], segments: lineRun([p['47F'], p['48']]) };
+            const fore = flipRing(rings.forepart!);
+            rings.forepart = flipRing({ ...fore, stretches: [
+              ...fore.stretches.slice(0, 4),
+              { by: 0, segments: opening.segments },
+              // Preserve the waist stations so both dart legs sample equally.
+              { by: 0, segments: lineRun([backLeg, p.DB]) },
+              { by: 0, segments: lineRun([p.DB, p['50']]) },
+              { by: 0, segments: lineRun([p['50'], p.DF]) },
+              { by: 0, segments: lineRun([p.DF, p['47F']]) },
+              { by: 0, segments: entry.segments },
+              ...fore.stretches.slice(5),
+            ] });
+            pair(front, rev(opening), front, entry, 'pocket');
+          } else pair('sidebody', e['sidebody side seam'] ?? e['sidebody front']!, front, 'forepart side seam');
         } else pair('back', 'back side seam', front, 'forepart side seam');
       }
-      const morning = key === 'mtoc-morning-coat' ? setMorningSleeve() : undefined;
-      function setMorningSleeve() {
+      const morning = rings.skirt ? setBodyCoatSleeve() : undefined;
+      function setBodyCoatSleeve() {
         // NX is less than one mitre from the first ruler subdivision.
         // Carry its end tangents in one cubic so the inset cannot run
         // backwards over that subdivision and look like a dart.
@@ -279,9 +356,13 @@ export function provisionalEntries(
             c2: add(end, scale(sub(last.c2, end), (side.start.y - end.y) / (3 * (last.c2.y - end.y)))) };
           rings.sidebody = { ...side, stretches: [{ ...scye!, segments: [cubic] }, ...rest] };
         }
-        // The V on the gorge is seamed in the marks.
         const fore = rings.forepart!;
-        rings.forepart = { ...fore, stretches: fore.stretches.map((s, i) => i === 8 ? { ...s, by: 0 } : s) };
+        if (key === 'mtoc-evening-dress-coat') {
+          rings.forepart = forepartWithDartList(fore, eveningBodyDarts(p), p['21']);
+        } else {
+          // The morning coat's V is also seamed in the marks.
+          rings.forepart = { ...fore, stretches: fore.stretches.map((s, i) => i === 8 ? { ...s, by: 0 } : s) };
+        }
 
         // Walk Diagram 24 over all three pieces. Translate NX onto N for
         // the tape, then split the lower walk back onto the actual panels.
@@ -289,7 +370,7 @@ export function provisionalEntries(
         const delta = sub(p.N, p.NX);
         const joined = { start: back.start, segments: [...back.segments, ...mapPath(panel, q => add(q, delta)).segments] };
         const edges = { ...e, 'back scye': joined };
-        const sleeve = d24Sleeve(MORNING_COAT_EXAMPLE_MEASURES, {
+        const sleeve = d24Sleeve(key === 'mtoc-evening-dress-coat' ? EVENING_DRESS_COAT_EXAMPLE_MEASURES : MORNING_COAT_EXAMPLE_MEASURES, {
           points: { '1': p['1'], '12': p['12'], '13': p['11'], '14': p['14'] }, edges,
         }, edges);
         Object.assign(rings, sleeve.rings);
@@ -307,7 +388,9 @@ export function provisionalEntries(
       // Diagram 71 puts the back pitch at 12, exactly where the
       // patrol seam meets the scye. The lower walk starts on the sidebody.
       const patrolPitch = key === 'mtoc2-no1-dress-jacket' ? lengthTo(e['front scye']!, p.FP) : undefined;
-      const sleeve = patrolPitch === undefined ? srjm ?? sleeves[key]?.()
+      const lounge = key === 'first-course-lounge-jacket' ? draftFcSleeve(FC_JACKET_EXAMPLE_MEASURES, p, e)
+        : key === 'vincent-lounge-jacket' ? draftVincentSleevePieces() : undefined;
+      const sleeve = patrolPitch === undefined ? srjm ?? lounge ?? (panel ? draftLadiesSleevePieces() : undefined)
         : draftNo1DressSleeve(NO1_DRESS_EXAMPLE_MEASURES, p,
             edgeLength(e['sidebody scye']!) + edgeLength(e['front scye']!) - patrolPitch);
       if (sleeve) {
@@ -328,13 +411,30 @@ export function provisionalEntries(
         const orient = (run: Path, ref: Point) => (Math.hypot(run.start.x - ref.x, run.start.y - ref.y) < 1 ? run : rev(run));
         // Marsh swings the crown from the front pitch ¼″ above chest
         // and the back pitch at 13. Walk those same lengths from the shoulders.
-        const fa = patrolPitch ?? srjm?.derived.frontArmhole ?? edgeLength(f) * 0.66,
-          rb = patrolPitch !== undefined ? edgeLength(r) : srjm?.derived.backArmhole ?? edgeLength(r) * 0.72;
-        chain(
-          [piece(fp, rev(head(f, fa))), piece('back', head(r, rb))],
-          [piece(top, orient(cap, fore.start))],
-          'armhole',
-        );
+        const fa = patrolPitch ?? srjm?.derived.frontArmhole ?? (lounge ? lengthTo(f, lounge.scye.forearmPitch) : edgeLength(f) * 0.66),
+          rb = patrolPitch !== undefined ? edgeLength(r) : srjm?.derived.backArmhole ?? (lounge ? lengthTo(r, lounge.scye.backPitch) : edgeLength(r) * 0.72);
+        if (srjm) {
+          // Marsh's head runs 5 → 4 → 6. Sample 4 as a stretch boundary so
+          // the shoulder gets its exact inset vertex at every mesh resolution.
+          const mark = srjm.points['4'];
+          const split = cap.segments.findIndex(({ to }) => Math.hypot(to.x - mark.x, to.y - mark.y) < 1e-8) + 1;
+          if (!split || split === cap.segments.length) throw new Error('SRJM: missing shoulder point 4 on the crown');
+          const ring = rings[top]!;
+          const [crown, ...rest] = ring.stretches;
+          rings[top] = { ...ring, stretches: [
+            { ...crown!, segments: crown!.segments.slice(0, split) },
+            { ...crown!, segments: crown!.segments.slice(split) },
+            ...rest,
+          ] };
+          pair(fp, rev(head(f, fa)), top, rev({ start: mark, segments: cap.segments.slice(split) }), 'armhole');
+          pair('back', head(r, rb), top, rev({ start: cap.start, segments: cap.segments.slice(0, split) }), 'armhole');
+        } else {
+          chain(
+            [piece(fp, rev(head(f, fa))), piece('back', head(r, rb))],
+            [piece(top, orient(cap, fore.start))],
+            'armhole',
+          );
+        }
         chain(
           [
             ...(patrolPitch === undefined ? [piece('back', tail(r, rb))] : []),
@@ -355,10 +455,14 @@ export function provisionalEntries(
         ties: [{ piece: front, at }],
       };
       if (key === 'mtoc2-no1-dress-jacket') {
-        // Diagram 71A. 1–2 is on the fold. Fit the lower edge to the
-        // unshaped neckline here since the audit shell omits the neck dart.
+        // Diagram 71A. Cut the V into the final forepart stretch so
+        // garmentSewingPlan sews its legs. Walk only the remaining neck.
         const back = e['back neck']!, neck = rev(e['front neck']!);
-        const span = edgeLength(back) + edgeLength(neck);
+        const { l, r, tip } = patrolNeckDart(p, neck);
+        const inner = head(neck, lengthTo(neck, l)), outer = tail(neck, lengthTo(neck, r));
+        const withNeck = cutGorgeDart(rings.forepart!, neck, { mouthA: l, mouthB: r, tip });
+        rings.forepart = forepartWithDartList(withNeck, patrolBodyDarts(p), e['forepart hem']!.start, 5);
+        const span = edgeLength(back) + edgeLength(inner) + edgeLength(outer);
         const height = 1.75, rise = 0.25, rake = 0.375;
         const cb = { x: 0, y: 0 }, top = { x: 0, y: height };
         const lower = { x: span, y: rise };
@@ -371,7 +475,7 @@ export function provisionalEntries(
           { kind: 'line' as const, to: cb },
         ].map(segment => ({ by: 0, segments: [segment] })) });
         pair('collar', head(seam, edgeLength(back)), 'back', back, 'collar');
-        pair('collar', tail(seam, edgeLength(back)), front, neck, 'collar');
+        chain([piece('collar', tail(seam, edgeLength(back)))], [piece(front, inner), piece(front, outer)], 'collar');
         mirrors.push({ join: 'centreBackSeam', edge: piece('collar', { start: cb, segments: [{ kind: 'line', to: top }] }) });
         // Model a concealed closure along the two standing edges. It
         // releases with the front buttons and adds no visible buttons.
@@ -393,32 +497,78 @@ export function provisionalEntries(
           facing: facingCut(front, lapel, p['2'].y),
           folds: { ...pressed(front, [p.BK, crossing(gorge, ...lapel.crease)]), ...collar.folds } };
       }
+      const under = key === 'first-course-lounge-jacket' ? fcUnder(p)
+        : key === 'vincent-lounge-jacket' ? underarmCut(p) : undefined;
+      const sewnUnder = under && dartAtScye(rings.forepart!, under);
       const canvasFor = (plan: ReturnType<typeof garmentSewingPlan>) => c && mtocCanvas(
         plan, cf.y, c.chestY(p), b.lapel?.crease,
-        key === 'mtoc2-no1-dress-jacket' ? { tipUp: p.H, belly: p.UW } : undefined, front,
+        key === 'mtoc2-no1-dress-jacket' ? { tipUp: p.H, belly: p.UW } : sewnUnder, front,
       );
       // Fit a separate Diagram 25A collar only where the block supplies a
       // lapel and its stand. These are fitting adaptations across systems.
       if (b.lapel && front === 'forepart' && !metric && !key.includes('waistcoat')) {
+        const evening = key === 'mtoc-evening-dress-coat';
         const lapel: NonNullable<BuiltCoat['lapel']> = {
           ...b.lapel, edges: b.lapel.edges.slice(-3),
           // Stop at the morning coat dart. SRJM ends at the crease,
           // so extend along the lapel top to give the fall room to turn.
-          notch: e['chest dart'] ? e.gorge!.start : key === 'srjm-jacket'
+          notch: key === 'mtoc-morning-coat' ? e.gorge!.start : key === 'srjm-jacket'
             ? { x: b.lapel.notch.x + 1, y: b.lapel.notch.y } : b.lapel.notch,
         };
+        // Diagram 28. LC–D continues the gorge beyond the chest dart.
+        const dart = evening ? { mouthA: p.GE, mouthB: p.LC, tip: p.CD } : undefined;
+        if (lounge) {
+          // The gorge continues to the lapel point. Finish the exposed
+          // part net and take the collar seam only from the notch.
+          const fore = flipRing(rings.forepart!);
+          const gorge = e.gorge!, notch = lengthTo(gorge, lapel.notch);
+          rings.forepart = {
+            ...flipRing({ ...fore, stretches: [
+              ...fore.stretches.slice(0, -1),
+              { by: 0, segments: rev(tail(gorge, notch)).segments },
+              { by: JACKET_SEAM_ALLOWANCE, segments: rev(head(gorge, notch)).segments },
+            ] }),
+            // Vincent's scye and side seam meet without a step at SS.
+            ...(key === 'vincent-lounge-jacket' && { trueCorners: [2] }),
+          };
+          if (sewnUnder) {
+            const fc = key === 'first-course-lounge-jacket';
+            rings.forepart = forepartWithDartList(rings.forepart, fc ? [sewnUnder, fcFront(p)] : [sewnUnder],
+              fc ? p['28'] : p.FH, fc ? 4 : 3);
+          }
+        }
         const sew: Parameters<typeof stepCollarPlan>[3] = (collar) => garmentSewingPlan({ ...rings, ...collar.rings }, {
           ...joins, seams: [...seams, ...collar.seams], mirrors: [...joins.mirrors, collar.mirror],
         }, unitName);
-        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true);
+        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart);
+        const joined = sewnUnder ? joinDartToScye(plan, sewnUnder.tipUp) : plan;
         // Leave the tails free below the fashion waist. Diagram 27
         // gives no underlap width, so use the other MTOC coats' inlay.
-        const body = morning ? openVent(plan, 'centre', p['3'].y - p['4'].y - JACKET_SEAM_ALLOWANCE, VENT_WIDTH) : plan;
-        const match = morning?.match ?? srjm?.points['6'];
-        return { plan: body, waist: cf.y, grain: { ...collar.grain, ...morning?.grain },
+        // Estimated evening inlay, tapering from 1¼″ at each hem to
+        // nothing at the tack. The narrow tails spread over the seat.
+        // Vincent p. 31 already ends the back seam at VT. Turn one
+        // inlay back to the fold and leave only the other as underlap.
+        const body = morning ? openVent(plan, 'centre', p['3'].y - p['4'].y - JACKET_SEAM_ALLOWANCE, VENT_WIDTH,
+          evening ? { spring: 1.25 } : undefined)
+          : key === 'vincent-lounge-jacket' ? openVent(joined, 'centre', 0, p.VT.x - p.VS.x, { back: p['32'], front: p['32'] })
+          : joined;
+        const match = morning?.match ?? srjm?.points['6'] ?? (lounge && ('forearm' in lounge.edges
+          ? lounge.edges.forearm!.start : lounge.edges['top sleeve forearm']!.start));
+        const pockets = !lounge ? undefined : key === 'first-course-lounge-jacket'
+          ? { style: 'flap' as const, hip: flapRun(fcMouth(p), FC_POCKET_FLAP) }
+          : { style: 'flap' as const, hip: flapRun(vincentMouth(p), VINCENT_POCKET_FLAP),
+              breast: flapRun(weltMouth(p), { depth: WELT_DEPTH, backKick: 0, frontRound: 0, sides: 'plumb' }).map(([a]) => a) };
+        // The skirt back has one more sample than the tail. Spread its
+        // ease along the seam instead of losing a whole stitch halfway down.
+        const placed = evening ? {
+          ...body, openFrontX: cf.x,
+          seams: body.seams.map(s => s.b.startsWith('skirt') ? { ...s, evenStitches: true } : s),
+        } : body;
+        return { plan: placed, waist: cf.y, grain: { ...collar.grain, ...morning?.grain },
           buttonMarks, canvas: morning ? morningCanvas(p, plan) : canvasFor(plan)!,
           ...(match && {
-            facing: facingCut(front, lapel, p['1'].y),
+            ...(pockets && { pockets }),
+            facing: facingCut(front, lapel, c!.chestY(p)),
             sleeveMatch: { piece: 'topsleeve', at: match },
           }),
           folds: { ...pressed(front, [lapel.crease[0], crossing(e.gorge!, ...lapel.crease)]), ...collar.folds } };
@@ -432,7 +582,27 @@ export function provisionalEntries(
           coverPiece: 'sidebody', back: foot('sidebody'), front: foot('forepart'),
         });
       }
+      if (key === 'first-course-single-breasted-waistcoat') {
+        // Whife p. 48. The lower welt seam meets the dart. Estimate
+        // the slant and ⅞-inch depth from the plate on p. 49.
+        const lower = p['32'].y + FRONT_DART_TOP_ABOVE_32;
+        const centre = lerp(p['32'], p['16'], (lower - p['32'].y) / (p['16'].y - p['32'].y));
+        const welt = (rise: number, length: number) => {
+          const y = lower + rise;
+          const top = (x: number) => ({ x, y: y + 0.875 - (x - centre.x) / 6 });
+          const x = p['29'].x - 3.25;
+          return flapRun({ front: top(x), back: top(x - length / Math.hypot(1, 1/6)) },
+            { depth: 0.875, backKick: 0, frontRound: 0, sides: 'plumb' });
+        };
+        return { plan, waist: cf.y, buttonMarks,
+          pockets: { style: 'welts', hip: welt(0, 5.25), breast: welt(4.5, 4.25).map(([a]) => a) } };
+      }
       const canvas = canvasFor(plan);
+      if (key === 'mtoc2-no1-dress-jacket') {
+        const patrol = patrolPockets(p);
+        return { plan, waist: cf.y, buttonMarks, ...(canvas && { canvas }),
+          pockets: { style: 'patch', hip: patrol.hip, breast: patrol.breast.map(([a]) => a), patrol } };
+      }
       return { plan, waist: cf.y / unit, buttonMarks, ...(canvas && { canvas }) };
     });
   }

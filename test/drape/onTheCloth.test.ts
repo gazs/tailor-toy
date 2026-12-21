@@ -66,9 +66,6 @@ describe('onTheCloth', () => {
 describe('windowpane matching', () => {
   test.each(DRAPE_KEYS.filter(key => !key.includes('shirt')))('%s checks lower seam alignment', key => {
     const { m, g, at } = laid(key);
-    // Only this unfinished body has a known offset across panels.
-    const offsets: Record<string, number> = { 'muller-basic-jacket': 0.388090 };
-    let worst = 0;
     let count = 0;
     for (const seam of m.seams) {
       if (seam.join === 'fastening' && ['front', 'forepart'].includes(seam.a)) {
@@ -81,12 +78,10 @@ describe('windowpane matching', () => {
       if (!['sideSeam', 'inseam', 'forearmSeam', 'hindarmSeam'].includes(seam.join)) continue;
       for (const [a, b] of seam.pairs) {
         if (seam.join === 'sideSeam' && g.family !== 'trousers' && m.rest[2 * a + 1]! > g.waist!) continue;
-        if (offsets[key] && seam.join === 'sideSeam') worst = Math.max(worst, Math.abs(at[2 * a + 1]! - at[2 * b + 1]!));
-        else expect(at[2 * a + 1], seam.join + ' ' + seam.a + ' ' + m.rest[2 * a + 1]).toBeCloseTo(at[2 * b + 1]!, 4);
+        expect(at[2 * a + 1], seam.join + ' ' + seam.a + ' ' + m.rest[2 * a + 1]).toBeCloseTo(at[2 * b + 1]!, 4);
         count++;
       }
     }
-    expect(worst).toBeCloseTo(offsets[key] ?? 0, 5);
     if (!key.endsWith('-cropped')) expect(count).toBeGreaterThan(0);
   });
 });

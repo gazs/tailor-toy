@@ -40,6 +40,7 @@ export const LANDMARK_ALIASES: Readonly<Record<string, string>> = {
   'fc-plus-fours': 'first-course-plus-fours-trousers',
   'fc-waistcoat': 'first-course-single-breasted-waistcoat',
   'mtoc2-panel-sleeve': 'mtoc2-panel-jacket-sleeve',
+  'naval-cape': 'mtoc2-naval-cape',
   'no1-dress-jacket': 'mtoc2-no1-dress-jacket',
   'tc-db-reefer': 'tc-db-reefer-jacket',
   'vincent-vest': 'vincent-single-breasted-waistcoat',

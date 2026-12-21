@@ -3,12 +3,224 @@
     "name": "Normal Trousers",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"
   },
+  "cpg-corpulent-trousers": {
+    "name": "Corpulent Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
   "cpg-pleated-trousers": {
     "name": "Pleated Trousers",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"
   },
-  "cpg-corpulent-trousers": {
-    "name": "Corpulent Trousers",
+  "cpg-plus-fours-trousers": {
+    "name": "Plus Fours",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-breeches-trousers": {
+    "name": "Breeches",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-jodhpurs-trousers": {
+    "name": "Jodhpurs",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-ski-trousers": {
+    "name": "Ski-ing Trousers",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-sb-waistcoat": {
+    "name": "S.B. Waistcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-waistcoat": {
+    "name": "D.B. Waistcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-corpulent-waistcoat": {
+    "name": "S.B. Corpulent Waistcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-dress-waistcoat": {
+    "name": "S.B. Dress Waistcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-backless-dress-waistcoat": {
+    "name": "Backless Dress Waistcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-basis-jacket": {
+    "name": "Basis System for Jackets",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-sb-jacket": {
+    "name": "S.B. Jacket, Button Three",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-jacket-sleeve": {
+    "name": "Jacket Sleeve System",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-direct-sb-jacket": {
+    "name": "S.B. Jacket, Button Three by Direct Measures",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-corpulent-sb-jacket": {
+    "name": "S.B. Corpulent Jacket, Button Two",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-jacket": {
+    "name": "D.B. Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-sb-dinner-jacket": {
+    "name": "S.B. Dinner Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-tuxedo": {
+    "name": "D.B. Tuxedo",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-roll-collar-tuxedo": {
+    "name": "D.B. Roll Collar Tuxedo",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-sb-blazer": {
+    "name": "S.B. Blazer, Whole Back",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-hacking-jacket": {
+    "name": "Hacking Jacket by Direct Measures",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-semi-fitting-hacking-jacket": {
+    "name": "S.B. Semi-fitting Hacking Jacket with Side Slits",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-casual-sports-jacket": {
+    "name": "Casual Jacket for Sports Wear",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-blouse-jacket": {
+    "name": "Blouse Jacket and Sleeve",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-full-chested-jacket": {
+    "name": "Full-chested Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-dress-coat": {
+    "name": "Dress Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-corpulent-dress-coat": {
+    "name": "Corpulent Dress Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-morning-coat": {
+    "name": "Morning Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-corpulent-morning-coat": {
+    "name": "Corpulent Morning Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-block-overcoat": {
+    "name": "Overcoat from Jacket Block",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-chesterfield": {
+    "name": "D.B. Chesterfield",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-overcoat-sleeve": {
+    "name": "Overcoat Sleeve Basis",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-split-sac-overcoat": {
+    "name": "S.B. Split Sleeve Sac Overcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-split-sleeve": {
+    "name": "Split Sleeve",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-raglan-overcoat": {
+    "name": "S.B. Raglan Three-Piece Sleeve Overcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-three-piece-raglan-sleeve": {
+    "name": "Three-Piece Raglan Sleeve",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-two-piece-raglan-sleeve": {
+    "name": "Two-Piece Raglan Sleeve",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-deep-scye-raglan": {
+    "name": "Deep Scye Raglan",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-pivot-raglan-sleeve": {
+    "name": "One-Piece Raglan Pivot Sleeve",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-db-ulster": {
+    "name": "D.B. Belted Ulster Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-guards-coat": {
+    "name": "D.B. Guards Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-corpulent-chesterfield": {
+    "name": "S.B. Corpulent Chesterfield",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-hunt-tail-coat": {
+    "name": "Hunting Tail Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-hunt-frock-coat": {
+    "name": "Hunt Frock Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-clerical-frock-coat": {
+    "name": "Clerical Frock Coat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-mess-jacket": {
+    "name": "Mess Style Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-patrol-jacket": {
+    "name": "Uniform Patrol Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-naval-reefer-jacket": {
+    "name": "Naval Officer’s Reefer Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-naval-greatcoat": {
+    "name": "Naval Officer’s Greatcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-army-no1-jacket": {
+    "name": "Army Officer’s No. 1 Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-army-greatcoat": {
+    "name": "Army Officer’s Greatcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-raf-service-jacket": {
+    "name": "R.A.F. Officer’s Service Jacket",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-raf-greatcoat": {
+    "name": "R.A.F. Officer’s Greatcoat",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
+  "cpg-draped-sb-jacket": {
+    "name": "Draped S.B. Lounge for the Wholesale Trade",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"
   },
   "cpg18-normal-trousers": {
@@ -103,6 +315,10 @@
     "name": "Morning Coat",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
   },
+  "mtoc-evening-dress-coat": {
+    "name": "Evening Dress Coat",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
+  },
   "mtoc-west-end-sb-lounge": {
     "name": "S.B. Lounge Jacket (West End)",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. I"
@@ -189,6 +405,14 @@
   },
   "mtoc2-no1-dress-jacket": {
     "name": "No. 1 Dress Jacket, patrol pattern (MTOC Vol. II)",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. II"
+  },
+  "mtoc2-naval-cape": {
+    "name": "Naval officer’s cape (MTOC Vol. II)",
+    "book": "The Modern Tailor Outfitter and Clothier, Vol. II"
+  },
+  "mtoc2-basic-skirt": {
+    "name": "Two-piece skirt (MTOC Vol. II)",
     "book": "The Modern Tailor Outfitter and Clothier, Vol. II"
   },
   "vincent-single-breasted-waistcoat": {

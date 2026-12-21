@@ -2,12 +2,13 @@ import { expect, it } from 'vitest';
 import { apply, reflectAcross } from '../../src/geom/mat';
 import { CM_PER_IN } from '../../src/units';
 import { jacketLayers } from '../../src/drape/dress';
-import { cutFacings, withFacing } from '../../src/drape/facing';
+import { collarFallStrips } from '../../src/drape/interlining';
+import { cutFacings, cutTopcollar, withFacing } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
 import { clothLayout } from '../../src/drape/onTheCloth';
 
-it.each(['mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
+it.each(['cpg-hacking-jacket', 'cpg-morning-coat', 'cpg-db-roll-collar-tuxedo', 'first-course-lounge-jacket', 'vincent-lounge-jacket', 'muller-basic-jacket', 'cpg18-sb-jacket', 'mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-dinner-jacket', 'mtoc-db-overcoat', 'muller-two-button-jacket-sleeved'])(
   '%s cuts each facing along the curved edge and matches the front at chest level',
   (key) => {
     const g = drapeGarment(key);
@@ -70,3 +71,29 @@ it.each(['mtoc-morning-coat', 'mtoc2-sb-panel-jacket', 'srjm-jacket', 'mtoc-db-d
     expect(updated.every((v, i) => v === rebuilt.positions[i])).toBe(true);
   }, 20000,
 );
+
+it('rounds both collar edges through the original stitches and updates the rim with the cloth', () => {
+  const g = drapeGarment('mtoc-lounge-jacket');
+  const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const { faced, neckline } = jacketLayers(m, true);
+  const flat = Float32Array.from(m.rest);
+  const top = cutTopcollar(m, faced!, flat)!;
+  const fallEdges = collarFallStrips(m, neckline!, 1).map(s => s.vertices);
+  const n = m.panelOf.length;
+  const positions = Float32Array.from({ length: 3*n }, (_, i) =>
+    i % 3 === 2 ? 0 : flat[2*Math.floor(i/3) + i%3]!);
+  const shell = { positions, flat, faces: m.faces, insideOut: new Uint8Array(n), colours: new Float32Array(3*n) };
+  const plain = withFacing(shell, top, [1,1,1], true);
+  const rounded = withFacing(shell, { ...top, fallEdges }, [1,1,1], true);
+  const segments = fallEdges.reduce((sum, row) => sum + row.length - 1, 0);
+  expect(segments).toBeGreaterThan(0);
+  expect(rounded.positions.length - plain.positions.length).toBe(9 * segments);
+  expect(rounded.faces.length - plain.faces.length).toBe(6 * segments);
+  expect(rounded.extraFaces.length - plain.extraFaces.length).toBe(6 * segments);
+  expect(rounded.positions.subarray(0, 3*n).every((x, i) => x === positions[i])).toBe(true);
+  const bent = positions.map((x, i) => i % 3 === 2 ? Math.sin(positions[i-2]!) : x);
+  rounded.positions.set(bent);
+  rounded.deform(rounded.positions);
+  const rebuilt = withFacing({ ...shell, positions: bent }, { ...top, fallEdges }, [1,1,1], true);
+  expect(rounded.positions.every((x, i) => x === rebuilt.positions[i])).toBe(true);
+});

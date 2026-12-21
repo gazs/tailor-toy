@@ -19,12 +19,9 @@ describe.each(DRAPE_KEYS.map((k) => [k]))('the mesh of %s', (key) => {
   // Snapshot the existing faults of the temporary basting separately.
   // All other fits still require complete outlines and boundary stitches.
   const outlineFaults: Record<string, [string, number]> = {
-    'vincent-lounge-jacket': ['forepart', 1], 'srjm-jacket': ['undersleeve', 1],
     'mtoc2-sb-panel-jacket': ['undersleeve', 4],
   };
   const stitchFaults: Record<string, Record<string, number>> = {
-    'vincent-lounge-jacket': { 'armhole forepart': 1 },
-    'srjm-jacket': { 'armhole undersleeve': 1 },
     'mtoc2-sb-panel-jacket': { 'armhole undersleeve': 2 },
   };
   const fault = outlineFaults[key];
@@ -189,5 +186,19 @@ it.each([0.375, 0.5, 0.75, 'comparison'] as const)('keeps the lounge roll on the
     const lines = g.folds![label]!;
     expect(lines.length).toBeGreaterThan(0);
     expect(m.folds[label]).toEqual(lines.map(line => line.map(({ x, y }) => ({ x, y: -y }))));
+  }
+});
+
+it('sews both SRJM pocket lips to the dart and matches their outer ends at sidebody 48', () => {
+  const { plan } = drapeGarment('srjm-jacket');
+  for (const side of ['', ' mirrored']) {
+    const joins = plan.seams.filter(s => s.b === 'forepart' + side);
+    const [upper, lower] = joins.filter(s => s.a === 'sidebody' + side && s.join === 'sideSeam');
+    const pocket = joins.find(s => s.join === 'pocket')!;
+    const dart = joins.find(s => s.join === 'dart')!;
+    expect(upper!.pairs.at(-1)![0]).toBe(lower!.pairs[0]![0]);
+    expect(pocket.pairs.at(-1)).toEqual([upper!.pairs.at(-1)![1], lower!.pairs[0]![1]]);
+    expect(pocket.pairs[0]).toEqual(dart.pairs[0]);
+    expect(pocket.lengthA).toBeCloseTo(pocket.lengthB, 3);
   }
 });

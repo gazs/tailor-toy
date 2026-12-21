@@ -300,6 +300,31 @@ function splitBySign(poly: CutPoint[], side: number[]) {
   return [left, right];
 }
 
+/** Work out excess length under the shoulder so the chest canvas can
+ * bridge the hollow beside the lapel. The take-up is along the forepart
+ * grain, with the pattern, mass and seam matches left intact. Distances
+ * from the neck point are in inches in the flat cut. */
+export function shapeLoungeChest(mesh: DrapeMesh, layers: readonly number[], take: Float32Array) {
+  const { rest, faces, seams, panelOf } = mesh;
+  for (const seam of seams) {
+    if (seam.join !== 'collar' || !isCoatFront(seam.b)) continue;
+    const neck = seam.pairs[0]?.[1];
+    if (neck === undefined) continue;
+    const panel = panelOf[neck]!;
+    const centre = Math.abs(rest[2*neck]!) - 0.625;
+    const level = rest[2*neck+1]! - 3.75;
+    for (let t = 0; t < layers.length; t++) {
+      if (layers[t] !== 2) continue;
+      const i = 3*t, a = faces[i]!, b = faces[i+1]!, c = faces[i+2]!;
+      if (panelOf[a] !== panel) continue;
+      const x = Math.abs((rest[2*a]! + rest[2*b]! + rest[2*c]!) / 3);
+      const y = (rest[2*a+1]! + rest[2*b+1]! + rest[2*c+1]!) / 3;
+      // Estimated ironwork, feathering out towards the armhole and waist.
+      take[i+2]! += 0.015 * Math.exp(-((y - level)**2 / 9 + (x - centre)**2 / 6));
+    }
+  }
+}
+
 /** Represent the sleeve maker working the excess into the head before
  * setting it. Shorten the relaxed tangent of the topsleeve only. The
  * paper, stitch matches, mass and length across the seam stay intact. */

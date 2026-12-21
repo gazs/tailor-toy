@@ -96,8 +96,8 @@ BOOKS: dict[str, dict] = {
     },
     'mtoc2': {
         'pdf': 'mtoc-vol2.pdf',
-        'offsets': [(122, 137, 8), (229, 232, 16)],
-        'note': 'MTOC Vol. II, 4th ed. Folios checked on pp. 122-137 (+8) and 229-232 (+16); unnumbered photograph plates move it again after p. 232.',
+        'offsets': [(122, 137, 8), (212, 214, 12), (229, 232, 16)],
+        'note': 'MTOC Vol. II, 4th ed. Folios checked on pp. 122-137 (+8), 212-214 (+12) and 229-232 (+16); unnumbered photograph plates move it again after p. 232.',
     },
     'first-course': {
         'pdf': 'first-course.pdf',

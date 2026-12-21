@@ -9,7 +9,7 @@ type Run = {
 
 export function isCoatFront(label: string) {
   const piece = unmirrored(label);
-  return piece === 'forepart' || piece === 'front' || piece === 'front panel';
+  return piece === 'forepart' || piece === 'front' || piece === 'front panel' || piece === 'side forepart';
 }
 
 export function coatArmhole(s: Run) {

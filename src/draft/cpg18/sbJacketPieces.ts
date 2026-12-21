@@ -69,6 +69,10 @@ export function draftSbJacketPieces(
   t?: SeamTuning,
 ): DraftedSbJacketPieces {
   const p = draftSbJacket(m, t).points;
+  return piecesFromPoints(p, t);
+}
+
+export function piecesFromPoints(p: SbJacketPoints, t?: SeamTuning): DraftedSbJacketPieces {
 
   const edges: Record<string, Path> = {
     'back neck': asPath(backNeck(p, t), p['O']),

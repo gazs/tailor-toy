@@ -538,7 +538,7 @@ function napeMark(): Mark {
 }
 
 /** Reference measurements on the displayed figure, without clothing or drafting allowances. */
-export function formLandmarks(form: Form, family: 'torso' | 'trousers'): { tapes: Tape[]; marks: Mark[] } {
+export function formLandmarks(form: Form, family: 'torso' | 'trousers' | 'skirt'): { tapes: Tape[]; marks: Mark[] } {
   const { levels, stretch } = form;
   const across = (y: number) => linear(stretch.at, stretch.scale, y, false);
   const ring = (label: 'chest' | 'waist' | 'seat', height: number): Tape => {
@@ -548,6 +548,7 @@ export function formLandmarks(form: Form, family: 'torso' | 'trousers'): { tapes
     return { label, path, length: girth * CM_PER_IN, closed: true };
   };
   const tapes = [ring('waist', HIS.waist), ring('seat', HIP_Y)];
+  if (family === 'skirt') return { tapes, marks: [] };
   if (family === 'trousers') {
     const { y, z } = levels.fork;
     return { tapes, marks: [{ label: 'crotch', at: { x: 0, y, z } }] };

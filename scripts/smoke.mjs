@@ -894,6 +894,12 @@ await reload();
 // and that a draft whose skirt is drawn only from three points and two guide lines
 // renders through the served app rather than only in a test.
 {
+  await page.selectOption("select", "mtoc2-naval-cape");
+  await page.waitForTimeout(400);
+  const pieces = await page.locator("[data-piece-id]").count();
+  check("Diagram 66 draws back, combined fronts and Prussian collar", pieces === 3, String(pieces));
+}
+{
   await page.selectOption('select', 'mtoc-morning-coat');
   await page.waitForTimeout(400);
 

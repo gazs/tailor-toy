@@ -881,10 +881,26 @@ const DRAFTS = [
  * trouser module must have a row here, by key, and registering a new draft turns
  * this red until its row is written.
  */
+// The sports drafts still have the straight waist runs of the engraving.
+// Record the raw corners until the seam pairs are trued for cutting.
+const sportsWaists = [
+  { key: 'cpg-plus-fours-trousers', side: 30.4415, fly: 0, seat: 3.7698 },
+  { key: 'cpg-breeches-trousers', side: 9.6544, fly: 6.541, seat: 66.101 },
+  { key: 'cpg-jodhpurs-trousers', side: 8.0934, fly: 6.541, seat: 56.6258 },
+  { key: 'cpg-ski-trousers', side: 26.6892, fly: 5.4526, seat: 6.1113 },
+];
+it.each(sportsWaists)('$key records the three unblended waist crossings', ({key,side,fly,seat}) => {
+  const mod = DRAFT_MODULES.find(m => m.key===key)!;
+  const joins = mod.joins!(mod.exampleMeasures);
+  expect(joins.sideSeam!.breakDeg).toBeCloseTo(side,3);
+  expect(joins.flySeam!.breakDeg).toBeCloseTo(fly,3);
+  expect(joins.seatSeam!.breakDeg).toBeCloseTo(seat,3);
+});
+
 describe('the fixture itself', () => {
   it('enrolls every registered trouser draft', () => {
     const registered = DRAFT_MODULES.filter((m) => m.key.endsWith('-trousers')).map((m) => m.key);
-    expect(new Set(DRAFTS.map((d) => d.key))).toEqual(new Set(registered));
+    expect(new Set([...DRAFTS, ...sportsWaists].map((d) => d.key))).toEqual(new Set(registered));
   });
 });
 

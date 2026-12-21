@@ -101,7 +101,8 @@ export interface Panel {
   readonly points: readonly Point[];
   /**
    * Every dart cut into this piece, as the index range of outline that is folded away.
-   * When supplied, the apex index is kept even on coarse meshes.
+   * When supplied, the apex index is kept even on coarse meshes. A junction
+   * names the same point on a sewn edge where the dart terminates.
    *
    * `from` and `to` are the dart's two **mouth** corners, and it is sewn by pairing inward
    * from both at once — which is one description covering the two shapes a dart comes in
@@ -115,10 +116,8 @@ export interface Panel {
    *
    * It has to be here rather than left to a caller to notice: a dart is a hole in the cloth
    * *and* a seam, and a plan that mentions neither hands a solver a waist inches too big.
-   *
-   * `omitTip` skips a lens’s unpaired tip when it falls in a seam allowance.
    */
-  readonly darts: readonly { readonly from: number; readonly to: number; readonly apex?: number; readonly omitTip?: boolean }[];
+  readonly darts: readonly { readonly from: number; readonly to: number; readonly apex?: number; readonly junction?: number; readonly waist?: number }[];
   /**
    * The outline is the line the piece is **sewn** on, each edge taken in by its allowance
    * (`allowances.ts#sewingLine`): cut-line edges sewn together would hang a garment a seam
@@ -135,7 +134,7 @@ export interface Panel {
  * to the waist, or a **fastening** — the two halves held where they button, which is not
  * a seam in the cloth but holds like one while the garment is worn.
  */
-export type SewnJoin = JoinName | 'garter' | 'buckle' | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
+export type SewnJoin = JoinName | 'kneeGore' | 'centreFold' | 'garter' | 'buckle' | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
 
 /** Making-up decisions independent of the paper outline and stitch spacing. */
 export interface SeamConstruction {
@@ -177,6 +176,8 @@ export interface SewnTie {
 }
 
 export interface SewingPlan {
+  /** Centre line of an open forepart, for placement without fastening the fronts. */
+  readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
   readonly fallBelowKnee?: number;
   /** Diagram 24 rear pitch. Walk each undersleeve across the joined scye. */
@@ -245,6 +246,11 @@ interface TrouserSewingEdges {
  * first: two edges whose marks are not level, as a sleeve's forearm with ease between them.
  */
 export type BalanceMarks = readonly (number | readonly [onto: number, moving: number])[];
+
+// A collar cut on the fold still has a centre stitch row in the split mesh.
+export function isCollarCentre(s: { join: string; a: string }) {
+  return s.a.includes('collar') && (s.join === 'centreBackSeam' || s.join === 'centreFold');
+}
 
 /** How a mirrored panel is named. One place, because seams and panels both spell it. */
 export const mirroredLabel = (label: string): string => `${label} mirrored`;
@@ -545,16 +551,23 @@ function panelOf(label: string, cut: AllowedRing | undefined, spacing: number): 
   const ring = insetStretches(cut.start, cut.stretches);
 
   const points: Point[] = [copy(ring.start)];
-  const darts: { from: number; to: number }[] = [];
+  const darts: Panel['darts'][number][] = [];
   const drafted: { cut: Point; index: number }[] = [{ cut: copy(cut.start), index: 0 }];
   let from = copy(ring.start);
   let cutFrom = cut.start;
   for (const [s, stretch] of ring.stretches.entries()) {
     const at = points.length - 1;
     let steps = 0;
-    for (const part of cornersApart(from, stretch.segments)) {
+    // Sample opposite legs in pairs. Even a shallow angle at the waist
+    // must retain its exact suppression, including asymmetric military darts.
+    const dart = cut.stretches[s]!.dart;
+    const parts = dart ? stretch.segments.map(seg => [seg]) : cornersApart(from, stretch.segments);
+    if (dart && parts.length !== (dart === 'fish' ? 6 : 2)) throw Error('Unexpected dart outline on ' + label);
+    const counts: number[] = [];
+    for (const [i, part] of parts.entries()) {
       const len = runLength(from, part);
-      const n = Math.max(1, Math.round(len / spacing));
+      const n = dart && i >= parts.length / 2 ? counts[parts.length - 1 - i]! : Math.max(1, Math.round(len / spacing));
+      counts.push(n);
       for (let k = 1; k <= n; k += 1) points.push(runPointAtLength(from, part, (len * k) / n));
       steps += n;
       from = copy(part[part.length - 1]!.to);
@@ -563,7 +576,11 @@ function panelOf(label: string, cut: AllowedRing | undefined, spacing: number): 
     // the lens and comes back to the same point. `fishtailBack.ts#fishLensStretch` builds
     // exactly this, and asking the stretch is exact where sweeping the points for a
     // coincidence would need a tolerance and could catch an unrelated near-miss.
-    if (dist(from, points[at]!) < CORNER_TOL && steps > 2) darts.push({ from: at, to: points.length - 1 });
+    if (dart || (dist(from, points[at]!) < CORNER_TOL && steps > 2)) {
+      darts.push({ from: at, to: points.length - 1,
+        ...(dart && { apex: at + steps / 2 }),
+        ...(dart === 'fish' && { waist: at + counts[0]! + counts[1]! }) });
+    }
     const segs = cut.stretches[s]!.segments;
     if (segs.length > 0) cutFrom = segs[segs.length - 1]!.to;
     drafted.push({ cut: copy(cutFrom), index: points.length - 1 });
@@ -580,10 +597,12 @@ function panelOf(label: string, cut: AllowedRing | undefined, spacing: number): 
   // Where the allowance changes, a net stretch between seamed ones (the step at the top of a
   // side seam, a sleeve's notch) is the allowances made visible, and the two sewing lines
   // cross beside it: they meet where they cross, and the loop between goes.
-  const changes = drafted.slice(0, -1).filter((_, s) => cut.stretches[s]!.by !== cut.stretches[(s + cut.stretches.length - 1) % cut.stretches.length]!.by);
+  const changes = drafted.slice(0, -1).filter((_, s) => cut.trueCorners?.includes(s) || cut.stretches[s]!.by !== cut.stretches[(s + cut.stretches.length - 1) % cut.stretches.length]!.by);
   const met = meetWhereTheyCross(points, changes.map((d) => d.index), STEP_WINDOW);
   for (const d of drafted) d.index = met.remap(d.index);
-  const metDarts = darts.map((d) => ({ from: met.remap(d.from), to: met.remap(d.to) }));
+  const metDarts = darts.map((d) => ({ from: met.remap(d.from), to: met.remap(d.to),
+    ...(d.apex !== undefined && { apex: met.remap(d.apex) }),
+    ...(d.waist !== undefined && { waist: met.remap(d.waist) }) }));
 
   const inset = Math.max(0, ...cut.stretches.map((q) => q.by));
   return { label, points: met.points, darts: [...metDarts, ...notchDarts(met.points, metDarts)], drafted, inset };
@@ -766,6 +785,7 @@ function dartSeams(panel: Panel): SewnSeam[] {
       pairs,
       lengthA: half,
       lengthB: half,
+      ...(dart.waist !== undefined && { marks: [dart.waist - dart.from] }),
     };
   });
 }

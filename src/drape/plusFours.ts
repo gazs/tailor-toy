@@ -124,6 +124,12 @@ export function plusFourBands(legs: SewingPlan, waist: Path, garter: Path, first
       ...cut.map(s => s.kind === 'line' ? s : ({ kind: 'cubic' as const, c1: shrink(s.c1), c2: shrink(s.c2), to: shrink(s.to) })));
   }
   const top = runs[firstCourse ? 1 : 3]!;
+  return sewGarter(plan, tab, small, edgeLength(top));
+}
+
+// CPG supplies a pointed four-inch fastening tab and a straight band.
+// Reuse the hem walks and buckle stitches without imposing MTOC's cut.
+export function sewGarter(plan: SewingPlan, tab: Path, small: number, stripLength = small): SewingPlan {
   const parts = ['topside', 'underside'].flatMap(label => hemRuns(plan, plan.panels.find(p => p.label === label)!));
   const total = parts.reduce((s, p) => s + p.length, 0);
   const points: Point[] = [{ x: 0, y: 0 }];
@@ -151,7 +157,7 @@ export function plusFourBands(legs: SewingPlan, waist: Path, garter: Path, first
   }
   const bottom = points.length - 1;
   const width = points[bottom]!.y;
-  const count = Math.round(edgeLength(top) / 0.25);
+  const count = Math.round(stripLength / 0.25);
   for (let i = 1; i <= count; i++) points.push({ x: small * (1 - i/count), y: width });
   const heel = points.length - 1;
   const steps = Math.round(width / 0.25);

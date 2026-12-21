@@ -22,7 +22,7 @@ const LABELLED: readonly SrjmJacketPointId[] = [
 const GUIDES: readonly (readonly [SrjmJacketPointId, SrjmJacketPointId])[] = [
   ['0', '6'], // the back construction line
   ['0', '32'], // the top line
-  ['3', '14'], // the 3 line — G is on it
+  ['3', 'G'], // the 3 line through 14 to the break line
   ['2', '13'], // the 2 line
   ['1', '25'], // the chest line
   ['4', '54'], // the waist line
@@ -31,7 +31,7 @@ const GUIDES: readonly (readonly [SrjmJacketPointId, SrjmJacketPointId])[] = [
   ['22', '19'], // 22's vertical, carrying 23 and 19
   ['18', '20'], // 18 squared down to 20
   ['37', '39'], // 37's vertical, carrying 38, 48 and 39
-  ['31', '47'], // 31's vertical: the neck point above, the dart below
+  ['32', '47'], // 31's vertical: the neck point above, the dart below
   ['25', '27'], // the centre front
   ['54', '57'], // the front edge's line
   ['24', '28'], // "join 28-24" — the front hem line

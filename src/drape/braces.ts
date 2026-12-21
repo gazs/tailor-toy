@@ -77,7 +77,18 @@ export function fitBraces(mesh: DrapeMesh, garment: DrapeGarment, positions: Flo
       for (let j = 1; j < path.length-1; j++) {
         const i = pass%2 ? j : path.length-1-j;
         const mid = mix(path[i-1]!,path[i+1]!, .5);
-        path[i] = outside({ ...mid, x:path[i]!.x });
+        // Project within the track plane. A full 3D projection would
+        // accumulate sideways drift at every pass over a sloped shoulder.
+        let q = { ...mid, x:path[i]!.x };
+        for (let k = 0; k < 5; k++) {
+          const lift = .075-gap(q);
+          if (lift < .002) break;
+          const { y, z } = normal(q);
+          const yz = y*y + z*z;
+          if (yz < .05) { q = outside(q); break; }
+          q = move(q, { x:0, y, z }, lift/yz);
+        }
+        path[i] = q;
       }
     }
     return path;
@@ -122,7 +133,9 @@ export function fitBraces(mesh: DrapeMesh, garment: DrapeGarment, positions: Flo
   // Trial axial rigidity, 300 N/m for a 32″ web.
   // The contact length is constant in the extension, but contributes
   // to compliance even where it is supported on the body.
-  return { targets, lengths, branches, outside, normal, stiffness:300*32/total };
+  // High peaks need extra clearance where the leather crosses their edge.
+  const highBack = back.every(v => rest[2*v+1]! - garment.waist! > 4);
+  return { targets, lengths, branches, outside, normal, highBack, stiffness:300*32/total };
 }
 
 /** Where braces grip the shirt, keep it under the web and leather.

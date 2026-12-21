@@ -44,6 +44,9 @@
   pointer-events: none;
 }
 .foot-shadow canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: block;
   transform-origin: top left;
 }

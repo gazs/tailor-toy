@@ -1,3 +1,4 @@
+import { pocketTexture, type CoatPockets } from './pockets';
 import type { DrapeMesh } from './mesh';
 
 // Diagram 71. Measure up from each sloping cuff edge in the flat cut.
@@ -47,7 +48,7 @@ export function patrolCuffCoordinates(mesh: DrapeMesh, source: readonly number[]
 
 // Use the same fabric modulation as the pocket welts. The first half
 // carries the mitre on the outer arm, the return is straight underneath.
-export function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: number) {
+function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: number) {
   const atlas = document.createElement('canvas');
   const resolution = 64, width = 6.5, rise = 2.5;
   atlas.width = 2 * width * resolution;
@@ -87,4 +88,29 @@ export function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], si
   ctx.setLineDash([0.08, 0.045]);
   ctx.stroke(edge);
   return { atlas, uv: patrolCuffCoordinates(mesh, source, size) };
+}
+
+// The shader has one tailoring atlas, split horizontally by side.
+// Stack the cuff above the pockets, preserving the two halves of each.
+export function patrolTexture(pockets: CoatPockets, mesh: DrapeMesh, source: readonly number[], size: number) {
+  const body = pocketTexture(pockets, false, mesh, source, size);
+  const cuff = patrolCuffTexture(mesh, source, size);
+  const atlas = document.createElement('canvas');
+  atlas.width = body.atlas.width;
+  atlas.height = body.atlas.height + cuff.atlas.height;
+  const ctx = atlas.getContext('2d')!;
+  ctx.drawImage(cuff.atlas, 0, 0, atlas.width, cuff.atlas.height);
+  ctx.drawImage(body.atlas, 0, cuff.atlas.height);
+  const uv = body.uv;
+  const split = cuff.atlas.height / atlas.height;
+  for (let i = 0; i < uv.length; i += 3) {
+    if (cuff.uv[i+2]) {
+      uv[i] = cuff.uv[i]!;
+      uv[i+1] = cuff.uv[i+1]! * split;
+      uv[i+2] = cuff.uv[i+2]!;
+    } else if (uv[i+2]) {
+      uv[i+1] = split + (1 - split) * Math.max(0.001, uv[i+1]!);
+    }
+  }
+  return { atlas, uv };
 }

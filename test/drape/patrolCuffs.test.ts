@@ -23,3 +23,17 @@ it('registers the patrol cuff at both sleeve hems and keeps it off the body', ()
     if (!mesh.panels[mesh.panelOf[v]!]!.includes('sleeve')) expect(uv[3*v+2]).toBe(0);
   }
 });
+
+it('sews the neck dart between two collar runs and carries the Diagram 71 pockets', () => {
+  const g = drapeGarment('mtoc2-no1-dress-jacket');
+  const patrol = g.pockets!.patrol!;
+  expect(patrol.pleats).toHaveLength(3);
+  expect(patrol.button.y).toBeLessThan(patrol.breast[0]![0].y);
+  for (const front of ['forepart', 'forepart mirrored']) {
+    const dart = g.plan.seams.find(s => s.join === 'dart' && s.a === front)!;
+    const runs = g.plan.seams.filter(s => s.join === 'collar' && s.b === front);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.pairs.at(-1)![0]).toBe(runs[1]!.pairs[0]![0]);
+    expect(new Set([runs[0]!.pairs.at(-1)![1], runs[1]!.pairs[0]![1]])).toEqual(new Set(dart.pairs[0]));
+  }
+});

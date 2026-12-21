@@ -103,6 +103,24 @@ const MULLER_KEYS = ['muller-one-pleat-trousers', 'muller-two-pleat-trousers', '
  * leg seams come out the same length**, so the `it.fails` above would pass and turn
  * the suite red for the wrong reason.
  */
+import { ENTRIES as trouserCatalog } from '../../src/draft/trouserCatalog';
+
+// Diagrams 4–7 place the forks directly. The split calf and the ski catches
+// leave different ends to the two upper runs. Measure up to those ends.
+const sportsRuns = [
+  { key: 'cpg-plus-fours-trousers', front: 25.2498, back: 25.3968 },
+  { key: 'cpg-breeches-trousers', front: 15.2719, back: 18.0324 },
+  { key: 'cpg-jodhpurs-trousers', front: 14.9981, back: 17.5857 },
+  { key: 'cpg-ski-trousers', front: 30.7830, back: 27.5199 },
+];
+it.each(sportsRuns)('$key walks each inseam from the fork to its panel end', ({key, front, back}) => {
+  const e = trouserCatalog.find(x => x.key === key)!;
+  const built = e.build(e.example);
+  const { onto, moving } = e.joins.inseamEdges(built.points, built.seams);
+  expect(lengthOf(onto.start, onto.segments)).toBeCloseTo(front, 3);
+  expect(lengthOf(moving.start, moving.segments)).toBeCloseTo(back, 3);
+});
+
 const PLUS_FOURS_KEYS = ['mtoc-plus-fours-trousers', 'first-course-plus-fours-trousers'];
 
 /**
@@ -441,6 +459,7 @@ describe('the fixture itself', () => {
         ...NO_SWEEP_DRAFTS.map((d) => d.key),
         ...MULLER_KEYS,
         ...PLUS_FOURS_KEYS,
+        ...sportsRuns.map(row => row.key),
         WEST_END.key,
         VINCENT.key,
       ]),

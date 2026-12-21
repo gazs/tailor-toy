@@ -128,7 +128,14 @@ export function draftMorningCoatPieces(
   t?: SeamTuning,
 ): DraftedMorningPieces {
   const p = draftMorningCoat(m, t).points;
+  return bodyCoatPieces(p, draftMorningCoatAnnotations(p), t);
+}
 
+/** Diagrams 27 and 28 share all but the front and skirt construction. */
+export function bodyCoatPieces<P extends MorningPoints>(
+  p: P, marks: Annotation[], t?: SeamTuning,
+  evening?: { bottom: Path; free: Path; skirtFront: Path; skirtWaist: Path },
+): DraftedMorningPieces & { readonly points: P } {
   const edges: Record<string, Path> = {
     'back neck': asPath(backNeck(p), p['0']),
     'back shoulder': asPath(backShoulder(p, t), p['8']),
@@ -148,15 +155,16 @@ export function draftMorningCoatPieces(
     'front scye': asPath(frontScye(p, t), p['25']),
     'forepart step': { start: copy(p['SF']), segments: lineRun([p['SF'], p['17']]) },
     'forepart back': asPath(forepartBack(p), p['17']),
-    'forepart bottom': asPath(forepartBottom(p, t), p['FG']),
+    ...(evening && { 'free front': evening.free }),
+    'forepart bottom': evening?.bottom ?? asPath(forepartBottom(p, t), p['FG']),
     cutaway: asPath(cutaway(p), p['37']),
     'lapel edge': asPath(lapelEdge(p), p['LP']),
     'lapel top': asPath(lapelTop(p), p['LP']),
     'chest dart': asPath(chestDartEdge(p), p['LC']),
     gorge: asPath(gorge(p, t), p['GE']),
 
-    'skirt waist': asPath(skirtWaist(p, t), p['32']),
-    'skirt front': asPath(skirtFront(p), p['38']),
+    'skirt waist': evening?.skirtWaist ?? asPath(skirtWaist(p, t), p['32']),
+    'skirt front': evening?.skirtFront ?? asPath(skirtFront(p), p['38']),
     'skirt back': asPath(skirtBack(p, t), p['36']),
   };
 
@@ -179,7 +187,7 @@ export function draftMorningCoatPieces(
       forepart: flipRing(forepart),
       skirt: flipRing(skirt),
     },
-    annotations: [...draftMorningCoatAnnotations(p), ...lapelFoldedOver(lapel)],
+    annotations: [...marks, ...lapelFoldedOver(lapel)],
     points: p,
     edges,
     lapel,
@@ -201,7 +209,7 @@ export function morningLapel(p: MorningPoints, edges: Record<string, Path>): Lap
     // A PEAKED lapel has no notch in the lounge's sense — the collar's seam ends at the
     // corner the peak is cut back from, which is LC, the chest dart's front leg. Same
     // reading as the dinner jacket's.
-    notch: p['LC'],
+    notch: edges['free front'] ? p.D : p.LC,
     edges: [edges['lapel edge']!, edges['lapel top']!, edges['gorge']!],
   };
 }
@@ -278,10 +286,19 @@ export function forepartOutline(p: MorningPoints, edges: Record<string, Path>): 
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart back']!.segments, by: A },
       { segments: edges['forepart bottom']!.segments, by: A },
+      ...(edges['free front'] ? [{ segments: edges['free front'].segments, by: FINISHED_EDGE }] : []),
       { segments: edges['cutaway']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
-      { segments: edges['lapel top']!.segments, by: FINISHED_EDGE },
-      { segments: edges['chest dart']!.segments, by: A },
+      // Diagram 28 continues the collar seam past the open V to D.
+      // Only the peak beyond D is finished. Sew the V in the marks.
+      ...(edges['free front'] ? [
+        { by: FINISHED_EDGE, segments: lineRun([p.LP, p.D]) },
+        { by: A, segments: lineRun([p.D, p.LC]) },
+        { by: 0, dart: 'wedge' as const, segments: edges['chest dart']!.segments },
+      ] : [
+        { segments: edges['lapel top']!.segments, by: FINISHED_EDGE },
+        { segments: edges['chest dart']!.segments, by: A },
+      ]),
       { segments: edges['gorge']!.segments, by: A },
     ],
   };

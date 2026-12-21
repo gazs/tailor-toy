@@ -1,5 +1,5 @@
 import type { Form } from './body';
-import { onScreen, type Camera } from './glView';
+import type { Camera } from './glView';
 import './fittingRoom.css';
 
 // Inches, at ten CSS pixels per inch before projection.
@@ -72,37 +72,39 @@ export function fittingRoom(stage: HTMLElement, canvas: HTMLCanvasElement) {
     room.hidden = !visible;
     contact.hidden = !visible || !form;
     if (!visible) return null;
+    // CSS uses downward y and ten pixels per inch. Both planes share the
+    // WebGL camera pivot, pan and focal length, including when tilted.
+    const scale = cam.scale / 10;
+    const transform = `translate3d(${cam.panX}px,${cam.panY}px,0)
+      scale3d(${scale},${scale},${scale}) rotateX(${-cam.elevation}rad)
+      rotateY(${cam.azimuth}rad) translateY(${cam.midY * 10}px)`;
+    for (const layer of [room, contact]) {
+      layer.style.perspective = cam.distance ? cam.scale * cam.distance + 'px' : 'none';
+      layer.style.perspectiveOrigin = `calc(50% + ${cam.panX}px) calc(50% + ${cam.panY}px)`;
+    }
+    cube.style.transform = `${transform} translateY(${-halfHeight * 10}px)`;
     if (form) {
       if (form !== sampled) sampleSoles(form);
-      // Project the footprint in the same orthographic floor plane as the feet.
-      const [x, y] = onScreen(cam, canvas, left, soleY, back);
-      const [xx, xy] = onScreen(cam, canvas, left + 1 / resolution, soleY, back);
-      const [zx, zy] = onScreen(cam, canvas, left, soleY, back + 1 / resolution);
-      // At grazing angles both footprints collapse to thin lines. Fade them
-      // out and soften in screen space, after the floor projection.
-      contact.style.opacity = String(Math.min(1, Math.sin(cam.elevation) / 0.14));
+      // Rotate the entire sole map onto the floor before perspective division.
+      // A 2D affine transform would make the toes drift away from the shoes.
+      shadow.style.transform = `${transform} translate3d(${left * 10}px,${-soleY * 10}px,${back * 10}px)
+        rotateX(90deg) scale(${10 / resolution})`;
+      const slope = Math.sin(cam.elevation) + (cam.distance ? (cam.midY - soleY) / cam.distance : 0);
+      contact.style.opacity = String(Math.min(1, Math.max(0, slope / 0.14)));
       contact.style.filter = `blur(${Math.max(0.65, cam.scale * 0.085)}px)`;
-      shadow.style.transform = `matrix(${xx-x},${xy-y},${zx-x},${zy-y},${x},${y})`;
     }
-    // Keep the floor under the figure at perspective depth zero as we tilt.
-    // The mirror pass uses this same eye position in inches.
-    const lift = cam.midY * Math.sin(cam.elevation);
-    const distance = 100 - lift;
-    const scale = cam.scale / 10;
-    room.style.perspective = cam.scale * 100 + 'px';
-    room.style.perspectiveOrigin = `calc(50% + ${cam.panX}px) calc(50% + ${cam.panY}px)`;
-    cube.style.transform = `translate3d(${cam.panX}px,${cam.panY}px,${lift * cam.scale}px)
-      scale3d(${scale},${scale},${scale}) rotateX(${-cam.elevation}rad)
-      rotateY(${cam.azimuth}rad) translateY(${(cam.midY - halfHeight) * 10}px)`;
+    // Parallel rays in technical views only need a direction toward the eye.
+    const distance = cam.distance ?? 1;
     const horizontal = distance * Math.cos(cam.elevation);
     const eye = {
       x: -horizontal * Math.sin(cam.azimuth),
-      y: cam.midY + distance * Math.sin(cam.elevation),
+      y: (cam.distance ? cam.midY : 0) + distance * Math.sin(cam.elevation),
       z: horizontal * Math.cos(cam.azimuth),
       distance,
     };
     const panes = mirrors.filter(pane =>
-      (eye.x - pane.x) * Math.sin(pane.angle) + (eye.z - pane.z) * Math.cos(pane.angle) > 0);
+      (eye.x - (cam.distance ? pane.x : 0)) * Math.sin(pane.angle) +
+      (eye.z - (cam.distance ? pane.z : 0)) * Math.cos(pane.angle) > 1e-6);
     return { ...eye, panes, halfWidth, halfHeight, footprint: form ? { form, shadow, left, back, resolution } : null };
   };
 }

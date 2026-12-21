@@ -100,8 +100,11 @@ export const TROUSER_ALLOWANCES = {
  * gets turned under.
  */
 export interface AllowedRing {
+  /** Additional stretch starts where equal allowances cross at an acute corner. */
+  readonly trueCorners?: readonly number[];
   readonly start: Point;
-  readonly stretches: readonly OffsetStretch[];
+  /** Paired straight dart legs. A fish includes the bridge to and from the hem. */
+  readonly stretches: readonly (OffsetStretch & { readonly dart?: 'fish' | 'wedge' })[];
 }
 
 /** The line the cloth is cut on: the outline as drafted. */

@@ -16,6 +16,7 @@ it.each([
   ['mtoc-shawl-dinner-jacket', 0.5],
   ['tc-db-reefer-jacket', 0.5],
   ['mtoc-west-end-sb-lounge', 0.5],
+  ['cpg18-sb-jacket', 0.5],
   ['mtoc-db-dinner-jacket', 0.5],
   ['mtoc-db-overcoat', 0.75],
   ['muller-two-button-jacket-sleeved', 0.5],
@@ -62,8 +63,9 @@ it.each([
     expect(set.length).toBeGreaterThan(0);
     const diagonals = set.filter(s => s.diagonal);
     if (lounge || key === 'mtoc-shawl-dinner-jacket') {
-      const ends = m.seams.filter(s => s.join === 'collar' && s.b.startsWith('forepart'))
-        .map(s => s.pairs.filter(([v]) => neckline!.includes(v)).at(-1)![0]);
+      const ends = ['forepart', 'forepart mirrored'].map(label =>
+        m.seams.filter(s => s.join === 'collar' && s.b === label)
+          .flatMap(s => s.pairs).filter(([v]) => neckline!.includes(v)).at(-1)![0]);
       expect(ends).toHaveLength(2);
       for (const end of ends) {
         const links = diagonals.filter(s => s.a === end || s.b === end);

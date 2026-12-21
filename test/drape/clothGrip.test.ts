@@ -3,8 +3,8 @@ import { moveGrip, pinchGrip, gripStep, gripPreview } from '../../src/drape/clot
 import { IN } from '../../src/drape/dress';
 import { onScreen } from '../../src/drape/glView';
 
-it('moves both grips by the screen drag at constant depth after orbit and zoom', () => {
-  const cam = { azimuth: 2.5, elevation: 0.7, scale: 51, midY: 45, panX: 39, panY: 30 };
+it.each([{}, { distance: 120 }])('moves both grips by the screen drag at constant depth after orbit and zoom %j', projection => {
+  const cam = { ...projection, azimuth: 2.5, elevation: 0.7, scale: 51, midY: 45, panX: 39, panY: 30 };
   const canvas = { clientWidth: 720, clientHeight: 640 } as HTMLCanvasElement;
   const start = Float32Array.of(.1, 1.3, .15, .08, 1.2, .1);
   const moved = moveGrip(start, 25, -38, cam);

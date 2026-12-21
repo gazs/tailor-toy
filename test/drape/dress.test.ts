@@ -29,19 +29,37 @@ describe.each(DRAPE_KEYS.map((key) => ({ key })))('dressing $key', ({ key }) => 
    * 2mm: the solver's contact thickness. Stitched partners are meant to meet, and so is every
    * piece sewn at one corner (a collar's centre back on both backs').
    */
-  it(key === 'vincent-lounge-jacket' ? 'records the provisional close approach' : 'starts no two panels within 2mm, stitched partners aside', () => {
+  it('starts no two panels within 2mm, stitched partners aside', () => {
     const root = [...Array(n).keys()];
     const find = (v: number): number => (root[v] === v ? v : (root[v] = find(root[v]!)));
     for (const s of mesh.seams) for (const [a, b] of s.pairs) root[find(a)] = find(b);
     let closest = Infinity;
-    for (let a = 0; a < n; a += 1) {
-      for (let b = a + 1; b < n; b += 1) {
+    // Pairs further apart than contact thickness on x alone are already clear.
+    const sorted = [...root.keys()].sort((a, b) => start[3 * a]! - start[3 * b]!);
+    for (let i = 0; i < n; i++) {
+      const a = sorted[i]!;
+      for (let j = i + 1; j < n; j++) {
+        const b = sorted[j]!;
+        if (start[3 * b]! - start[3 * a]! > 2 / 25.4) break;
         if (mesh.panelOf[a] === mesh.panelOf[b] || find(a) === find(b)) continue;
         closest = Math.min(closest, Math.hypot(start[3 * a]! - start[3 * b]!, start[3 * a + 1]! - start[3 * b + 1]!, start[3 * a + 2]! - start[3 * b + 2]!));
       }
     }
-    if (key === 'vincent-lounge-jacket') expect(closest).toBeCloseTo(0.04888928, 6);
-    else expect(closest).toBeGreaterThan(2 / 25.4);
+    expect(closest).toBeGreaterThan(2 / 25.4);
+  });
+
+  if (key === 'mtoc-evening-dress-coat') it('starts both lapel breaks clear of centre without pinning the fronts', () => {
+    for (const label of ['forepart', 'forepart mirrored']) {
+      const panel = mesh.panels.indexOf(label);
+      const roll = mesh.folds[label]![0]![0]!;
+      const vs = [...mesh.panelOf.keys()].filter(v => mesh.panelOf[v] === panel);
+      const distance = (v: number) => Math.hypot(mesh.rest[2*v]! - roll.x, mesh.rest[2*v+1]! - roll.y);
+      const point = vs.reduce((a, b) => distance(a) < distance(b) ? a : b);
+      // The nearest mesh sample can sit just inside the drafted edge.
+      const inset = Math.abs(roll.x) - Math.abs(mesh.rest[2 * point]!);
+      expect(at(point).x * (label === 'forepart' ? 1 : -1) - inset).toBeCloseTo(0.5, 2);
+      expect(pins.some(v => mesh.panelOf[v] === panel)).toBe(false);
+    }
   });
 
   it('pins something while sewing', () => {

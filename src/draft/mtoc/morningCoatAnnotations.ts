@@ -34,7 +34,7 @@ import {
 } from './morningCoat';
 
 /** Every point the draft names — the book's forty-three numbers and nine letters, and the thirteen this repo mints. */
-const MORNING_LABELLED: readonly MorningPointId[] = [
+export const MORNING_LABELLED: readonly MorningPointId[] = [
   '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
   '11', '12', '13', '14', '15', '16', '17', '18', '19', '20',
   '21', '22', '23', '24', '25', '26', '27', '28', '29', '30',
@@ -52,7 +52,7 @@ const MORNING_LABELLED: readonly MorningPointId[] = [
  * 19, 20, 21 and 22 are all stepped off along the chest line, and the waist is applied
  * from 5 across to 28.
  */
-const MORNING_GUIDES: readonly (readonly [MorningPointId, MorningPointId])[] = [
+export const MORNING_GUIDES: readonly (readonly [MorningPointId, MorningPointId])[] = [
   // The back construction line, 0-9-10-1-2-3-4, and the horizontals squared from it.
   ['0', '4'],
   ['0', '7'], // the top line
@@ -84,7 +84,7 @@ const MORNING_GUIDES: readonly (readonly [MorningPointId, MorningPointId])[] = [
  * tape reaches rather than where any edge goes. A point on a guide mistaken for a point on
  * an edge is `docs/mistakes.md` §3.
  */
-const MORNING_SWEEPS: readonly (readonly [MorningPointId, MorningPointId])[] = [
+export const MORNING_SWEEPS: readonly (readonly [MorningPointId, MorningPointId])[] = [
   ['15', '8'], // the back shoulder's own guide, struck from midway between 7 and 8 to 15
   ['23', '13'], // the forepart shoulder guide, on which 24 is stepped off
   ['25', '26'], // the front scye's chord, with the book's own 1/2in hollow

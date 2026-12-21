@@ -1,0 +1,53 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "viewer-5199",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5199",
+        "--strictPort"
+      ],
+      "port": 5199
+    },
+    {
+      "name": "drape-nowatch-5299",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5299",
+        "--strictPort",
+        "--config",
+        "/private/tmp/claude-501/s/421253554491/scratchpad/nowatch/vite.config.mjs"
+      ],
+      "port": 5299
+    },
+    {
+      "name": "slope-trial-6173",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "/private/tmp/claude-501/s/590986763348/scratchpad/slope",
+        "--port",
+        "6173",
+        "--strictPort"
+      ],
+      "port": 6173
+    },
+    {
+      "name": "book-trial-6174",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "/private/tmp/claude-501/s/590986763348/scratchpad/book",
+        "--port",
+        "6174",
+        "--strictPort"
+      ],
+      "port": 6174
+    }
+  ]
+}

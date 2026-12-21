@@ -3,6 +3,7 @@
 import { DRAPE_KEYS, defaultVent, drapeBook, drapeDraft, drapeName, drapeOrder, formSettings, ventLength } from './garments';
 
 export const viewerData = Object.fromEntries(DRAPE_KEYS.map(key => [key, {
+  draft: drapeDraft(key),
   name: drapeName(key),
   book: drapeBook(key),
   order: drapeOrder.indexOf(drapeDraft(key)),

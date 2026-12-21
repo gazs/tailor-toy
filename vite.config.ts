@@ -7,11 +7,14 @@ import { platePicker } from './scripts/platePicker.mjs';
 // @ts-expect-error - the same, for the one-off endpoints (save a document, ask for one in words).
 import { oneOff } from './scripts/oneOff.mjs';
 
+// @ts-expect-error - Node-side static page generation.
+import { diary } from './scripts/diary.mjs';
+
 export default defineConfig({
   // Dev only (`apply: 'serve'`), so `vite build` is index.html and the editor
   // alone. The picker is a checking instrument for whoever is reading a
   // plate, not something that ships.
-  plugins: [platePicker(), oneOff(), {
+  plugins: [diary(), platePicker(), oneOff(), {
     name: 'drape-isolation',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

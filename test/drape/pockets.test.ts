@@ -69,3 +69,14 @@ it.each([0.375, 0.5, 0.75, 'comparison'] as const)('closes the LAB dart into the
     expect(dist(point(a), point(b))).toBeCloseTo(0.5, 4);
   }
 });
+
+it('places the first-course waistcoat welts on both fronts at the two book heights', () => {
+  const { pockets, buttonMarks, waist } = drapeGarment('first-course-single-breasted-waistcoat');
+  expect(pockets!.style).toBe('welts');
+  const [back, front] = pockets!.hip[0]!;
+  const [upperBack, upperFront] = pockets!.breast!;
+  expect(dist(back, front)).toBeCloseTo(5.25);
+  expect(dist(upperBack!, upperFront!)).toBeCloseTo(4.25);
+  expect(upperFront!.y - front.y).toBeCloseTo(4.5);
+  expect(buttonMarks![4]!.y).toBeCloseTo(waist!);
+});

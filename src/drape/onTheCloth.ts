@@ -238,7 +238,7 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChe
 
   // Each course runs straight across the panel between the two matched
   // edges. Carry a single matched edge across to the back or side seam.
-  for (const piece of ['underside', 'side panel', 'sidebody', 'back', 'undersleeve']) {
+  for (const piece of ['underside', 'underside calf', 'waist strap', 'side forepart', 'side panel', 'sidebody', 'back', 'undersleeve']) {
     // At the morning coat's three-way junction the sidebody and
     // skirt meet the same back stitch. Match their bars after easing
     // the sidebody and before carrying both runs across the back.
@@ -252,12 +252,12 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChe
     }
     if (piece === 'undersleeve') turnSleeves();
     const edges = new Map<number, Map<string, Map<number, number>>>();
-    const limb = piece === 'underside' || piece === 'undersleeve';
+    const limb = piece.startsWith('underside') || piece === 'undersleeve';
     for (const s of m.seams) {
       if (!s.pairs.length || unmirrored(limb ? s.b : s.a) !== piece) continue;
       if (piece === 'undersleeve') {
         if (s.join !== 'forearmSeam' && s.join !== 'hindarmSeam') continue;
-      } else if (piece === 'underside') {
+      } else if (piece.startsWith('underside')) {
         if (s.join !== 'inseam' && s.join !== 'sideSeam') continue;
       } else if (!body || s.join !== 'sideSeam') continue;
 

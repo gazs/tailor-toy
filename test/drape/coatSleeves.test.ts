@@ -1,22 +1,18 @@
+import { draftFcSleeve } from '../../src/draft/firstCourse/sleeve';
+import { draftFcJacketPieces } from '../../src/draft/firstCourse/loungeJacketPieces';
+import { FC_JACKET_EXAMPLE_MEASURES } from '../../src/draft/jacketMeasures';
 import { expect, it } from 'vitest';
 import { draftSrjmSleevePieces } from '../../src/draft/srjm/sleevePieces';
+import { SRJM_SEAM_ALLOWANCE } from '../../src/draft/srjm/srjmMeasures';
+import { startTangent } from '../../src/geom/path';
 import { coatArmhole, crownRuns, isCoatFront } from '../../src/drape/coatSleeves';
 import { garmentMesh } from '../../src/drape/garmentCache';
 import { DRAPE_KEYS, drapeGarment } from '../../src/drape/garments';
 import { shoulderContact, sleeveHeadRoll, sleeveHeadShape } from '../../src/drape/interlining';
 import { seamBending } from '../../src/drape/seamBending';
 
-// The study blocks are intentionally sleeveless. Diagram 39 has a
-// split front with the crown sewn to the side panel, checked separately.
-const blocks = new Set(['cpg18-sb-jacket', 'first-course-lounge-jacket', 'muller-basic-jacket']);
 const panel = 'mtoc2-sb-panel-jacket';
-const coats = DRAPE_KEYS.filter(key => /jacket|blazer|overcoat|morning-coat|lounge|lab-front-sleeve/.test(key) && key !== panel && !blocks.has(key));
-
-it.each([...blocks])('keeps %s as a body study', key => {
-  const plan = drapeGarment(key).plan;
-  expect(plan.seams.some(coatArmhole)).toBe(false);
-  expect(plan.panels.some(p => p.label === 'back')).toBe(true);
-});
+const coats = DRAPE_KEYS.filter(key => /jacket|blazer|overcoat|morning-coat|evening-dress-coat|lounge|lab-front-sleeve/.test(key) && key !== panel && !key.includes('raglan'));
 
 it('sets the panel jacket sleeves into the side panels and back', () => {
   const arms = drapeGarment(panel).plan.seams.filter(coatArmhole);
@@ -99,12 +95,25 @@ it('walks the 1938 undersleeve evenly across the side seam on both arms', () => 
   }
 });
 
-it('sets the srjm-jacket sleeve at the pitches used to draft its crown', () => {
-  const { derived } = draftSrjmSleevePieces();
-  const upper = crownRuns(drapeGarment('srjm-jacket').plan.seams);
+it('sets both SRJM shoulders at the sewing line under 4 and keeps the two pitches', () => {
+  const { derived, points, edges } = draftSrjmSleevePieces();
+  const mark = points['4'];
+  const cap = edges['top sleeve head']!;
+  const knot = cap.segments.findIndex(({ to }) => Math.hypot(to.x - mark.x, to.y - mark.y) < 1e-8);
+  expect(knot).toBeGreaterThanOrEqual(0);
+  const v = startTangent(mark, cap.segments.slice(knot + 1));
+  const offset = SRJM_SEAM_ALLOWANCE / Math.hypot(v.x, v.y);
+  const garment = drapeGarment('srjm-jacket');
+  const upper = crownRuns(garment.plan.seams);
+  const { mesh } = garmentMesh(garment, true, 0.5);
+  const sewn = crownRuns(mesh.seams);
   for (const side of ['', ' mirrored']) {
     expect(upper.find(s => s.a === 'forepart' + side)!.lengthA).toBeCloseTo(derived.frontArmhole, 5);
     expect(upper.find(s => s.a === 'back' + side)!.lengthA).toBeCloseTo(derived.backArmhole, 5);
+    const shoulder = sewn.find(s => s.a === 'forepart' + side)!.pairs.at(-1)![1];
+    expect(sewn.find(s => s.a === 'back' + side)!.pairs[0]![1]).toBe(shoulder);
+    expect(mesh.rest[2 * shoulder]).toBeCloseTo((side ? -1 : 1) * (mark.x + v.y * offset), 5);
+    expect(mesh.rest[2 * shoulder + 1]).toBeCloseTo(mark.y - v.x * offset, 5);
   }
 });
 
@@ -118,4 +127,17 @@ it('sets the mtoc2-no1 patrol undersleeve from the patrol seam to the front pitc
       expect(plan.seams.some(s => s.join === join && s.a === 'topsleeve' + side && s.b === 'undersleeve' + side)).toBe(true);
     }
   }
+});
+
+it('walks the first-course sleeve from B to the dropped pitch A and allows both seams in the cuff length', () => {
+  const { points, edges } = draftFcJacketPieces();
+  const m = FC_JACKET_EXAMPLE_MEASURES;
+  const sleeve = draftFcSleeve(m, points, edges);
+  expect(sleeve.scye.forearmPitch.y).toBeCloseTo(points['18'].y + 0.75);
+  expect(sleeve.scye.backPitch.y).toBeCloseTo(points['12'].y - 2.5 - 0.75);
+  const top = sleeve.edges['top sleeve forearm'];
+  const under = sleeve.edges['under sleeve forearm'];
+  expect(top.segments[0]!.to.y).toBeCloseTo(-(m.toElbow - m.xBack + 0.5));
+  expect(top.segments[1]!.to.y).toBeCloseTo(-(m.toCuff - m.xBack + 0.5));
+  expect(top.start.x - under.start.x).toBeCloseTo(0.375);
 });

@@ -6,11 +6,12 @@ import { cutFlaps } from '../../src/drape/flaps';
 import { pocketCoordinates } from '../../src/drape/pockets';
 import { CM_PER_IN } from '../../src/units';
 
-it.each([
+it.each(['first-course-lounge-jacket', 'vincent-lounge-jacket', 'muller-basic-jacket',
   'mtoc-lounge-jacket',
   'mtoc-hacking-jacket',
   'mtoc-db-overcoat',
   'mtoc-west-end-sb-lounge',
+  'cpg18-sb-jacket',
   'lab-lounge-jacket',
   'muller-two-button-jacket-sleeved',
   'muller-three-button-jacket',

@@ -48,6 +48,47 @@ describe('the frame, on the handout\'s worked figure', () => {
   });
 });
 
+describe('the three ⅛in intakes on the ruled guides', () => {
+  const { edges } = draftSrjmJacketPieces();
+  for (const [edge, waist, top, rise, intake] of [
+    ['centre back seam', '7', '1', 3, 0.125],
+    ['back side seam', '23', '18', 1, -0.125],
+    ['sidebody back', '20', '18', 1, 0.125],
+  ] as const) {
+    it(`passes through the mark ${rise}in above ${waist} on the ${edge}`, () => {
+      const a = P[waist], b = P[top];
+      const x = a.x + rise * (b.x - a.x) / (b.y - a.y) + intake;
+      expect(edges[edge]!.segments.some(({ to }) => Math.hypot(to.x - x, to.y - a.y - rise) < 1e-7)).toBe(true);
+    });
+  }
+});
+
+describe('forepart details on the worked figure', () => {
+  it('ends the upper seam at 49 and curves from 48 to 42 below the dart-width step', () => {
+    const { edges, rings } = draftSrjmJacketPieces();
+    const lower = edges['forepart below pocket']!;
+    expect(edges['forepart side seam']!.segments.at(-1)!.to.x).toBeCloseTo(P['49'].x, 8);
+    expect(P['48'].x - P['49'].x).toBeCloseTo(P['47F'].x - P['47B'].x, 8);
+    expect(rings.forepart!.stretches.slice(3, 6).map(s => s.by)).toEqual([A, 0, A]);
+    expect(lower.start).toEqual(P['48']);
+    expect(lower.segments[0]!.kind).toBe('cubic');
+    expect(lower.segments.at(-1)!.to.x).toBeCloseTo(P['42'].x, 8);
+    expect(lower.segments.at(-1)!.to.y).toBeCloseTo(P['42'].y, 8);
+  });
+
+  it('places the pitch, dart, breast pocket and break as specified', () => {
+    expect(P.FP.y - P['1'].y).toBeCloseTo(0.25);
+    expect(P['1'].y - P['50'].y).toBeCloseTo(2);
+    expect(P.DF.x - P.DB.x).toBeCloseTo(0.5);
+    expect(P.PF.x - P['47F'].x).toBeCloseTo(0.25);
+    expect(Math.hypot(P['53'].x - P['52'].x, P['53'].y - P['52'].y)).toBeCloseTo(4.25);
+    expect(P['53'].y).toBe(P['1'].y);
+    expect(P['54'].x - P['26'].x).toBe(1.25);
+    expect(P['56'].y - P['54'].y).toBe(A);
+    expect(P['54'].y - P['57'].y).toBe(4);
+  });
+});
+
 describe('the shoulder', () => {
   it('lays the back off ⅝in longer than the measure and the front at the measure plus its drop', () => {
     const pairs = srjmSeamPairs();
@@ -73,14 +114,16 @@ describe('the handout\'s own checks, run as written', () => {
     expect(c.waistChecked).toBeCloseTo(18.875, 2);
   });
 
-  it('sets the hip tape at half of 41 and comes out a quarter inch over', () => {
+  it('keeps the half hip within a tenth of the 20½in check', () => {
     expect(c.hipIntended).toBeCloseTo(20.5, 10);
-    expect(c.hipChecked - c.hipIntended).toBeGreaterThan(0.2);
-    expect(c.hipChecked - c.hipIntended).toBeLessThan(0.3);
+    expect(Math.abs(c.hipChecked - c.hipIntended)).toBeLessThan(0.1);
   });
 
-  it('finishes the half chest at 21in net — the stated 3in of half ease less four ⅜ seams', () => {
-    expect(c.chestHalfNet).toBeCloseTo(22.5 - 4 * A, 10);
+  it('measures the sewn panels up to centre front, closing the waist dart', () => {
+    expect(c.waistHalfNet).toBeCloseTo(17.815, 2);
+    expect(Math.abs(c.waistHalfNet - c.waistIntended)).toBeLessThan(1 / 16);
+    expect(c.chestHalfNet).toBeCloseTo(20.897, 2);
+    expect(c.hipChecked).toBeCloseTo(20.584, 2);
   });
 });
 

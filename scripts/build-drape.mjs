@@ -1,7 +1,9 @@
 // npm run build:drape produces a standalone static site in dist/drape.
 // Vite's SSR loader runs the same TypeScript drafting and dressing code as the viewer.
+import { diary } from './diary.mjs';
 import { build, createServer } from 'vite';
 import { deepStrictEqual } from 'node:assert';
+import { gzipSync } from 'node:zlib';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 
 const server = await createServer({
@@ -57,11 +59,14 @@ try {
     }
     const json = JSON.stringify(cut, (_, v) => ArrayBuffer.isView(v)
       ? Buffer.from(v.buffer, v.byteOffset, v.byteLength).toString('base64') : v);
-    const decoded = decodeCut(json);
+    // The catalogue includes entire meshes. Compress each lazy chunk separately
+    // and test the same decoding path used when the viewer opens that garment.
+    const packed = gzipSync(json).toString('base64');
+    const decoded = decodeCut(packed);
     deepStrictEqual(decoded.mesh, mesh);
     deepStrictEqual(decoded.single, single);
     deepStrictEqual(decoded.outfit, cut.outfit);
-    chunks.set('cut/' + key, json);
+    chunks.set('cut/' + key, packed);
     console.log(key, mesh.faces.length / 3, 'triangles');
   }
 } finally {
@@ -73,7 +78,7 @@ await build({
   base: './',
   define: { __DRAPE_STANDALONE__: 'true' },
   worker: { plugins: () => [viewerTable()] },
-  plugins: [viewerTable(), {
+  plugins: [diary(), viewerTable(), {
     name: 'static-drape',
     generateBundle() {
       // Static hosts supporting _headers can enable shared WASM memory.

@@ -12,7 +12,7 @@ import type { Point } from '../geom/types';
 import { lerp } from '../geom/vec';
 import { distanceToPolygon, distanceToSegment, insidePolygon, triangulateInside } from '../geom/triangulate';
 import type { SeamConstruction, SewingPlan, SewnJoin } from '../draft/sewingPlan';
-import { unmirrored } from '../draft/sewingPlan';
+import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
 
 /**
  * Mesh spacing, inches. The prototype's: fine enough that a trouser leg drapes round the
@@ -44,6 +44,8 @@ export interface MeshSeam {
 }
 
 export interface DrapeMesh {
+  /** Centre line of an open forepart, for placement without fastening the fronts. */
+  readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
   readonly fallBelowKnee?: number;
   /** Underlap corners as vertex ids, from the tack around to the hem. */
@@ -98,7 +100,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   const isFine = (label: string): boolean => fine.includes(unmirrored(label));
   const scale = plan.units === 'cm' ? 1 / 2.54 : 1;
   // y up, inches.
-  const flat = (p: Point): Point => ({ x: p.x * scale, y: -p.y * scale });
+  // JSON encodes both signs of zero as 0. Keep mirrored fold endpoints
+  // on the axes identical in live meshes and the static catalogue.
+  const flat = (p: Point): Point => ({ x: p.x * scale + 0, y: -p.y * scale + 0 });
 
   const rest: number[] = [];
   const faces: number[] = [];
@@ -198,9 +202,12 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       length += dist(prev, q);
       if (length > 5) return;
       const dot = (q.x - prev.x) * (next.x - q.x) + (q.y - prev.y) * (next.y - q.y);
-      if (dot < 0.5 * dist(prev, q) * dist(next, q)) {
+      // Vincent's obtuse lapel turns just under 60 degrees.
+      if (dot < (isCoatFront(label) ? 0.6 : 0.5) * dist(prev, q) * dist(next, q)) {
         pinned[pi]!.add(k);
-        return;
+        // On a stepped gorge the first corner may be the notch.
+        // Continue along the free edge to retain the lapel tip too.
+        if (!isCoatFront(label)) return;
       }
       i = k;
     }
@@ -360,13 +367,14 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     // exactly together, one vertex each, the cloth continuous across it. A bridge's points
     // and the lens's tip are all kept, or a triangle would close the lens short.
     const bridge = new Set<number>();
-    const outside = new Set<number>();
     for (const d of panel.darts) {
-      if (d.apex !== undefined) pinned[pi]!.add(d.apex);
+      if (d.apex !== undefined) {
+        pinned[pi]!.add(d.apex);
+        if (d.junction !== undefined) bridge.add(d.apex).add(d.junction);
+      }
       // Keep the V between the last two stitches. A triangle across it
       // would hold the dart open at the tip.
       if (plan.fallBelowKnee && (d.from + d.to) % 2 === 0) pinned[pi]!.add((d.from + d.to) / 2);
-      if (d.omitTip) outside.add((d.from + d.to) / 2);
       for (let k = 1; d.from + k < d.to - k && dist(pts[d.from + k]!, pts[d.to - k]!) < 1e-4; k += 1) {
         bridge.add(d.from + k).add(d.to - k);
       }
@@ -387,7 +395,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     }
     const kept = new Set([...pinned[pi]!, ...bridge]);
     const held = (i: number): boolean => pinned[pi]!.has(i) || bridge.has(i);
-    for (let i = 0; i < n; i += keep) if (!onSeam[pi]!.has(i) && !outside.has(i)) kept.add(i);
+    for (let i = 0; i < n; i += keep) if (!onSeam[pi]!.has(i)) kept.add(i);
     // Thin: walk round, dropping any unpinned point too close to the one kept before it.
     const order: number[] = [];
     for (const i of [...kept].sort((a, b) => a - b)) {
@@ -487,7 +495,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const supports: Point[] = [];
     const presses = new Map<number, { side: number; anchor: number }>();
     if (panel.label.includes('collar')) {
-      const cb = plan.seams.find((s) => s.join === 'centreBackSeam' && (s.a === panel.label || s.b === panel.label));
+      const cb = plan.seams.find((s) => isCollarCentre(s) && (s.a === panel.label || s.b === panel.label));
       if (cb) {
         const indices = cb.pairs.map((pair) => pair[cb.a === panel.label ? 0 : 1]);
         const stitches = indices.slice(1, -1).map((i) => order.indexOf(i)).filter((i) => i >= 0);
@@ -684,6 +692,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     braces,
     creaseEdges,
     foldEdges,
+    ...(plan.openFrontX !== undefined && { openFrontX: plan.openFrontX * scale }),
     foldSides: Int8Array.from(foldSides),
     pleats: flatPleats,
     folds: Object.fromEntries(Object.entries(folds).map(([label, ls]) => [label, ls.map((l) => l.map(flat))])),
@@ -809,6 +818,7 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
     creaseEdges: mesh.creaseEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
     foldEdges: mesh.foldEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
     foldSides: mesh.foldSides.filter((_, i) => mesh.foldEdges[i]!.every((v) => used[v])),
+    ...(mesh.openFrontX !== undefined && { openFrontX: mesh.openFrontX }),
     folds: mesh.folds,
     pleats: mesh.pleats,
     missing: mesh.missing,

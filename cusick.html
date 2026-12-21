@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="The solver's cloth on Cusick's drape meter." />
+    <title>Drape test — a circle of cloth over a disc</title>
+    <!-- A dev-only page, like compare.html: not in `vite build`'s inputs. Needs WebGPU. -->
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #faf8f4; font: 13px system-ui, sans-serif; color: #33312c; }
+      #drape { display: flex; height: 100%; }
+      .drape-side { width: 360px; padding: 8px 12px; overflow: auto; border-right: 1px solid #e4e0da; }
+      .drape-side label { display: block; margin: 4px 0; }
+      .drape-side input[type='range'] { width: 150px; vertical-align: middle; }
+      .drape-buttons { margin: 8px 0; }
+      #readout { font: 12px ui-monospace, monospace; white-space: pre; }
+      #guesses { padding-left: 18px; }
+      #view { flex: 1; min-width: 0; height: 100%; touch-action: none; cursor: grab; }
+      .drape-side { flex: none; }
+    </style>
+  </head>
+  <body>
+    <div id="drape"></div>
+    <script type="module" src="/src/drape/cusick.ts"></script>
+  </body>
+</html>

@@ -41,7 +41,7 @@ import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { lapelEdgeBelly } from '../lapel';
 import { flatten } from '../../geom/path';
 import { frontScye } from './jacketSeams';
-import { along, at, dist, down, halfway, left, rayMeetsLine, right, up } from '../bookGeometry';
+import { along, at, dist, down, halfway, left, onLineAtY, rayMeetsLine, right, up } from '../bookGeometry';
 import {
   SRJM_JACKET_EXAMPLE_MEASURES,
   SRJM_SEAM_ALLOWANCE,
@@ -56,7 +56,7 @@ export type SrjmJacketPointId =
   // the back's neck, shoulder and scye
   | '10' | '11' | '12' | '13' | '14' | '15' | '16' | '17' | '18' | '18S'
   // the back-to-sidebody seam
-  | '20' | '22' | '23' | '19' | '24'
+  | '7X' | '20X' | '23X' | '20' | '22' | '23' | '19' | '24'
   // the forepart's frame
   | '25' | '26' | '27' | '28' | '29' | '30' | '31' | '32' | '47' | '33' | '34' | '35' | '36'
   // the armhole's guides and its foot
@@ -338,6 +338,27 @@ export const SRJM_JACKET_POINTS: readonly PointDef[] = [
     resolve: (c) => at(c.p('22').x, c.p('4').y),
   },
   {
+    id: '7X',
+    part: 'back',
+    book: 'Mark up 3 inches from from 7. Then mark in 1/8 of inch',
+    reading: '⅛in forward of the 7–1 guide at the level 3in above 7.',
+    resolve: (c) => right(onLineAtY(c.p('7'), c.p('1'), c.p('7').y + 3), 0.125),
+  },
+  {
+    id: '23X',
+    part: 'back',
+    book: 'Mark up 1 inch from 23. Then mark in 1/8 inch.',
+    reading: '⅛in behind the 23–18 guide at the level 1in above 23.',
+    resolve: (c) => left(onLineAtY(c.p('23'), c.p('18'), c.p('23').y + 1), 0.125),
+  },
+  {
+    id: '20X',
+    part: 'sidebody',
+    book: 'Mark up 1 inch from from 20. Then mark in 1/8 inch.',
+    reading: '⅛in forward of the vertical 20–18 at the level 1in above 20.',
+    resolve: (c) => right(up(c.p('20'), 1), 0.125),
+  },
+  {
     id: '19',
     part: 'sidebody',
     book: '... and hem line to Mark19.',
@@ -515,7 +536,7 @@ export const SRJM_JACKET_POINTS: readonly PointDef[] = [
     id: '48',
     part: 'sidebody',
     book: 'Square across to 37 line from 47 to mark 48.',
-    reading: 'On 37\'s vertical at the pocket line — the sidebody\'s front edge there.',
+    reading: 'On 37\'s vertical at the pocket line — the sidebody\'s front edge there and the start of the lower forepart curve to 42.',
     resolve: (c) => at(c.p('37').x, c.p('47').y),
   },
   {

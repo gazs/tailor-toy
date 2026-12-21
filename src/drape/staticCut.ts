@@ -1,3 +1,4 @@
+import { gunzipSync, strFromU8 } from 'fflate';
 import type { Dressing } from './dress';
 import type { DrapeGarment } from './garments';
 import type { DrapeMesh } from './mesh';
@@ -20,7 +21,9 @@ function bytes(value: string) {
 
 type Encoded<T> = { [K in keyof T]: NonNullable<T[K]> extends ArrayBufferView ? string : T[K] };
 
-export function decodeCut(json: string): StaticCut {
+export function decodeCut(data: string): StaticCut {
+  // Continue to accept plain JSON from older builds and development tools.
+  const json = data.startsWith('H4sI') ? strFromU8(gunzipSync(new Uint8Array(bytes(data)))) : data;
   const { pattern, mesh, single, outfit } = JSON.parse(json) as {
     pattern: StaticCut['pattern']; mesh: Encoded<DrapeMesh>;
     single: Encoded<Dressing>; outfit?: Encoded<Dressing>;

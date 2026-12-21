@@ -22,7 +22,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ENTRIES, isCoat, pairLength, type CoatEntry } from '../../src/draft/coatCatalog';
+import { ENTRIES, OUTLINE_COATS, isCoat, pairLength, type CoatEntry } from '../../src/draft/coatCatalog';
 import { DRAFT_MODULES } from '../../src/draft/modules';
 import { breakAcross } from '../../src/draft/joins';
 import { cubicCurvature } from '../../src/geom/bezier';
@@ -101,7 +101,16 @@ describe('the catalog and the registry agree', () => {
   it('lists every registered coat, and nothing else', () => {
     // A saved one-off is a coat over a catalogued coat, not a row of its own.
     const coats = DRAFT_MODULES.filter((m) => isCoat(m.key) && !m.key.startsWith('oneoff:')).map((m) => m.key);
-    expect(ENTRIES.map((e) => e.key).sort()).toEqual(coats.sort());
+    expect([...ENTRIES, ...OUTLINE_COATS].map((e) => e.key).sort()).toEqual(coats.sort());
+  });
+
+  it.each(OUTLINE_COATS)('$key drafts every named panel and responds to chest changes', (row) => {
+    const mod = DRAFT_MODULES.find(m => m.key === row.key)!;
+    const pieces = mod.draft(mod.exampleMeasures).pieces;
+    expect(pieces.map(piece => piece.label)).toEqual(row.pieces);
+    const changed = mod.draft({ ...mod.exampleMeasures, chest: mod.exampleMeasures.chest + 0.5 });
+    expect(changed.pieces.map(p => p.path)).not.toEqual(pieces.map(p => p.path));
+    expect(mod.open?.length).toBeGreaterThan(0);
   });
 
   /**

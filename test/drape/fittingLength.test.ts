@@ -1,3 +1,9 @@
+import { sewingStretches } from '../../src/draft/allowances';
+import { JACKET_EXAMPLE_MEASURES } from '../../src/draft/jacketMeasures';
+import { draftJacketPieces } from '../../src/draft/mtoc/loungeJacketPieces';
+import { sleeveScye } from '../../src/draft/mtoc/sleeveScye';
+import { closestOnPolyline } from '../../src/geom/intersect';
+import { flatten } from '../../src/geom/path';
 import { dress, jacketLayers, torsoSupport } from '../../src/drape/dress';
 import { expect, it } from 'vitest';
 import { drapeGarment, loungeDroppedPitchPlan, loungeSleevePlan } from '../../src/drape/garments';
@@ -121,7 +127,12 @@ it('keeps the collar and lapels attached when fitting without sleeves', () => {
   }
 });
 
-it('lowers the shared front sleeve stitch ⅛″ on both sewn scyes at B and E', () => {
+it('transfers Diagram 24 pitch A across the allowance at both B and E', () => {
+  const cut = draftJacketPieces(JACKET_EXAMPLE_MEASURES);
+  const a = sleeveScye(JACKET_EXAMPLE_MEASURES, cut).frontPitch;
+  expect(a.y - cut.points['1'].y).toBeCloseTo(0.75, 6);
+  const net = sewingStretches(cut.rings.forepart!)[1]!;
+  const { point } = closestOnPolyline(flatten(net, 1e-7), { x: a.x, y: -a.y });
   const g = drapeGarment('mtoc-lounge-jacket');
   for (const plan of [g.plan, loungeDroppedPitchPlan()]) {
     const mesh = buildMesh(plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
@@ -130,8 +141,8 @@ it('lowers the shared front sleeve stitch ⅛″ on both sewn scyes at B and E',
         s.join === 'armhole' && s.a === 'forepart' + side && s.b === piece + side)!;
       const a = run('topsleeve').pairs[0]![0];
       expect(run('undersleeve').pairs.at(-1)![0]).toBe(a);
-      // The original sampled stitch sat 8.372″ below the draft origin.
-      expect(mesh.rest[2 * a + 1]).toBeCloseTo(-8.372 - 1 / 8, 4);
+      expect(Math.abs(mesh.rest[2 * a]!)).toBeCloseTo(point.x, 3);
+      expect(mesh.rest[2 * a + 1]).toBeCloseTo(-point.y, 3);
     }
   }
 });
@@ -158,8 +169,13 @@ it('distributes the shorter B undersleeve over the whole lower armhole without m
       Math.hypot(mesh.rest[2*a]! - mesh.rest[2*b]!, mesh.rest[2*a+1]! - mesh.rest[2*b+1]!);
     const ratios = runs.flatMap(({ pairs }) => pairs.slice(1).map(([a, b], i) =>
       length(b, pairs[i]![1]) / length(a, pairs[i]![0])));
-    expect(Math.min(...ratios)).toBeGreaterThan(0.90);
-    expect(Math.max(...ratios)).toBeLessThan(0.92);
+    // Keep the distribution even across the new stitch at the dart.
+    expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.012);
+    // The standard B setting leaves a shorter undersleeve than the E
+    // setting. Measure the actual shortage across both lower runs.
+    const sewn = (k: 0 | 1) => runs.reduce((total, run) => total + run.pairs.slice(1)
+      .reduce((sum, pair, i) => sum + length(run.pairs[i]![k], pair[k]), 0), 0);
+    expect(sewn(0) - sewn(1)).toBeCloseTo(0.8, 2);
   }
 });
 
@@ -187,9 +203,10 @@ it('lowers both hindarm joins to E while retaining the cut, front pitch and B ba
       return Math.hypot(m.rest[a]! - m.rest[b]!, m.rest[a + 1]! - m.rest[b + 1]!);
     }));
     const body = intervals(0), sleeve = intervals(1);
-    body.forEach((length, i) => expect(Math.abs(sleeve[i]! / length - 1.006)).toBeLessThan(0.007));
+    const ratios = body.map((length, i) => sleeve[i]! / length);
+    expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.012);
     const walk = (k: 0 | 1) => intervals(k).reduce((a, b) => a + b, 0);
-    expect(walk(0) - walk(1)).toBeCloseTo(-0.067, 2);
+    expect(walk(0) - walk(1)).toBeCloseTo(0.056, 2);
     const front = (plan: typeof lower) => plan.seams.find(s =>
       s.join === 'armhole' && s.a === 'forepart' + side && s.b === 'topsleeve' + side)!.pairs[0];
     expect(front(lower)).toEqual(front(g.plan));
@@ -216,7 +233,7 @@ it('walks E to B plain and concentrates sleevehead fullness over the shoulder on
     expect(front.at(-1)!).toBeGreaterThan(2 * front[0]!);
     expect(back[0]!).toBeGreaterThan(2 * back.at(-1)!);
     const total = [...front, ...back].reduce((sum, amount) => sum + amount, 0);
-    expect(total).toBeCloseTo(1.11, 2);
+    expect(total).toBeCloseTo(1.235, 2);
   }
 });
 
@@ -293,9 +310,10 @@ it('increases B sleeve ease from A, leaves the shoulder plain and shares the res
     const f = ease(front), b = ease(rear);
     expect(f[0]).toBeGreaterThan(0);
     // Avoid concentrating the front fullness in the last eased stitch.
-    expect(Math.max(...f)).toBeLessThan(0.24);
+    const fullness = f.reduce((sum, x) => sum + x, 0);
+    expect(Math.max(...f) / fullness).toBeLessThan(0.2);
     expect(Math.max(...f.slice(-4, -1)) - Math.min(...f.slice(-4, -1))).toBeLessThan(0.02);
-    expect(f.reduce((sum, x) => sum + x, 0)).toBeCloseTo(1.212, 2);
+    expect(fullness).toBeCloseTo(1.334, 2);
     for (let i = 1; i < f.length - 1; i++) expect(f[i]).toBeGreaterThan(f[i - 1]!);
     expect(Math.abs(f.at(-1)!)).toBeLessThan(0.01);
     expect(Math.abs(b[0]!)).toBeLessThan(0.01);

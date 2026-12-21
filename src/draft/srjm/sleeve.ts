@@ -9,26 +9,28 @@
  * Its own frame: 0 at the front, on the chest line's level, y up, x **toward the
  * front** — so the crown and the back of the sleeve are at negative x, which is how the
  * photograph lays it (the 0 line down its right-hand edge). The under sleeve is drafted
- * on top of the top sleeve, inset 1, 1½ and 2in at the hindarm and sharing the forearm
- * line, which is what the handout draws.
+ * on top of the top sleeve, inset 1, 1½ and 2in at the hindarm and set in by the 0–6
+ * distance along the forearm, following the 1938 reefer construction.
  *
  * Three sentences carry the sleeve's whole shape and all three are in the photograph:
  * *"7 is midway between five and four. Square out half inch"*, *"4-8 Third of the
  * measurement between four and 1. Square out 1 inch"* and *"Complete your under-sleeve
  * armhole using your side body"* — the last read as the sidebody used as a SHAPER: its
- * underarm curve, 18S → 37 on the coat, scaled between the under sleeve's 18 and 6, so
- * the head is one scoop with the coat's own shape, steep off 18 and level into 6.
+ * underarm curve, 18S → 37 on the coat, placed with 37 at 0 and joined from 18S
+ * on the tangent.
  *
  * The photograph is **at an angle** and carries no frame; it settles directions only.
  */
 
-import { runLength } from '../../geom/arclen';
-import { flatten } from '../../geom/path';
+import { runLength, runPointAtLength } from '../../geom/arclen';
+import { shapeBetween } from '../../geom/shaper';
+import { buildRun, fairThrough } from '../seams';
+import { endTangent, flatten } from '../../geom/path';
 import type { Point, Segment } from '../../geom/types';
 import type { PointDef as GenericPointDef } from '../engine';
 import { resolvePoints } from '../engine';
 import type { SeamTuning } from '../figures';
-import { at, dist, down, halfway, left, onLineAtY, right, up } from '../bookGeometry';
+import { along, at, dist, halfway, left, onLineAtY, right, up } from '../bookGeometry';
 import { draftSrjmJacket } from './jacket';
 import { backScyeAbovePitch } from './jacketSeams';
 import { draftSrjmJacketPieces } from './jacketPieces';
@@ -38,12 +40,30 @@ import { SRJM_SLEEVE_EXAMPLE_MEASURES, type SrjmSleeveMeasures } from './sleeveM
 export type SrjmSleevePointId =
   | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
   | '10' | '11' | 'E' | '13' | '14' | '15' | '16'
-  | '12' | '17' | '18';
+  | '12' | '17' | '18' | '18S' | 'SUF' | 'EU' | 'UH';
 
 type PointDef = GenericPointDef<SrjmSleevePointId, SrjmSleeveMeasures, SrjmSleeveDerived>;
 export type SrjmSleevePoints = Record<SrjmSleevePointId, Point>;
 
 const A = SRJM_SEAM_ALLOWANCE;
+
+/** Fair the whole head in one pass so neither offset mark introduces a change of curvature. */
+export function crownSegments(p: Pick<SrjmSleevePoints, '1' | '4' | '5' | '6' | '7' | '8'>) {
+  const a = p['5'], b = p['4'];
+  // Start on the tangent of the circular arc with Marsh's ½in rise at 7.
+  const rise = dist(halfway(a, b), p['7']);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x) + 2 * Math.atan2(2 * rise, dist(a, b));
+  // Take the direction at 6 from the natural run out of the 4–1 guide.
+  const front = shapeBetween(p['8'], p['6'], [
+    { kind: 'tangent', end: 'start', dir: { x: p['1'].x - b.x, y: p['1'].y - b.y } },
+    { kind: 'flat', end: 'end' },
+  ]);
+  return fairThrough([a, p['7'], b, p['8'], p['6']], {
+    start: { x: Math.cos(angle), y: Math.sin(angle) },
+    end: endTangent(p['8'], front.segments),
+  });
+}
+
 /** *"4-5 (BP) measurement to 16 + 3/4 inch ease and 3/8 seam allowance."* */
 const BACK_CAP_EASE = 0.75;
 
@@ -85,8 +105,7 @@ export function srjmSleeveDerived(m: SrjmSleeveMeasures): SrjmSleeveDerived {
   const backArmhole = runLength(c['16'], above.segments);
   const armhole = runLength(front.start, front.segments) + runLength(back.start, back.segments) +
     runLength(edges['sidebody scye']!.start, edges['sidebody scye']!.segments);
-  // The underarm as drawn, 18S → 37 on the coat, untouched: the under sleeve scales it
-  // between its own 18 and 6.
+  // Use the original sidebody sweep at true size from the forearm corner.
   const under = edges['sidebody scye']!;
   return {
     chestToBackPitch: c['13'].y - c['1'].y,
@@ -116,12 +135,42 @@ function tapeMeetsLevel(from: Point, r: number, y: number): Point {
   return at(from.x - Math.sqrt(r * r - dy * dy), y);
 }
 
+/** *"Join 6-14 curve in at elbow 1/2 inch"* — plumb at the hollow, straight at both ends. Both pieces. */
+export function forearm(p: SrjmSleevePoints, half: 'top' | 'under' = 'top') {
+  const [corner, elbow, cuff] = half === 'top' ? ['6', 'E', '14'] as const : ['0', 'EU', 'UH'] as const;
+  return buildRun(p, corner, [
+    { kind: 'curve', to: elbow, shape: [{ kind: 'flat', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: -1 } }] },
+    { kind: 'curve', to: cuff, shape: [{ kind: 'smooth', end: 'start' }, { kind: 'flat', end: 'end' }] },
+  ]);
+}
+
+/** 12 → 17 → 18: the under sleeve's hindarm, *"through 18-12"*. */
+export function underHindarm(p: Pick<SrjmSleevePoints, '12' | '17' | '18'>) {
+  return buildRun(p, '12', [
+    { kind: 'curve', to: '17', shape: [{ kind: 'flat', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: 1 } }] },
+    { kind: 'curve', to: '18', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'flat', end: 'end' }] },
+  ]);
+}
+
+// The notch is the cut step itself. Use the LAB and MTOC II bearing
+// relative to the seam tangent. The walk determines the final step length.
+function hindarmNotch(c: Parameters<PointDef['resolve']>[0]) {
+  const corner = c.p('18');
+  const seam = underHindarm({ 12: c.p('12'), 17: c.p('17'), 18: corner });
+  const tangent = endTangent(c.p('12'), seam.segments);
+  const scale = A / Math.hypot(tangent.x, tangent.y);
+  const x = tangent.x * scale, y = tangent.y * scale;
+  const angle = 39 * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return at(corner.x + cos * x + sin * y, corner.y + cos * y - sin * x);
+}
+
 export const SRJM_SLEEVE_POINTS: readonly PointDef[] = [
   {
     id: '0',
     part: 'frame',
     book: 'Square out from 0 up and down',
-    reading: 'The origin, at the front of the sleeve on the level of the coat\'s chest line. The 0 line is plumb through it; the forearm hangs on it.',
+    reading: 'The origin, at the front of the sleeve on the level of the coat\'s chest line. The 0 line is plumb through it; point 0 is read as the under forearm corner (UF on the 1938 reefer).',
     resolve: () => at(0, 0),
   },
   {
@@ -163,8 +212,8 @@ export const SRJM_SLEEVE_POINTS: readonly PointDef[] = [
     id: '6',
     part: 'top sleeve',
     book: '0-6 Half an inch squared down with dotted line.',
-    reading: '½in below 0 on the 0 line — the **underarm corner**, where the head meets the forearm seam.',
-    resolve: (c) => down(c.p('0'), 0.5),
+    reading: '½in forward of 0. Square the dotted line down from 6 to 14. This is the top forearm corner, corresponding to FA on the 1938 reefer.',
+    resolve: (c) => right(c.p('0'), 0.5),
   },
   {
     id: '7',
@@ -187,42 +236,54 @@ export const SRJM_SLEEVE_POINTS: readonly PointDef[] = [
     id: '9',
     part: 'top sleeve',
     book: '5-9. 3/8 inches',
-    reading: '⅜in **above** 5 — where the head and the hindarm meet on the top sleeve; the photograph puts it above 5. 5 is the swung mark, 9 the corner.',
-    resolve: (c) => up(c.p('5'), A),
+    reading: 'Read 9 as a mark ⅜in along the crown from 5, as drawn. The hindarm meets the crown at 5.',
+    resolve: (c) => runPointAtLength(c.p('5'), crownSegments({
+      1: c.p('1'), 4: c.p('4'), 5: c.p('5'), 6: c.p('6'), 7: c.p('7'), 8: c.p('8'),
+    }), A),
   },
   {
     id: '10',
     part: 'top sleeve',
     book: '4-10 sleeve length minus 3/8 seam. Square across 1/2 cuff size plus 3/8 inches. Mark 13 mark 14 from 10',
-    reading: 'The sleeve length less one seam from 4, taken PLUMB — a reading, and the photograph does not draw it so: there the line from 4 leans forward about 7° and its 10 sits about ⅜in behind 14, nearly on the 0 line. Plumb keeps the cuff level and puts 10 2.06in in front of 13; on the drawn reading the cuff line, squared to 4 → 10, would tilt about 9° and 13 → 14 would stand as it does with 10 at its front end. On the list.',
-    resolve: (c) => down(c.p('4'), c.m.sleeveLength - A),
+    reading: 'Swing the sleeve length less ⅜in forward from 4. The photograph places 14 on the dotted line through 6, one seam beyond 10 on the perpendicular cuff.',
+    resolve: (c) => {
+      const crown = c.p('4');
+      const length = c.m.sleeveLength - A;
+      // The right triangle 4–10–14 has legs length and A. Find the direction
+      // of 4–14 from the vertical, then turn back by the angle at 4.
+      const reach = Math.hypot(length, A);
+      const across = c.p('6').x - crown.x;
+      if (length <= 0 || across > reach) throw new Error('SRJM sleeve: cuff cannot reach the dotted line');
+      const lean = Math.asin(across / reach) - Math.atan2(A, length);
+      return at(crown.x + length * Math.sin(lean), crown.y - length * Math.cos(lean));
+    },
   },
   {
     id: '14',
     part: 'top sleeve',
     book: '... Mark 13 mark 14 from 10',
-    reading: 'The cuff\'s **front** corner: where the cuff line meets the 0 line. The forearm seam 6 → 14 ends here. The photograph draws it a bare ⅜in in front of 10 — "mark 14 from 10" read as the ⅜ of "½ cuff size plus 3/8" — where this draft has 10 plumb below 4 and 14 4.94in in front of it.',
-    resolve: (c) => at(c.p('0').x, c.p('10').y),
+    reading: 'Square forward one seam from 10 to the dotted line through 6.',
+    resolve: (c) => squaredOut(c.p('10'), c.p('4'), c.p('10'), A, c.p('5')),
   },
   {
     id: '13',
     part: 'top sleeve',
     book: 'Square across 1/2 cuff size plus 3/8 inches. Mark 13',
-    reading: 'The cuff\'s **back** corner: half the cuff plus one seam back from 14 along the cuff line — so 13 → 14 is the whole cuff. On the photograph\'s reading it is the same point: ½ cuff behind 10 with 10 a ⅜ behind 14.',
-    resolve: (c) => left(c.p('14'), c.m.cuff / 2 + A),
+    reading: 'Half the cuff behind 10 along the square, giving half cuff plus ⅜in from 13 to 14.',
+    resolve: (c) => along(c.p('10'), c.p('14'), -c.m.cuff / 2),
   },
   {
     id: '11',
     part: 'top sleeve',
     book: '10-11 half measurement. 1-10 Square across.',
-    reading: 'The **elbow line**: half way down from 1 to the cuff, on the 0 line, squared across.',
-    resolve: (c) => at(c.p('0').x, (c.p('1').y + c.p('10').y) / 2),
+    reading: 'The **elbow line**: half way down from 1 to the cuff, on the dotted line through 6, squared across.',
+    resolve: (c) => at(c.p('6').x, (c.p('1').y + c.p('10').y) / 2),
   },
   {
     id: 'E',
     part: 'top sleeve',
     book: 'Join 6-14 curve in at elbow 1/2 inch',
-    reading: 'This repo\'s id: the forearm seam\'s hollow, ½in **in** — into the sleeve — from the 0 line at the elbow.',
+    reading: 'This repo\'s id: the forearm seam\'s hollow, ½in **in** — into the sleeve — from the 6–14 chord at the elbow, landing on the 0 line.',
     resolve: (c) => left(c.p('11'), 0.5),
   },
   {
@@ -236,15 +297,15 @@ export const SRJM_SLEEVE_POINTS: readonly PointDef[] = [
     id: '16',
     part: 'top sleeve',
     book: 'Mark 1inch out from 15 Mark 16. Now complete back sleeve seam run.',
-    reading: '1in **out** — toward the back — from 15. The top sleeve\'s hindarm runs 9 → 16 → 13.',
+    reading: '1in **out** — toward the back — from 15. The top sleeve\'s hindarm runs 5 → 16 → 13.',
     resolve: (c) => left(c.p('15'), 1),
   },
   {
     id: '12',
     part: 'under sleeve',
     book: '13-12. Mark 1" inch in from 13.',
-    reading: 'The under sleeve\'s back cuff corner, 1in in — forward — from 13 on the cuff line.',
-    resolve: (c) => right(c.p('13'), 1),
+    reading: 'The under sleeve back cuff guide, 1in forward from 13. Walk the seam to true the finished cuff.',
+    resolve: (c) => along(c.p('13'), c.p('14'), 1),
   },
   {
     id: '17',
@@ -257,8 +318,39 @@ export const SRJM_SLEEVE_POINTS: readonly PointDef[] = [
     id: '18',
     part: 'under sleeve',
     book: '5-18. Mark 2 inch in from 5 Mark 18. Complete your under-sleeve armhole using your side body. Then double check your armhole circumference measurement. Draw in back undersleeve through 18-12.',
-    reading: 'The top of the under sleeve\'s hindarm, 2in forward of 5 on the 2 line. Its head runs from here to 6 — the coat\'s underarm curve used as a shaper, scaled between the two — and its hindarm 18 → 17 → 12.',
+    reading: 'The top of the under sleeve\'s hindarm, 2in forward of 5 on the 2 line. The notch starts here. The hindarm runs through 17 to 12.',
     resolve: (c) => right(c.p('5'), 2),
+  },
+  {
+    id: '18S',
+    part: 'under sleeve',
+    book: 'Complete your under-sleeve armhole using your side body.',
+    reading: 'Start with a seam width on the step bearing. True its reach so the inside pencil marks at 5 and 18 are level.',
+    resolve: (c) => hindarmNotch(c),
+  },
+  {
+    id: 'SUF',
+    part: 'under sleeve',
+    book: 'Complete your under-sleeve armhole using your side body.',
+    reading: 'As on the 1938 reefer, step one allowance from the under forearm corner (0) toward the hindarm and crown. The 39° bearing is measured from the cross line.',
+    resolve: (c) => {
+      const rad = 39 * Math.PI / 180;
+      return up(left(c.p('0'), A * Math.cos(rad)), A * Math.sin(rad));
+    },
+  },
+  {
+    id: 'EU',
+    part: 'under sleeve',
+    book: 'Join 6-14 curve in at elbow 1/2 inch',
+    reading: 'Carry the 0–6 separation through the elbow as on the reefer.',
+    resolve: (c) => left(c.p('E'), dist(c.p('0'), c.p('6'))),
+  },
+  {
+    id: 'UH',
+    part: 'under sleeve',
+    book: 'Mark 13 mark 14 from 10',
+    reading: 'Mark the same separation back from 14 along the cuff as a guide before walking the forearm.',
+    resolve: (c) => along(c.p('14'), c.p('13'), dist(c.p('0'), c.p('6'))),
   },
 ];
 

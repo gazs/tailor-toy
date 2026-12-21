@@ -1,3 +1,4 @@
+import { unmirrored } from '../draft/sewingPlan';
 import { BUTTON_DIAMETER } from '../draft/mtoc/loungeJacket';
 import { CM_PER_IN } from '../units';
 import type { DrapeGarment } from './garments';
@@ -15,7 +16,8 @@ export type ButtonChoice = keyof typeof BUTTONS | 'auto' | 'none';
 
 export function defaultButtons(key: string, fabric: string): keyof typeof BUTTONS {
   if (key === 'muller-basic-shirt') return 'ivory';
-  if (key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
+  if (key === 'mtoc2-no1-dress-jacket') return 'brass';
+  if (key === 'mtoc-evening-dress-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
   if (key.includes('blazer')) return 'brass';
   return fabric === 'flannel' ? 'brown' : 'black';
 }
@@ -34,26 +36,85 @@ const unit = (v: Vec): Vec => {
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** Attach each mark to its triangle once, so even an undone button follows
- * the moving front without inserting any extra ties into the solver. */
-export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, includeSleeves = true) {
+ * the moving front. Boolean true opens the draft, false keeps the original
+ * fastenings. A saved bit per pair overrides these defaults (1 = closed),
+ * with a single bit applying to the entire front. */
+export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | string = false, includeSleeves = true) {
   const fastening = m.seams.find((s) => s.join === 'fastening' && s.a !== 'collar');
-  if (g.family !== 'torso' || !fastening) return;
-  const front = m.panels.indexOf(fastening.a), mirror = m.panels.indexOf(fastening.b);
+  if (g.family !== 'torso' || (!fastening && !g.buttonMarks?.length)) return;
+  const piece = fastening?.a ?? 'forepart';
+  const front = m.panels.indexOf(piece), mirror = m.panels.indexOf(fastening?.b ?? piece + ' mirrored');
   const scale = g.plan.units === 'cm' ? 1 / CM_PER_IN : 1;
   const { rest, faces } = m;
-  const holes = g.buttonMarks?.filter((b) => b.buttonhole).flatMap(({ x, y }) => [x * scale, y * scale]);
-  const marks = g.buttonMarks?.map(({ x, y, mirrored }) => [mirrored ? mirror : front, (mirrored ? -x : x) * scale, y * scale] as const)
-    ?? fastening.pairs.map(([v]) => [front, rest[2 * v]!, rest[2 * v + 1]!] as const);
+  // Keep the authored tie order for saved states. A normally loose lower
+  // button has a mark but no mesh tie, so use the closest cloth vertices
+  // for its optional constraint and retain the exact marks for rendering.
+  const pairs = m.seams.filter(s => s.join === 'fastening').flatMap(s => s.pairs);
+  const original = pairs.length;
+  const nearest = (panel: number, x: number, y: number) => {
+    let best = -1, distance = 0.75;
+    m.panelOf.forEach((id, v) => {
+      if (id !== panel) return;
+      const d = Math.hypot(rest[2*v]! - x, rest[2*v+1]! - y);
+      if (d < distance) { best = v; distance = d; }
+    });
+    return best;
+  };
+  const holes: number[] = [], holePairs: number[] = [];
+  const marks = g.buttonMarks?.map(({ x, y, mirrored, buttonhole }) =>
+    ({ x: x * scale, y: y * scale, mirrored, buttonhole }))
+    ?? (fastening?.pairs ?? []).map(([v]) => ({ x: rest[2*v]!, y: rest[2*v+1]!, mirrored: false, buttonhole: true }));
+  const working = marks.map(({ x, y, mirrored, buttonhole }) => {
+    if (!fastening || (mirrored && !buttonhole)) return -1;
+    // The reverse tie on a double-breasted front is internal.
+    let id = pairs.findIndex(([a,b]) => m.panelOf[a] === front &&
+      Math.hypot(rest[2*a]! - x, rest[2*a+1]! - y) < 1e-4 && Math.abs(rest[2*b]!) <= Math.abs(x) + 1e-4);
+    if (id < 0 && mirrored && buttonhole) {
+      const a = nearest(front, x, y), b = nearest(mirror, -x, y);
+      if (a >= 0 && b >= 0) id = pairs.push([a,b]) - 1;
+    }
+    if (id >= 0 || buttonhole) {
+      holes.push(x, y);
+      holePairs.push(id);
+    }
+    return id;
+  });
+  const closed = pairs.map((_, i) => {
+    if (typeof state === 'boolean') return !state && i < original;
+    const bit = state.length === 1 ? state : state[i];
+    return bit === undefined ? i < original : bit === '1';
+  });
+  const buttons = marks.map(({ x, y, mirrored }, index) => {
+    const id = working[index]!;
+    if (id < 0) return [mirrored ? mirror : front, mirrored ? -x : x, y] as const;
+    if (closed[id]) return [front, x, y] as const;
+    if (id >= original) return [mirror, -x, y] as const;
+    const b = pairs[id]![1];
+    return [mirror, rest[2*b]!, rest[2*b+1]!] as const;
+  });
+  // Estimate the back buttons just inside the head of each tail seam.
+  const backMarks: (readonly [number, number, number])[] = [];
+  if (g.key === 'mtoc-evening-dress-coat') for (const suffix of ['', ' mirrored']) {
+    const seam = m.seams.find(s => s.a === 'back' + suffix && s.b === 'skirt' + suffix);
+    const v = seam?.pairs[0]?.[0];
+    if (v !== undefined) backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.25 : -0.25), rest[2*v+1]!]);
+  }
+  const pocket = g.pockets?.patrol?.button;
+  const pocketMarks: (readonly [number, number, number])[] = pocket
+    ? [[front, pocket.x, pocket.y], [mirror, -pocket.x, pocket.y]] : [];
   const sleeveMarks: (readonly [number, number, number])[] = [];
-  // Diagram 39 has no four-button cuff row.
-  if (g.canvas && g.key !== 'mtoc2-sb-panel-jacket' && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
+  // The panel jacket and No. 1 Dress both have buttonless cuffs.
+  const cuffButtons = g.key !== 'mtoc2-sb-panel-jacket' && g.key !== 'mtoc2-no1-dress-jacket';
+  if (g.canvas && cuffButtons && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
     const panel = m.panels.indexOf(label);
     if (panel < 0) continue;
     const vertices = Array.from(m.panelOf.keys()).filter(v => m.panelOf[v] === panel);
-    const bottom = Math.min(...vertices.map(v => rest[2 * v + 1]!));
     // Place the row just inside the hindarm seam, following its lower end.
     const seam = m.seams.find(s => /hindarm/i.test(s.join) && (s.a === label || s.b === label));
     const edge = seam?.pairs.map(pair => pair[seam.a === label ? 0 : 1]!) ?? [];
+    // Measure from the hindarm end of the cuff. On a sloping cuff
+    // the lowest vertex can be well below the cloth at the button row.
+    const bottom = Math.min(...edge.map(v => rest[2 * v + 1]!));
     for (let i = 0; i < 4; i++) {
       const y = bottom + 0.8 + i * 0.65;
       const near = edge.reduce<number | undefined>((best, v) => best === undefined || Math.abs(rest[2*v+1]! - y) < Math.abs(rest[2*best+1]! - y) ? v : best, undefined);
@@ -63,18 +124,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
       sleeveMarks.push([panel, rest[2*near]! * 0.8 + centre * 0.2, y]);
     }
   }
-  const anchors = [...marks, ...sleeveMarks].flatMap(([panel, x, y]) => {
-    // Move the working buttons to their own front, leaving the holes on
-    // the overlap. On a double-breasted coat the reverse tie is internal.
-    if (unbuttoned && panel === front) {
-      const match = fastening.pairs.find(([a,b]) =>
-        Math.hypot(rest[2*a]! - x, rest[2*a+1]! - y) < 1e-4 && Math.abs(rest[2*b]!) <= Math.abs(x) + 1e-4);
-      if (match) {
-        panel = mirror;
-        x = rest[2*match[1]]!;
-        y = rest[2*match[1]+1]!;
-      }
-    }
+  const anchors = [...buttons, ...backMarks, ...pocketMarks, ...sleeveMarks].flatMap(([panel, x, y], index) => {
     for (let i = 0; i < faces.length; i += 3) {
       const a = faces[i]!, b = faces[i + 1]!, c = faces[i + 2]!;
       if (m.panelOf[a] !== panel) continue;
@@ -84,7 +134,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
       if (!det) continue;
       const u = ((x - rest[2 * a]!) * dy(c) - (y - rest[2 * a + 1]!) * dx(c)) / det;
       const v = ((y - rest[2 * a + 1]!) * dx(b) - (x - rest[2 * a]!) * dy(b)) / det;
-      if (Math.min(u, v, 1 - u - v) >= -1e-6) return [{ a, b, c, u, v, panel, x, y }];
+      if (Math.min(u, v, 1 - u - v) >= -1e-6) return [{ a, b, c, u, v, panel, x, y, closure: index < marks.length, pair: working[index] ?? -1 }];
     }
     return [];
   });
@@ -96,7 +146,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
   for (const loose of anchors) {
     // The high DB show button stays proud of its own chest even when
     // the working buttons below it need to slip under the overlap.
-    if (loose.panel !== mirror || !holes?.some((y, i) => i % 2 === 1 && Math.abs(y - loose.y) < 1e-4)) continue;
+    if (!loose.closure || loose.panel !== mirror || !holes.some((y, i) => i % 2 === 1 && Math.abs(y - loose.y) < 1e-4)) continue;
     const patch: number[] = [];
     patches.set(loose, patch);
     for (let i = 0; i < faces.length; i += 3) {
@@ -108,25 +158,49 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
       if (!outside(0, loose.x) && !outside(1, loose.y)) patch.push(...tri);
     }
   }
+  const starts: { vertex: number; pair: number }[] = [];
+  let visibility = '';
   let geometry: Pick<Surface, 'flat' | 'faces' | 'colours'> | undefined;
   return {
-    piece: fastening.a,
-    count: anchors.filter(a => a.panel === front || a.panel === mirror).length,
+    piece,
+    closed,
+    ties: pairs.filter((_, i) => closed[i]),
+    buttonAt(vertex: number) {
+      for (let i = starts.length - 1; i >= 0; i--) {
+        if (starts[i]!.vertex <= vertex) return starts[i]!.pair;
+      }
+      return -1;
+    },
+    holeAt(x: number, y: number) {
+      return holePairs.find((id, i) => {
+        const dx = x - holes[2*i]!;
+        return id >= 0 && Math.hypot(dx - Math.max(-0.82, Math.min(0, dx)), y - holes[2*i+1]!) <= 0.2;
+      }) ?? -1;
+    },
+    count: anchors.filter(a => a.closure).length,
     // Pattern coordinates stay fixed as the cloth deforms. Exclude the
     // underlap and all other panels sharing this area of the draft.
     buttonholes(source: readonly number[], size: number) {
-      if (!holes?.length) return;
+      if (!holes.length) return;
       const pattern = new Float32Array(3 * size);
       source.forEach((v, i) => {
         if (m.panelOf[v] === front) pattern.set([rest[2 * v]!, rest[2 * v + 1]!, 1], 3 * i);
       });
       return { pattern, centres: Float32Array.from(holes) };
     },
-    surface(p: Float32Array): Surface {
+    surface(p: Float32Array, hidden?: ReadonlySet<string>): Surface {
+      const visible = hidden?.size ? anchors.filter(a => !hidden.has(unmirrored(m.panels[a.panel]!))) : anchors;
+      const key = visible.map(a => a.panel).join(',');
+      if (visibility !== key) {
+        starts.length = 0;
+        geometry = undefined;
+        visibility = key;
+      }
       const positions: number[] = [], flat: number[] = [], indices: number[] = [];
       const segments = 24;
       const normals = vertexNormals(p, faces);
-      for (const anchor of anchors) {
+      for (const anchor of visible) {
+        if (!geometry) starts.push({ vertex: positions.length / 3, pair: anchor.pair });
         const { a, b, c, u, v } = anchor;
         const delta = (i: number): Vec => [p[3 * i]! - p[3 * a]!, p[3 * i + 1]! - p[3 * a + 1]!, p[3 * i + 2]! - p[3 * a + 2]!];
         const ab = delta(b), ac = delta(c);
@@ -136,6 +210,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
         const n = unit([normal(0), normal(1), normal(2)]);
         if (anchor.panel === front || anchor.panel === mirror) {
           if (n[2] < 0) n.forEach((d, k) => { n[k] = -d; });
+        } else if (m.panels[anchor.panel]!.startsWith('back')) {
+          if (n[2] > 0) n.forEach((d, k) => { n[k] = -d; });
         } else if (n[0] * p[3 * a]! < 0) n.forEach((d, k) => { n[k] = -d; });
         const patch = patches.get(anchor);
         if (patch) {
@@ -150,7 +226,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, unbuttoned = false, 
         // Turned rim and a gently domed centre. Flat coordinates are
         // local radii, shared by the satin highlight and the four holes.
         const profile = [[0.8, -0.04], [1, 0.15], [0.97, 0.33], [0.81, 0.4], [0.65, 0.38], [0, 0.45]] as const;
-        const buttonRadius = anchor.panel === front || anchor.panel === mirror ? radius : 0.27;
+        const buttonRadius = m.panels[anchor.panel]!.includes('sleeve') ? 0.27 : radius;
         profile.forEach(([r, h], j) => {
           const first = positions.length / 3;
           for (let i = 0; i < segments; i++) {

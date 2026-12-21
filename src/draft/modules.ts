@@ -10,6 +10,16 @@
  */
 
 import type { DraftModule } from './registry';
+import { NAVAL_CAPE_MODULE } from './mtoc2/navalCapeModule';
+import { BASIC_SKIRT_MODULE } from './mtoc2/basicSkirtModule';
+import { CPG_UNIFORMS } from './cpg/uniforms';
+import { CPG_OVERCOATS } from './cpg/overcoats';
+import { WAISTCOATS } from './cpg/waistcoats';
+import { CPG_JACKETS } from './cpg/jackets';
+import { withJoins } from './cpg/sportsSeams';
+import { BREECHES, JODHPURS } from './cpg/riding';
+import { SKI } from './cpg/ski';
+import { PLUS_FOURS } from './cpg/sports';
 import { NORMAL_TROUSERS_MODULE } from './cpg/normalTrousersModule';
 import { PLEATED_TROUSERS_MODULE } from './cpg/pleatedTrousersModule';
 import { CORPULENT_TROUSERS_MODULE } from './cpg/corpulentTrousersModule';
@@ -32,6 +42,7 @@ import { DINNER_JACKET_MODULE } from './mtoc/dinnerJacketModule';
 import { DB_DINNER_JACKET_MODULE } from './mtoc/dbDinnerJacketModule';
 import { SHAWL_DINNER_JACKET_MODULE } from './mtoc/shawlDinnerJacketModule';
 import { BLAZER_MODULE } from './mtoc/blazerModule';
+import { EVENING_DRESS_COAT_MODULE } from './mtoc/eveningDressCoatModule';
 import { MORNING_COAT_MODULE } from './mtoc/morningCoatModule';
 import { WEST_END_LOUNGE_MODULE } from './mtoc/westEndLoungeModule';
 import { OVERCOAT_MODULE } from './mtoc/overcoatModule';
@@ -69,10 +80,29 @@ import { SRJM_SLEEVE_MODULE } from './srjm/sleeveModule';
 import { oneOffModule, registerBaseModule } from './oneOff/module';
 import type { Variation } from './oneOff/variation';
 
+// Keep component and garment drafts together in page order. Only Diagram 14
+// already has a checked coat assembly shared with the later printing.
+const pocketDrafts: readonly DraftModule<any>[] = [
+  withJoins(4, PLUS_FOURS),
+  withJoins(5, BREECHES),
+  withJoins(6, JODHPURS),
+  withJoins(7, SKI),
+  ...WAISTCOATS,
+  ...CPG_JACKETS,
+  ...CPG_OVERCOATS,
+  ...CPG_UNIFORMS,
+];
+const diagramNumber = (m: DraftModule<any>) => Number(m.source.at.match(/\d+/)?.[0]);
+
 export const DRAFT_MODULES: readonly DraftModule<any>[] = [
   NORMAL_TROUSERS_MODULE,
-  PLEATED_TROUSERS_MODULE,
   CORPULENT_TROUSERS_MODULE,
+  PLEATED_TROUSERS_MODULE,
+  ...pocketDrafts.map(m => m.key === 'cpg-sb-jacket' ? m : {
+    ...m,
+    workingDraft: true,
+    note: m.note.startsWith('Working draft') ? m.note : 'Working draft. ' + m.note,
+  }).sort((a, b) => diagramNumber(a) - diagramNumber(b)),
   // The EIGHTEENTH: the 17th's text and engraving blocks with a few figures moved, so
   // its tables are the 17th's built with `variantDefs`. `docs/sources/cpg18/README.md`.
   CPG18_NORMAL_TROUSERS_MODULE,
@@ -141,6 +171,7 @@ export const DRAFT_MODULES: readonly DraftModule<any>[] = [
   // natural one — its own point table rather than a variation of the lounge's, and a
   // join that runs across the garment instead of down it.
   MORNING_COAT_MODULE,
+  EVENING_DRESS_COAT_MODULE,
   // ...and the lounge again, from the book's own back half: the West End Models,
   // pp. 263-313. Diagram 15's coat on Diagram 15's body — laid over it, point for point —
   // cut fuller. What differs is figures, all one way, and the DRAPE: an inch of surplus
@@ -232,6 +263,8 @@ export const DRAFT_MODULES: readonly DraftModule<any>[] = [
   // ...and its officers' uniforms chapter: the No. 1 Dress Jacket, a patrol back — cut on
   // the fold and seamed to a side body on a curve from the scye — on Vol. I's scales.
   MTOC2_NO1_DRESS_JACKET_MODULE,
+  NAVAL_CAPE_MODULE,
+  BASIC_SKIRT_MODULE,
   // Vincent and Iley's beginners' course, CPG's house a generation earlier: a direct-measure
   // vest, its neck and shoulder points swept by the front-shoulder and over-shoulder measures.
   VINCENT_WAISTCOAT_MODULE,

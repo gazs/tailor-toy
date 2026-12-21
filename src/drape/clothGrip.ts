@@ -6,7 +6,14 @@ export function moveGrip(start: Float32Array, dx: number, dy: number, cam: Camer
   const x = dx * IN / cam.scale, y = -dy * IN / cam.scale;
   const ca = Math.cos(cam.azimuth), sa = Math.sin(cam.azimuth), se = Math.sin(cam.elevation);
   const delta = [ca * x + sa * se * y, Math.cos(cam.elevation) * y, sa * x - ca * se * y];
-  return start.map((v, k) => v + delta[k % 3]!);
+  const moved = start.slice();
+  for (let i = 0; i < start.length; i += 3) {
+    const z = se * (start[i+1]! / IN - cam.midY) +
+      Math.cos(cam.elevation) * (ca * start[i+2]! - sa * start[i]!) / IN;
+    const factor = cam.distance ? 1 - z / cam.distance : 1;
+    for (let k = 0; k < 3; k++) moved[i+k] = start[i+k]! + delta[k]! * factor;
+  }
+  return moved;
 }
 
 /** Gather towards the midpoint, leaving room for the two layers. */

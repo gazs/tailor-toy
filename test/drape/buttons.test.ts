@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { draftEveningDressCoat } from '../../src/draft/mtoc/eveningDressCoat';
 import { draftPanelJacketPieces } from '../../src/draft/mtoc2/panelJacketPieces';
 import { dress, torsoSupport } from '../../src/drape/dress';
 import { defaultButtons, frontButtons } from '../../src/drape/buttons';
@@ -22,6 +23,17 @@ it.each([
   const g = drapeGarment(key);
   const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
   expect(frontButtons(g, m)?.count).toBe(count);
+});
+
+it('defaults No. 1 Dress to brass with five front buttons, two pocket buttons and plain cuffs', () => {
+  const g = drapeGarment('mtoc2-no1-dress-jacket');
+  for (const cloth of ['navy', 'flannel', 'dinner']) expect(defaultButtons(g.key, cloth)).toBe('brass');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const layout = frontButtons(g, m)!;
+  expect(layout.count).toBe(5);
+  const p = new Float32Array(m.panelOf.length * 3);
+  expect(layout.surface(p).positions.length).toBe(7 * 24 * 6 * 3);
+  expect(frontButtons(g, m, false, false)!.surface(p).positions.length).toBe(7 * 24 * 6 * 3);
 });
 
 it('defaults to covered dinner buttons and brass blazer buttons', () => {
@@ -91,8 +103,8 @@ it('unbuttons the lounge onto the underlap and leaves the holes on the overlap',
   expect(Math.max(...depths)).toBeLessThan(-0.99);
 });
 
-it('adds four buttons to each sleeve and carries them with the cloth', () => {
-  const g = drapeGarment('mtoc-lounge-jacket');
+it.each(['mtoc-lounge-jacket', 'cpg18-sb-jacket'])('adds four buttons to each sleeve of %s and carries them with the cloth', key => {
+  const g = drapeGarment(key);
   const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
   const full = frontButtons(g, m)!;
   const front = frontButtons(g, m, false, false)!;
@@ -154,8 +166,8 @@ it.each([
   ['first-course-lounge-jacket', 3, 2],
   ['vincent-lounge-jacket', 2, 1],
   ['vincent-single-breasted-waistcoat', 6, 6],
-  ['first-course-single-breasted-waistcoat', 1, 1],
-  ['muller-basic-jacket', 1, 1],
+  ['first-course-single-breasted-waistcoat', 6, 6],
+  ['muller-basic-jacket', 2, 1],
 ] as const)('%s places the working fastenings at the displayed button marks', (key, count, fastened) => {
   const g = drapeGarment(key);
   const marks = g.buttonMarks!;
@@ -186,4 +198,70 @@ it.each([0.5, 'comparison'] as const)('closes the patrol stand edge to edge inde
     expect(buttons.piece).toBe('forepart');
     expect(buttons.count).toBe(5);
   }
+});
+
+it('attaches evening show buttons to the open fronts, tail seams and cuffs independently', () => {
+  const g = drapeGarment('mtoc-evening-dress-coat');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  expect(defaultButtons(g.key, 'flannel')).toBe('covered');
+  expect(m.seams.some(s => s.join === 'fastening')).toBe(false);
+  const layout = frontButtons(g, m)!;
+  expect(layout.count).toBe(6);
+  const { points: p } = draftEveningDressCoat();
+  for (const side of [false, true]) {
+    const row = g.buttonMarks!.filter(b => b.mirrored === side);
+    expect(row.map(b => p['37'].x - b.x)).toEqual([1, 1.75, 2.5]);
+    expect(row[0]!.y).toBeLessThan(p['27'].y);
+    expect(row[1]!.y).toBeGreaterThan(p['27'].y);
+    expect(row[1]!.y).toBeLessThan(p['42'].y);
+    expect(row[2]!.y).toBeGreaterThan(p['42'].y);
+  }
+  expect(layout.buttonholes([], 0)).toBeUndefined();
+  const positions = new Float32Array(m.panelOf.length * 3);
+  const count = (...hidden: string[]) => layout.surface(positions, new Set(hidden)).positions.length / (24 * 6 * 3);
+  expect(count()).toBe(16);
+  expect(count('topsleeve')).toBe(8);
+  expect(count('topsleeve', 'forepart')).toBe(2);
+  expect(count('topsleeve', 'back')).toBe(6);
+  expect(count()).toBe(16);
+});
+
+it('matches each lounge button to its slit and can fasten the normally loose bottom one', () => {
+  const g = drapeGarment('mtoc-lounge-jacket');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const initial = frontButtons(g, m)!;
+  expect(initial.closed).toEqual([true, true, false]);
+  const layout = frontButtons(g, m, '011', false)!;
+  const source = Array.from(m.panelOf.keys());
+  const holes = layout.buttonholes(source, source.length)!;
+  const p = new Float32Array(source.length * 3);
+  for (const v of source) p.set([m.rest[2*v]!, m.rest[2*v+1]!, 0], 3*v);
+  const buttons = layout.surface(p);
+  // The undone top button uses a clipped patch. Each closed button has six rings.
+  const end = buttons.positions.length / 3;
+  const vertices = [0, end - 2 * 6 * 24, end - 6 * 24];
+  vertices.forEach((v, i) => {
+    expect(layout.buttonAt(v)).toBe(i);
+    expect(layout.holeAt(holes.centres[2*i]! - 0.75, holes.centres[2*i+1]!)).toBe(i);
+  });
+  expect(layout.holeAt(holes.centres[0]!, holes.centres[1]! + 1)).toBe(-1);
+  expect(layout.ties).toHaveLength(2);
+  expect(layout.ties[0]).toEqual(initial.ties[1]);
+  const [a, b] = layout.ties[1]!;
+  expect(m.panelOf[a]).not.toBe(m.panelOf[b]);
+  expect(Math.abs(m.rest[2*a+1]! - holes.centres[5]!)).toBeLessThan(0.75);
+  expect(frontButtons(g, m, '0')!.ties).toHaveLength(0);
+  expect(frontButtons(g, m, '1')!.ties).toHaveLength(3);
+});
+
+it('leaves the show buttons and internal tie alone when opening one overcoat button', () => {
+  const g = drapeGarment('mtoc-db-overcoat');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const layout = frontButtons(g, m, '011', false)!;
+  layout.surface(new Float32Array(3 * m.panelOf.length));
+  expect(layout.buttonAt(0)).toBe(-1);
+  expect(layout.buttonAt(24 * 6)).toBe(-1);
+  const eyes = g.buttonMarks!.filter(b => b.buttonhole);
+  expect(eyes.map(b => layout.holeAt(b.x, b.y))).toEqual([0, 1]);
+  expect(layout.ties).toEqual(m.seams.find(s => s.join === 'fastening')!.pairs.slice(1));
 });

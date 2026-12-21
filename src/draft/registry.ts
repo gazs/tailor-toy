@@ -136,6 +136,8 @@ export interface DraftModule<M> {
   readonly name: string;
   readonly source: DraftSource;
   readonly note: string;
+  /** A measured construction with outstanding shaping or seam checks. */
+  readonly workingDraft?: boolean;
   /**
    * The unit this draft's world coordinates and measures are in. The geometry
    * is unitless; this is for whatever prints a length to a human — the measures

@@ -1,25 +1,8 @@
 import { isCoatFront } from './coatSleeves';
 import type { SewingPlan } from '../draft/sewingPlan';
 import type { JacketPoints } from '../draft/mtoc/loungeJacket';
-import { insidePolygon } from '../geom/triangulate';
 import { dist, lerp } from '../geom/vec';
 import type { Point } from '../geom/types';
-
-/** Stop a floating dart at its last stitch if the tip lies beyond the sewn edge. */
-export function trimDartTips(plan: SewingPlan) {
-  return plan.panels.map(panel => {
-    const points = [...panel.points];
-    // Point 20 is on the cut scye. The floating dart stops at its last
-    // paired stitch if the inset armhole leaves that tip outside the cloth.
-    const darts = panel.darts.map(d => {
-      const tip = (d.from + d.to) / 2;
-      if (!Number.isInteger(tip) || d.apex !== undefined) return d;
-      const outline = [...points.slice(0, d.from), ...points.slice(d.to)];
-      return insidePolygon(outline, points[tip]!) ? d : { ...d, omitTip: true };
-    });
-    return { ...panel, points, darts };
-  });
-}
 
 /**
  * True the lounge's underarm on the sewing line. The forepart's two inset
@@ -29,20 +12,15 @@ export function trimDartTips(plan: SewingPlan) {
  *
  * Use a single junction on the back side seam, carrying the drafted drop
  * between the steps over to the inset lines. This is a making-up choice.
- * Lower the shared front sleeve pitch ⅛″ on the sewn scye only.
  */
-export function loungeSewing(plan: SewingPlan, p: JacketPoints): SewingPlan {
-  const panels = trimDartTips(plan);
+export function loungeSewing(plan: SewingPlan, p: JacketPoints, pitch: Point): SewingPlan {
+  const panels = plan.panels.map(panel => ({ ...panel, points: [...panel.points] }));
   const points = (label: string) => panels.find(panel => panel.label === label)!.points;
-  // Move the shared stitch after sampling. Before sampling, a ⅛″ change
-  // can round back to the original ¼″ outline sample. Both B and E use A.
-  const pitchShift = new Map<string, number>();
+  // Both sleeve halves share A for either back pitch setting.
   for (const s of plan.seams) {
     if (s.join !== 'armhole' || !s.a.startsWith('forepart') || !s.b.startsWith('topsleeve')) continue;
     const front = points(s.a), i = s.pairs[0]![0];
-    const a = front[i]!;
-    front[i] = atHeight(front, i, a.y + 1 / 8);
-    pitchShift.set(s.a, Math.sign(front[i]!.y - a.y) * dist(a, front[i]!));
+    front[i] = { x: s.a === 'forepart' ? pitch.x : -pitch.x, y: pitch.y };
   }
   const drop = p['18'].y - p.SE.y;
   const seams = plan.seams.map(s => {
@@ -50,10 +28,6 @@ export function loungeSewing(plan: SewingPlan, p: JacketPoints): SewingPlan {
     // Keep a single mesh edge between stitches on each lip so the loose
     // samples cannot buckle through the fall when the collar turns down.
     if (s.join === 'shoulderSeam' || s.join === 'collar') return { ...s, evenStitches: true };
-    if (s.join === 'armhole' && pitchShift.has(s.a)) {
-      const shift = pitchShift.get(s.a)!;
-      return { ...s, lengthA: s.lengthA + (s.b.startsWith('topsleeve') ? shift : -shift) };
-    }
     if (s.join !== 'sideSeam') return s;
 
     const back = points(s.a), front = points(s.b);
@@ -77,7 +51,7 @@ export function loungeSewing(plan: SewingPlan, p: JacketPoints): SewingPlan {
   return { ...plan, panels, seams, mirrorGrid: true };
 }
 
-// The front scye near A and both side seams run downwards in the plan's y-down frame.
+// Both side seams run downwards in the plan's y-down frame.
 function atHeight(points: Point[], i: number, y: number): Point {
   let k = i;
   while (k > 0 && points[k]!.y > y) k--;
@@ -137,20 +111,23 @@ function trueNeck(panels: readonly { label: string; points: Point[] }[], seams: 
 
 /** Walk the trued net edges, including outline samples skipped by the
  * first collar's stitch pairs. The notch and nape are fixed endpoints. */
+export function neckRunLength(plan: SewingPlan, seam: SewingPlan['seams'][number]) {
+  const points = plan.panels.find(p => p.label === seam.b)!.points;
+  const start = seam.pairs[0]![1], end = seam.pairs.at(-1)![1];
+  const step = seam.b.startsWith('back') ? 1 : -1;
+  let length = 0;
+  for (let i = start; i !== end;) {
+    const next = (i + step + points.length) % points.length;
+    length += dist(points[i]!, points[next]!);
+    i = next;
+  }
+  return length;
+}
+
 export function loungeNeckline(plan: SewingPlan) {
-  const walk = (label: string) => {
-    const points = plan.panels.find(p => p.label === label)!.points;
-    const { pairs } = plan.seams.find(s => s.join === 'collar' && s.b === label)!;
-    const start = pairs[0]![1], end = pairs.at(-1)![1];
-    const step = label === 'back' ? 1 : -1;
-    let length = 0;
-    for (let i = start; i !== end;) {
-      const next = (i + step + points.length) % points.length;
-      length += dist(points[i]!, points[next]!);
-      i = next;
-    }
-    return length;
-  };
-  const front = plan.seams.find(s => s.join === 'collar' && isCoatFront(s.b) && !s.b.endsWith(' mirrored'))!;
-  return { back: walk('back'), front: walk(front.b) };
+  // Walk each portion separately where a dart interrupts the gorge.
+  const collar = plan.seams.filter(s => s.join === 'collar' && !s.b.endsWith(' mirrored'));
+  const back = neckRunLength(plan, collar.find(s => s.b === 'back')!);
+  const runs = collar.filter(s => isCoatFront(s.b)).map(s => neckRunLength(plan, s));
+  return { back, front: runs.reduce((a, b) => a + b, 0), toDart: runs[0]! };
 }

@@ -39,6 +39,7 @@ import type { Mat, Path, Point } from '../../geom/types';
 import {
   breakAcross,
   insetCorner,
+  squareAcross,
   joinSides,
   sewnFlat,
   type JoinDef,
@@ -116,7 +117,20 @@ export function morningCoatJoinSet(
   const blade = joinSides({ onto: edge('blade seam'), moving: edge('sidebody rear') });
   const side = joinSides({ onto: edge('sidebody front'), moving: edge('forepart back') });
   const spine = mirrorJoinSides(reverseRun(edge('centre back seam')));
-  const waist = joinSides({ onto: edge('forepart bottom'), moving: reverseRun(edge('skirt waist')) });
+  // Diagram 28 leaves the last six inches free. Walk back from S on that coat.
+  const crossing = edges['free front'] ?? edge('cutaway');
+  const bottom = edge('forepart bottom');
+  const waist = joinSides({
+    onto: edges['free front'] ? reverseRun(bottom) : bottom,
+    moving: reverseRun(edge('skirt waist')),
+  });
+  // At J the seam ends on a straight edge. Step square into the forepart
+  // by one seam allowance, with no mitre against the free continuation.
+  const waistOnto = inTheForepart(waist.onto);
+  const inward = squareAcross(waistOnto.along, { x: 0, y: 1 });
+  const waistSide = edges['free front']
+    ? { ...waistOnto, inset: insetCorner(waistOnto.at, waistOnto.along, inward, A, 0) }
+    : cornerOf(waistOnto, crossing, A, A);
 
   return {
     shoulderSeam: {
@@ -181,14 +195,14 @@ export function morningCoatJoinSet(
 
     waistSeam: {
       sides: {
-        onto: cornerOf(inTheForepart(waist.onto), edge('cutaway'), A, A),
+        onto: waistSide,
         moving: cornerOf(inTheSkirt(waist.moving), edge('skirt front'), A, A),
       },
       // The FRONT EDGE crosses this one, not the scye: the cut-away comes down to 37 on
       // the forepart and the skirt's contour leaves 38 half an inch below it. It is the
       // one join in this draft where the crossing edge is an outside edge of the coat, so
       // a corner in it is a corner a customer sees.
-      crossing: { arriving: reverseRun(edge('cutaway')), leaving: edge('skirt front') },
+      crossing: { arriving: reverseRun(crossing), leaving: edge('skirt front') },
       onto: 'forepart',
       moving: 'skirt',
       crossingEdge: 'the cut-away front edge crosses here',

@@ -14,6 +14,10 @@ German system.
 `npm run draft:table -- --list` names every draft; CLAUDE.md has the table of sources and
 the layout; `docs/sources/` has each source and what it supplies.
 
+The [17th-edition Pocket CPG](src/draft/cpg/README.md) has 56 entries in Drafts
+and Drape. Filter by `cpg-` for that edition. Entries marked **working draft** need a
+review of shaping and seams before cutting.
+
 ## Running it
 
 ```sh
@@ -44,6 +48,13 @@ GitHub Pages does not apply that file, so Drape uses its non-isolated fallback.
 The included GitHub Actions workflow builds and deploys Drape on pushes to
 `main`. In the repository's **Settings → Pages**, select **GitHub Actions** as
 the source; the workflow can also be run manually from the Actions tab.
+
+## Development diary
+
+[Write an entry](diary/README.md) in Markdown with local screenshots or photos.
+Preview it at `/diary/` with the dev server running. Both builds include the
+diary. Run `node scripts/smoke-diary.mjs` to test it with temporary entries in
+Playwright Chromium.
 
 ## Reviewing fittings in Drape
 

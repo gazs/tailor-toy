@@ -46,22 +46,11 @@
       #outfit button:enabled:hover, #outfit select:enabled:hover { border-color: #39574a; }
       #outfit .drape-buttons { display: flex; gap: 6px; }
       #outfit .drape-buttons button { padding: 6px 14px; }
-      #outfit #cloth-tools { gap: 3px; flex-wrap: wrap; }
-      #outfit #cloth-tools button { flex: 1; padding: 7px 3px; font-size: 13px; }
-      #cloth-tools kbd { display: block; font: 11px monospace; opacity: .78; margin-top: 3px; }
-      #outfit #cloth-tools button[aria-pressed="true"] { background: #39574a; color: white; border-color: #39574a; }
-      #cut-count { font-size: 12px; }
-      #outfit .cloth-tools { align-items: center; }
-      #outfit .cloth-tools[hidden] { display: none; }
+      #outfit #run { background: #39574a; color: white; flex: 1; }
       #layers :is(#button-front-row, #collar-row)[hidden] { display: none; }
       #layers :is(#button-front-row, #collar-row):not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 6px 0 6px 70px; flex-wrap: wrap; }
       :is(#button-front-row, #collar-row) input { margin: 0; }
       :is(#button-front-row, #collar-row) small { color: #62695f; }
-      #outfit #pin-tools { flex-wrap: wrap; }
-      #outfit #pin-tools button { padding: 6px 8px; }
-      #outfit .cloth-tools label { display: flex; flex: 1; align-items: center; gap: 8px; margin: 0; }
-      #cloth-hint { margin: 0 0 10px; color: #39574a; }
-      #outfit #run { background: #39574a; color: white; flex: 1; }
       .drape-buttons { margin: 8px 0; }
       #readout { font: 12px ui-monospace, monospace; white-space: pre; }
       #guesses { padding-left: 18px; }
@@ -86,7 +75,6 @@
       #ruler-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       #ruler-line text { paint-order: stroke; stroke: #faf8f4dc; stroke-width: 2.5px; stroke-linejoin: round; }
       .drape-ruler { display: inline !important; margin-left: 8px !important; }
-      #ruler-readout { font: 12px ui-monospace, monospace; white-space: pre; margin: 0 0 8px; }
       .drape-side { flex: none; }
       #startup {
         position: fixed; inset: 0; z-index: 1; display: grid; place-content: center;

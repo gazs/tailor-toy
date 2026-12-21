@@ -89,12 +89,12 @@ function crossingAtX(path: Path, x: number): Point | undefined {
 type Pair = readonly [No1DressPointId | Point, No1DressPointId | Point];
 
 /** A polyline as marking pairs. */
-function chain(pts: readonly Point[]): Pair[] {
+function chain(pts: readonly Point[]): [Point, Point][] {
   return pts.slice(1).map((q, i) => [pts[i]!, q] as const);
 }
 
 /** A three-point flap hanging `deep` from its mouth `left` → `right`: points at the corners and the middle, scalloped between. */
-function flap(left: Point, right: Point, deep: number): Pair[] {
+function flap(left: Point, right: Point, deep: number): [Point, Point][] {
   const low = (q: Point): Point => at(q.x, q.y - deep);
   const lerp = (a: Point, b: Point, u: number): Point => at(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
   const mid = lerp(left, right, 0.5);
@@ -106,20 +106,7 @@ function flap(left: Point, right: Point, deep: number): Pair[] {
   return [[left, right], [right, low(right)], ...chain([...scallop(right, mid), ...scallop(mid, left).slice(1)]), [low(left), left]];
 }
 
-export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Record<string, Path>>, t?: SeamTuning): Annotation[] {
-  const folds: FoldSpec<No1DressPointId>[] = [];
-  const markings: Pair[] = [];
-
-  // The under-arm dart: H, UP, and its front leg's point at the waist in front of UW (the
-  // tailor). The back leg runs straight from H to UP, a few inches under the pocket's mouth;
-  // the front leg leaves H, opens to `underArmDartWidth` at the waist and closes at UP.
-  const front = at(p['UW'].x + underArmDartWidth(p), p['UW'].y);
-  folds.push(
-    { kind: 'between', from: p['H'], to: p['UP'] },
-    { kind: 'between', from: p['H'], to: front },
-    { kind: 'between', from: front, to: p['UP'] },
-  );
-
+export function patrolPockets(p: No1DressPoints, t?: SeamTuning) {
   // The breast pocket, in the diagram's proportions: square, its pleat 1½ wide, its bottom
   // corners rounded, a button on the flap's point.
   const bp = BREAST_POCKET;
@@ -127,21 +114,35 @@ export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Reco
   const bw = figureIn(NO1_DRESS_STYLE_FIGURES, 'breastPocketWidth', t);
   const bL = at(p['BPT'].x - bw / 2, bTop);
   const bR = at(p['BPT'].x + bw / 2, bTop);
-  markings.push(
-    ...patchRun({ back: bL, front: bR }, { depth: bp.deep, backKick: 0, cornerRound: POCKET_CORNER }),
-    ...flap(bL, bR, FLAP.breast),
-  );
-  for (const dx of [-bp.pleat / 2, 0, bp.pleat / 2]) {
-    folds.push({ kind: 'between', from: at(p['BPT'].x + dx, bTop - FLAP.breast), to: at(p['BPT'].x + dx, bTop - bp.deep) });
+  const breast = patchRun({ back: bL, front: bR }, { depth: bp.deep, backKick: 0, cornerRound: POCKET_CORNER });
+  const hip = patchRun({ back: p.SPB, front: p.SPF }, {
+    depth: p.SPF.y - p.SBF.y, backKick: POCKET_BACK_KICK, cornerRound: POCKET_CORNER,
+  });
+  const pleats = [-bp.pleat / 2, 0, bp.pleat / 2].map(dx => [
+    at(p.BPT.x + dx, bTop - FLAP.breast), at(p.BPT.x + dx, bTop - bp.deep),
+  ] as const);
+  return { breast, hip, pleats, breastFlap: flap(bL, bR, FLAP.breast),
+    sideFlap: flap(p.SPB, p.SPF, FLAP.side), button: at(p.BPT.x, bTop - FLAP.breast + 0.5) };
+}
+
+export function patrolNeckDart(p: No1DressPoints, neck: Path) {
+  const bTop = p.BPT.y;
+  const mid = crossingAtX(neck, p['23'].x + NECK_DART.from23);
+  const l = crossingAtX(neck, p['23'].x + NECK_DART.from23 - NECK_DART.width / 2);
+  const r = crossingAtX(neck, p['23'].x + NECK_DART.from23 + NECK_DART.width / 2);
+  if (mid !== undefined && l !== undefined && r !== undefined) {
+    const u = (bTop + NECK_DART.pointAboveFlap - mid.y) / (p['22'].y - mid.y);
+    const tip = at(mid.x + (p['22'].x - mid.x) * u, mid.y + (p['22'].y - mid.y) * u);
+    return { l, r, tip };
   }
+  throw Error('No. 1 Dress neck dart misses the neckline');
+}
 
-  // The side pocket, as the diagram draws it: square-sided, its mouth and bottom parallel to
-  // the hem, its back kicked out ¼in at the bottom (the tailor), its corners rounded.
-  markings.push(
-    ...patchRun({ back: p['SPB'], front: p['SPF'] }, { depth: p['SPF'].y - p['SBF'].y, backKick: POCKET_BACK_KICK, cornerRound: POCKET_CORNER }),
-    ...flap(p['SPB'], p['SPF'], FLAP.side),
-  );
-
+export function patrolBodyDarts(p: No1DressPoints) {
+  // The under-arm dart: H, UP, and its front leg's point at the waist in front of UW (the
+  // tailor). The back leg runs straight from H to UP, a few inches under the pocket's mouth;
+  // the front leg leaves H, opens to `underArmDartWidth` at the waist and closes at UP.
+  const front = at(p['UW'].x + underArmDartWidth(p), p['UW'].y);
   // The single-seam front dart at K, ½in at the waist, on the line from 22 through K — a dart
   // points to the prominence (the tailor) — from under the breast pocket's flap down to the
   // side pocket's mouth.
@@ -149,19 +150,33 @@ export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Reco
   const kTop = onKLine(p['22'].y - FRONT_DART_TOP_BELOW_CHEST);
   const mouthAt = (x: number): number => p['SPB'].y + ((p['SPF'].y - p['SPB'].y) * (x - p['SPB'].x)) / (p['SPF'].x - p['SPB'].x);
   const kFoot = onKLine(mouthAt(onKLine(mouthAt(p['K'].x)).x));
-  for (const side of [-1, 1]) {
-    const leg = at(p['K'].x + (side * FRONT_DART_WIDTH) / 2, p['K'].y);
-    folds.push({ kind: 'between', from: kTop, to: leg }, { kind: 'between', from: leg, to: kFoot });
+  const left = at(p.K.x - FRONT_DART_WIDTH / 2, p.K.y);
+  const right = at(p.K.x + FRONT_DART_WIDTH / 2, p.K.y);
+  return [
+    { tipUp: p.H, tipDown: p.UP, belly: p.UW, width: underArmDartWidth(p), legs: [p.UW, front] },
+    { tipUp: kTop, tipDown: kFoot, belly: p.K, width: FRONT_DART_WIDTH, legs: [left, right] },
+  ] as const;
+}
+
+export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Record<string, Path>>, t?: SeamTuning): Annotation[] {
+  const folds: FoldSpec<No1DressPointId>[] = [];
+  const markings: Pair[] = [];
+
+  const [under, dart] = patrolBodyDarts(p);
+  folds.push({ kind: 'between', from: under.tipUp, to: under.tipDown });
+  for (const d of [under, dart]) {
+    for (const leg of d === under ? [under.legs[1]] : dart.legs) {
+      folds.push({ kind: 'between', from: d.tipUp, to: leg }, { kind: 'between', from: leg, to: d.tipDown });
+    }
   }
 
-  // The neck dart, ½in at the neckline, aimed at 22 and closing above the flap.
+  const pockets = patrolPockets(p, t);
+  markings.push(...pockets.breast, ...pockets.breastFlap, ...pockets.hip, ...pockets.sideFlap);
+  for (const [from, to] of pockets.pleats) folds.push({ kind: 'between', from, to });
+
   const neck = edges['front neck'];
-  const mid = neck === undefined ? undefined : crossingAtX(neck, p['23'].x + NECK_DART.from23);
-  const l = neck === undefined ? undefined : crossingAtX(neck, p['23'].x + NECK_DART.from23 - NECK_DART.width / 2);
-  const r = neck === undefined ? undefined : crossingAtX(neck, p['23'].x + NECK_DART.from23 + NECK_DART.width / 2);
-  if (mid !== undefined && l !== undefined && r !== undefined) {
-    const u = (bTop + NECK_DART.pointAboveFlap - mid.y) / (p['22'].y - mid.y);
-    const tip = at(mid.x + (p['22'].x - mid.x) * u, mid.y + (p['22'].y - mid.y) * u);
+  if (neck) {
+    const { l, r, tip } = patrolNeckDart(p, neck);
     folds.push({ kind: 'between', from: l, to: tip }, { kind: 'between', from: r, to: tip });
   }
 
@@ -191,7 +206,7 @@ export function draftNo1DressAnnotations(p: No1DressPoints, edges: Readonly<Reco
     // The two pitches: the back one at 12, the front one on the scye ¾in above 20.
     notches: [['12', '13'], ['FP', '20']],
     notchLength: 0.25,
-    buttons: [...frontButtons(p), at(p['BPT'].x, bTop - FLAP.breast + 0.5)],
+    buttons: [...frontButtons(p), pockets.button],
     buttonDiameter: BUTTON_DIAMETER,
   });
 }

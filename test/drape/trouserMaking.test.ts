@@ -111,3 +111,13 @@ it('keeps pleat folds separate and skips unpressed legs', () => {
   const plain = drapeGarment('mtoc-plain-top-trousers');
   expect(plainFrontPress(buildMesh(plain.plan),plain)).toBeUndefined();
 });
+
+it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers'])('keeps the calf closed below the pocket on %s', key => {
+  const { g, m } = cut(key);
+  const { stayedEdges, openings, seams } = trouserMaking(m, g)!;
+  expect(stayedEdges).toHaveLength(4);
+  for (const s of m.seams.filter(s => s.join === 'sideSeam' && s.b.startsWith('underside calf'))) {
+    expect(s.pairs.some(([v]) => openings.has(v))).toBe(false);
+    expect(seams.find(run => run.join === 'sideSeam' && run.b === s.b)?.pairs).toEqual(s.pairs);
+  }
+});

@@ -1,0 +1,542 @@
+{
+  "4": {
+    "folder": "diagram-4-plus-fours",
+    "frame": {
+      "plate": "diagram-4.jpg",
+      "from": "p.19 at 1300px. Fork O (262,434), knee 13–12 (207–520) spans 12in. Waist to knee (162–831) spans 10.5 + 15in. The fall is drawn short (233px, under 9in against 10–12 in print).",
+      "sx": 26.0833,
+      "bx": 262,
+      "sy": -26.2353,
+      "by": 434
+    }
+  },
+  "5": {
+    "folder": "diagram-5-breeches",
+    "frame": {
+      "plate": "diagram-5.jpg",
+      "sx": 22.1,
+      "bx": 306,
+      "sy": -22.8,
+      "by": 489,
+      "from": "O to 4 is 9.5in (210px), O to 1 is 12.5in (285px)."
+    }
+  },
+  "6": {
+    "folder": "diagram-6-jodhpurs",
+    "frame": {
+      "plate": "diagram-6.jpg",
+      "sx": 21.2,
+      "bx": 319,
+      "sy": -20.5,
+      "by": 432,
+      "from": "O to 4 is 9.5in (202px), O to 1 is 12in (246px)."
+    }
+  },
+  "7": {
+    "folder": "diagram-7-ski",
+    "frame": {
+      "plate": "diagram-7.jpg",
+      "sx": 21.1,
+      "bx": 325,
+      "sy": -21.4,
+      "by": 386,
+      "from": "O to 3 is 11in (232px), 5 to 6 is 30.5in (650px)."
+    }
+  },
+  "9": {
+    "folder": "diagram-9-sb-waistcoat",
+    "frame": {
+      "plate": "diagram-9.jpg",
+      "sx": 25.4,
+      "bx": 141,
+      "sy": -25.4,
+      "by": 142,
+      "from": "A to 10 is 19.75in (499px), O to 2 is 16.75in (419px), horizontal drift at waist."
+    }
+  },
+  "10": {
+    "folder": "diagram-10-db-waistcoat",
+    "frame": {
+      "plate": "diagram-10.jpg",
+      "sx": 22.8,
+      "bx": 147,
+      "sy": -24.2,
+      "by": 140,
+      "from": "A to 10 is 19.75in (450px), O to 2 is 16.75in (406px)."
+    }
+  },
+  "11": {
+    "folder": "diagram-11-corpulent-waistcoat",
+    "frame": {
+      "plate": "diagram-11.jpg",
+      "sx": 20.5,
+      "bx": 151,
+      "sy": -21.1,
+      "by": 125,
+      "from": "A to 10 is 22.75in (466px), O to 2 is 18.25in (384px)."
+    }
+  },
+  "12": {
+    "folder": "diagram-12-dress-waistcoat",
+    "frame": {
+      "plate": "diagram-12.jpg",
+      "sx": 23.6,
+      "bx": 149,
+      "sy": -23.1,
+      "by": 124,
+      "from": "A to 10 is 21.75in (488px, compressed near front), O to 8 spans 266px horizontally for 11.83in. O to 2 is 17.75in (409px)."
+    }
+  },
+  "13": {
+    "folder": "diagram-13-jacket",
+    "frame": {
+      "plate": "diagram-13.jpg",
+      "sx": 23.68,
+      "sy": -24.547,
+      "bx": 148,
+      "by": 136,
+      "from": "Pocket CPG 17th p.37, measured on a 402 x 625 proof. O at (74,68), chest line to the centre front at x=333 (estimated 21.875in from baseline), bottom row y=427 (29.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "15": {
+    "folder": "diagram-15-jacket",
+    "frame": {
+      "plate": "diagram-15.jpg",
+      "from": "O at (648,602). Line O–2 is 98px for 4½in and 5–7 is 34px for 18½/12in. Vertical scale from 3–4, 19px for ⅞in. Nominal scale only.",
+      "sx": 21.9,
+      "bx": 648,
+      "sy": -21.71,
+      "by": 602
+    }
+  },
+  "16": {
+    "folder": "diagram-16-jacket",
+    "frame": {
+      "plate": "diagram-16.jpg",
+      "sx": 20.6911,
+      "sy": -21.6198,
+      "bx": 138,
+      "by": 120,
+      "from": "Pocket CPG 17th p.43, measured on a 402 x 625 proof. O at (69,60), chest line to the centre front at x=316 (estimated 23.875in from baseline), bottom row y=387 (30.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "17": {
+    "folder": "diagram-17-jacket",
+    "frame": {
+      "plate": "diagram-17.jpg",
+      "sx": 19.0553,
+      "sy": -18.8618,
+      "bx": 142,
+      "by": 368,
+      "from": "Pocket CPG 17th p.45, measured on a 402 x 625 proof. O at (71,184), chest line to the centre front at x=308 (estimated 24.875in from baseline), bottom row y=474 (30.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "18": {
+    "folder": "diagram-18-jacket",
+    "frame": {
+      "plate": "diagram-18.jpg",
+      "sx": 20.2057,
+      "sy": -19.8992,
+      "bx": 134,
+      "by": 136,
+      "from": "Pocket CPG 17th p.47, measured on a 402 x 625 proof. O at (67,68), chest line to the centre front at x=288 (estimated 21.875in from baseline), bottom row y=364 (29.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "19": {
+    "folder": "diagram-19-jacket",
+    "frame": {
+      "plate": "diagram-19.jpg",
+      "sx": 22.1202,
+      "sy": -22.2149,
+      "bx": 142,
+      "by": 120,
+      "from": "Pocket CPG 17th p.49, measured on a 402 x 625 proof. O at (71,60), chest line to the centre front at x=324 (estimated 22.875in from baseline), bottom row y=396 (30.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "20": {
+    "folder": "diagram-20-jacket",
+    "frame": {
+      "plate": "diagram-20.jpg",
+      "sx": 19.4743,
+      "sy": -20.0331,
+      "bx": 152,
+      "by": 130,
+      "from": "Pocket CPG 17th p.51, measured on a 402 x 625 proof. O at (76,65), chest line to the centre front at x=289 (estimated 21.875in from baseline), bottom row y=368 (30.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "21": {
+    "folder": "diagram-21-jacket",
+    "frame": {
+      "plate": "diagram-21.jpg",
+      "sx": 19.5847,
+      "sy": -20.5528,
+      "bx": 144,
+      "by": 144,
+      "from": "Pocket CPG 17th p.53, measured on a 402 x 625 proof. O at (72,72), chest line to the centre front at x=296 (estimated 22.875in from baseline), bottom row y=388 (30.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "22": {
+    "folder": "diagram-22-jacket",
+    "frame": {
+      "plate": "diagram-22.jpg",
+      "sx": 22.9767,
+      "sy": -23.5294,
+      "bx": 150,
+      "by": 138,
+      "from": "Pocket CPG 17th p.55, measured on a 402 x 625 proof. O at (75,69), chest line to the centre front at x=322 (estimated 21.5in from baseline), bottom row y=419 (29.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "23": {
+    "folder": "diagram-23-jacket",
+    "frame": {
+      "plate": "diagram-23.jpg",
+      "sx": 20.4398,
+      "sy": -21.6693,
+      "bx": 166,
+      "by": 120,
+      "from": "Pocket CPG 17th p.57, measured on a 402 x 625 proof. O at (83,60), chest line to the centre front at x=327 (estimated 23.875in from baseline), bottom row y=404 (31.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "24": {
+    "folder": "diagram-24-jacket",
+    "frame": {
+      "plate": "diagram-24.jpg",
+      "sx": 22.3825,
+      "sy": -22.9593,
+      "bx": 128,
+      "by": 132,
+      "from": "Pocket CPG 17th p.59, measured on a 402 x 625 proof. O at (64,66), chest line to the centre front at x=320 (estimated 22.875in from baseline), bottom row y=419 (30.75in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "25": {
+    "folder": "diagram-25-jacket",
+    "frame": {
+      "plate": "diagram-25.jpg",
+      "sx": 22.0225,
+      "sy": -22.8099,
+      "bx": 140,
+      "by": 144,
+      "from": "Pocket CPG 17th p.61, measured on a 402 x 625 proof. O at (70,72), chest line to the centre front at x=315 (estimated 22.25in from baseline), bottom row y=417 (30.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "26": {
+    "folder": "diagram-26-jacket",
+    "frame": {
+      "plate": "diagram-26.jpg",
+      "sx": 22.6977,
+      "sy": -23.4,
+      "bx": 136,
+      "by": 230,
+      "from": "Pocket CPG 17th p.63, measured on a 402 x 625 proof. O at (68,115), chest line to the centre front at x=312 (estimated 21.5in from baseline), bottom row y=349 (20in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "27": {
+    "folder": "diagram-27-jacket",
+    "frame": null
+  },
+  "28": {
+    "folder": "diagram-28-jacket",
+    "frame": {
+      "plate": "diagram-28.jpg",
+      "sx": 20.2057,
+      "sy": -21.3018,
+      "bx": 158,
+      "by": 114,
+      "from": "Pocket CPG 17th p.67, measured on a 402 x 625 proof. O at (79,57), chest line to the centre front at x=300 (estimated 21.875in from baseline), bottom row y=507 (42.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "29": {
+    "folder": "diagram-29-jacket",
+    "frame": {
+      "plate": "diagram-29.jpg",
+      "sx": 19.5183,
+      "sy": -20.4024,
+      "bx": 148,
+      "by": 124,
+      "from": "Pocket CPG 17th p.69, measured on a 402 x 625 proof. O at (74,62), chest line to the centre front at x=307 (estimated 23.875in from baseline), bottom row y=493 (42.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "30": {
+    "folder": "diagram-30-jacket",
+    "frame": {
+      "plate": "diagram-30.jpg",
+      "sx": 21.6831,
+      "sy": -21.2364,
+      "bx": 142,
+      "by": 112,
+      "from": "Pocket CPG 17th p.71, measured on a 402 x 625 proof. O at (71,56), chest line to the centre front at x=319 (estimated 22.875in from baseline), bottom row y=494 (41.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "31": {
+    "folder": "diagram-31-jacket",
+    "frame": {
+      "plate": "diagram-31.jpg",
+      "sx": 19.1832,
+      "sy": -20.4606,
+      "bx": 146,
+      "by": 130,
+      "from": "Pocket CPG 17th p.73, measured on a 402 x 625 proof. O at (73,65), chest line to the centre front at x=302 (estimated 23.875in from baseline), bottom row y=487 (41.25in). Approximate, ignores lean and local distortion."
+    }
+  },
+  "32": {
+    "folder": "diagram-32-block-overcoat",
+    "frame": null
+  },
+  "33": {
+    "folder": "diagram-33-db-chesterfield",
+    "frame": {
+      "plate": "diagram-33.jpg",
+      "from": "Chest 1–15, including guessed quarter-inch displacement to A. Vertical O–4, 44 plus seam. Read at 900 px high and scaled to the committed scan.",
+      "sx": 19.5938,
+      "sy": -19.3974,
+      "bx": 137.5,
+      "by": 120.8333
+    }
+  },
+  "34": {
+    "folder": "diagram-34-overcoat-sleeve",
+    "frame": null
+  },
+  "35": {
+    "folder": "diagram-35-split-sac-overcoat",
+    "frame": {
+      "plate": "diagram-35.jpg",
+      "from": "Chest 1–11 with ⅜ to A. Vertical O–2, 44 plus seam. Read at 900 px high and scaled to the committed scan.",
+      "sx": 20.0238,
+      "sy": -20.3076,
+      "bx": 131.9444,
+      "by": 140.2778
+    }
+  },
+  "36": {
+    "folder": "diagram-36-split-sleeve",
+    "frame": {
+      "plate": "diagram-36.jpg",
+      "from": "Left construction. Cuff 17–18 at one third of scale plus 1½. Forearm 3–9 at 18 plus 1½. Read at 900 px high and scaled to the committed scan.",
+      "sx": 21.4815,
+      "sy": -21.51,
+      "bx": 361.1111,
+      "by": 276.3889
+    }
+  },
+  "37": {
+    "folder": "diagram-37-raglan-overcoat",
+    "frame": {
+      "plate": "diagram-37.jpg",
+      "from": "Chest 1–11 with ⅜ to A. Vertical O–2, 44 plus seam. Read at 840 px high and scaled to the committed scan.",
+      "sx": 20.0535,
+      "sy": -20.4802,
+      "bx": 142.8571,
+      "by": 110.119
+    }
+  },
+  "38": {
+    "folder": "diagram-38-three-piece-raglan-sleeve",
+    "frame": {
+      "plate": "diagram-38.jpg",
+      "from": "Cuff 16–17, one third of scale plus 1½. Forearm 3–9 spans 18. Read at 840 px high and scaled to the committed scan.",
+      "sx": 28.1746,
+      "sy": -26.455,
+      "bx": 543.1548,
+      "by": 322.9167
+    }
+  },
+  "39": {
+    "folder": "diagram-39-two-piece-raglan-sleeve",
+    "frame": {
+      "plate": "diagram-39.jpg",
+      "from": "K–14 spans four inches. Underarm 11–12 uses the companion coat forearm of 18. Read at 840 px high and scaled to the committed scan.",
+      "sx": 28.6458,
+      "sy": -28.0258,
+      "bx": 575.8929,
+      "by": 339.2857
+    }
+  },
+  "40": {
+    "folder": "diagram-40-deep-scye-raglan",
+    "frame": {
+      "plate": "diagram-40.jpg",
+      "from": "Chest 1–11 with ⅜ to A. Vertical O–2, 45 plus seam. Read at 840 px high and scaled to the committed scan.",
+      "sx": 19.0007,
+      "sy": -18.7122,
+      "bx": 139.881,
+      "by": 129.4643
+    }
+  },
+  "41": {
+    "folder": "diagram-41-pivot-raglan-sleeve",
+    "frame": {
+      "plate": "diagram-41.jpg",
+      "from": "Cuff quarter-widths from 12 to 11 estimated at 15/2 plus two seams. Underarm 9–10 uses 17. Read at 840 px high and scaled to the committed scan.",
+      "sx": 20.2753,
+      "sy": -21.1835,
+      "bx": 531.25,
+      "by": 416.6667
+    }
+  },
+  "42": {
+    "folder": "diagram-42-db-ulster",
+    "frame": {
+      "plate": "diagram-42.jpg",
+      "from": "Chest 1–13, including guessed ¼ to A. Vertical O–3, 45 plus seam. Read at 840 px high and scaled to the committed scan.",
+      "sx": 19.2012,
+      "sy": -18.0545,
+      "bx": 142.8571,
+      "by": 127.9762
+    }
+  },
+  "43": {
+    "folder": "diagram-43-guards-coat",
+    "frame": {
+      "plate": "diagram-43.jpg",
+      "from": "Chest 1–15, including guessed ¼ to A. Vertical O–4, 45 plus seam. Read at 840 px high and scaled to the committed scan.",
+      "sx": 18.4094,
+      "sy": -18.2518,
+      "bx": 139.881,
+      "by": 111.6071
+    }
+  },
+  "44": {
+    "folder": "diagram-44-corpulent-chesterfield",
+    "frame": {
+      "plate": "diagram-44.jpg",
+      "from": "Chest 1–15, including guessed ¼ to A. Vertical O–4, 45 plus seam. Read at 840 px high and scaled to the committed scan.",
+      "sx": 16.7963,
+      "sy": -16.3773,
+      "bx": 138.3929,
+      "by": 202.381
+    }
+  },
+  "45": {
+    "folder": "diagram-45-hunt-tail-coat",
+    "frame": {
+      "plate": "diagram-45.jpg",
+      "sx": 21.701149425287355,
+      "sy": -21.69934640522876,
+      "bx": 148.0,
+      "by": 120.0,
+      "from": "Page 101, O to centre front on the breast line (21.75in including back offset), O to back bottom (38.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "46": {
+    "folder": "diagram-46-hunt-frock-coat",
+    "frame": {
+      "plate": "diagram-46.jpg",
+      "sx": 21.701149425287355,
+      "sy": -20.026143790849673,
+      "bx": 136.0,
+      "by": 114.0,
+      "from": "Page 103, O to centre front on the breast line (21.75in including back offset), O to back bottom (38.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "47": {
+    "folder": "diagram-47-clerical-frock-coat",
+    "frame": {
+      "plate": "diagram-47.jpg",
+      "sx": 21.626373626373628,
+      "sy": -21.349693251533743,
+      "bx": 136.0,
+      "by": 116.0,
+      "from": "Page 105, O to centre front on the breast line (22.75in including back offset), O to back bottom (40.75in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "48": {
+    "folder": "diagram-48-mess-jacket",
+    "frame": {
+      "plate": "diagram-48.jpg",
+      "sx": 22.697674418604652,
+      "sy": -22.73170731707317,
+      "bx": 130.0,
+      "by": 324.0,
+      "from": "Page 107, O to centre front on the breast line (21.5in including back offset), O to back bottom (20.5in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "49": {
+    "folder": "diagram-49-patrol-jacket",
+    "frame": {
+      "plate": "diagram-49.jpg",
+      "sx": 23.72093023255814,
+      "sy": -24.41025641025641,
+      "bx": 136.0,
+      "by": 196.0,
+      "from": "Page 109, O to centre front on the breast line (21.5in including back offset), O to back bottom (29.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "50": {
+    "folder": "diagram-50-naval-reefer-jacket",
+    "frame": {
+      "plate": "diagram-50.jpg",
+      "sx": 21.45054945054945,
+      "sy": -21.487603305785125,
+      "bx": 122.0,
+      "by": 244.0,
+      "from": "Page 111, O to centre front on the breast line (22.75in including back offset), O to back bottom (30.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "51": {
+    "folder": "diagram-51-naval-greatcoat",
+    "frame": {
+      "plate": "diagram-51.jpg",
+      "sx": 16.855614973262032,
+      "sy": -16.216216216216218,
+      "bx": 192.0,
+      "by": 166.0,
+      "from": "Page 113, O to centre front on the breast line (23.375in including back offset), O to back bottom (46.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "52": {
+    "folder": "diagram-52-army-no1-jacket",
+    "frame": {
+      "plate": "diagram-52.jpg",
+      "sx": 25.011494252873565,
+      "sy": -24.403361344537814,
+      "bx": 116.0,
+      "by": 212.0,
+      "from": "Page 115, O to centre front on the breast line (21.75in including back offset), O to back bottom (29.75in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "53": {
+    "folder": "diagram-53-army-greatcoat",
+    "frame": {
+      "plate": "diagram-53.jpg",
+      "sx": 18.22222222222222,
+      "sy": -18.105263157894736,
+      "bx": 164.0,
+      "by": 120.0,
+      "from": "Page 117, O to centre front on the breast line (22.5in including back offset), O to back bottom (47.5in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "54": {
+    "folder": "diagram-54-raf-service-jacket",
+    "frame": {
+      "plate": "diagram-54.jpg",
+      "sx": 21.626373626373628,
+      "sy": -21.15702479338843,
+      "bx": 146.0,
+      "by": 254.0,
+      "from": "Page 119, O to centre front on the breast line (22.75in including back offset), O to back bottom (30.25in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "56": {
+    "folder": "diagram-56-raf-greatcoat",
+    "frame": {
+      "plate": "diagram-56.jpg",
+      "sx": 18.57777777777778,
+      "sy": -17.462365591397848,
+      "bx": 198.0,
+      "by": 272.0,
+      "from": "Page 123, O to centre front on the breast line (22.5in including back offset), O to back bottom (46.5in). Independent axis scales from construction lines, approximate on this engraving."
+    }
+  },
+  "60": {
+    "folder": "diagram-60-jacket",
+    "frame": {
+      "plate": "diagram-60.jpg",
+      "sx": 22.0659,
+      "sy": -23.7695,
+      "bx": 160,
+      "by": 166,
+      "from": "Pocket CPG 17th p.131, measured on a 402 x 625 proof. O at (80,83), chest line to the centre front at x=331 (estimated 22.75in from baseline), bottom row y=444 (30.375in). Approximate, ignores lean and local distortion."
+    }
+  }
+}

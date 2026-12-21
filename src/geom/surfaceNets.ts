@@ -22,25 +22,34 @@ export function surfaceNets(
   const cellOf = (i: number, j: number, k: number) => (k * n[1] + j) * n[0] + i;
   const positions: number[] = [];
   const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => [c & 1, (c >> 1) & 1, (c >> 2) & 1] as const);
+  const plane = nx * ny;
+  const v = new Float32Array(8);
+  // Test only the twelve edges, in corner order to keep the same sums.
+  const edges = [[0,1], [0,2], [0,4], [1,3], [1,5], [2,3], [2,6], [3,7], [4,5], [4,6], [5,7], [6,7]] as const;
   for (let k = 0; k < n[2]; k += 1) {
     for (let j = 0; j < n[1]; j += 1) {
       for (let i = 0; i < n[0]; i += 1) {
-        const v = corners.map(([a, b, c]) => d[node(i + a, j + b, k + c)]!);
-        let [sx, sy, sz, count] = [0, 0, 0, 0];
-        for (let p = 0; p < 8; p += 1) {
-          for (let q = p + 1; q < 8; q += 1) {
-            // Edges join corners differing in one axis.
-            const diff = p ^ q;
-            if ((diff & (diff - 1)) !== 0 || v[p]! < 0 === v[q]! < 0) continue;
-            const t = v[p]! / (v[p]! - v[q]!);
-            const [a, b] = [corners[p]!, corners[q]!];
-            sx += a[0] + t * (b[0] - a[0]);
-            sy += a[1] + t * (b[1] - a[1]);
-            sz += a[2] + t * (b[2] - a[2]);
-            count += 1;
-          }
+        const o = node(i, j, k);
+        // Most cells lie entirely inside or outside. Check signs before
+        // collecting samples or interpolating any crossings.
+        const inside = d[o]! < 0;
+        if ((d[o+1]! < 0) === inside && (d[o+nx]! < 0) === inside && (d[o+nx+1]! < 0) === inside &&
+            (d[o+plane]! < 0) === inside && (d[o+plane+1]! < 0) === inside &&
+            (d[o+plane+nx]! < 0) === inside && (d[o+plane+nx+1]! < 0) === inside) continue;
+        for (let l = 0; l < 8; l++) {
+          const c = corners[l]!;
+          v[l] = d[o + c[0] + c[1] * nx + c[2] * plane]!;
         }
-        if (count === 0) continue;
+        let sx = 0, sy = 0, sz = 0, count = 0;
+        for (const [p, q] of edges) {
+          if ((v[p]! < 0) === (v[q]! < 0)) continue;
+          const t = v[p]! / (v[p]! - v[q]!);
+          const a = corners[p]!, b = corners[q]!;
+          sx += a[0] + t * (b[0] - a[0]);
+          sy += a[1] + t * (b[1] - a[1]);
+          sz += a[2] + t * (b[2] - a[2]);
+          count++;
+        }
         vertexOf[cellOf(i, j, k)] = positions.length / 3;
         positions.push(min[0] + (i + sx / count) * cell, min[1] + (j + sy / count) * cell, min[2] + (k + sz / count) * cell);
       }
@@ -49,35 +58,19 @@ export function surfaceNets(
 
   // Each crossed edge along axis a, away from the grid's border: the four cells round it.
   const faces: number[] = [];
-  const at = [0, 0, 0];
+  const nodeStride = [1, nx, plane];
+  const cellStride = [1, n[0], n[0] * n[1]];
   for (let a = 0; a < 3; a += 1) {
-    const [b, c] = [(a + 1) % 3, (a + 2) % 3];
-    for (let k = 0; k < nz; k += 1) {
-      for (let j = 0; j < ny; j += 1) {
-        for (let i = 0; i < nx; i += 1) {
-          at[0] = i;
-          at[1] = j;
-          at[2] = k;
-          if (at[a]! >= n[a]! || at[b]! === 0 || at[c]! === 0) continue;
-          const d0 = d[node(i, j, k)]!;
-          const next = [i, j, k];
-          next[a]! += 1;
-          const d1 = d[node(next[0]!, next[1]!, next[2]!)]!;
-          if (d0 < 0 === d1 < 0) continue;
-          const around = [
-            [0, 0],
-            [1, 0],
-            [1, 1],
-            [0, 1],
-          ].map(([db, dc]) => {
-            const q = [i, j, k];
-            q[b] = q[b]! - 1 + db!;
-            q[c] = q[c]! - 1 + dc!;
-            if (q[b]! >= n[b]! || q[c]! >= n[c]!) return -1;
-            return vertexOf[cellOf(q[0]!, q[1]!, q[2]!)]!;
-          });
-          if (around.some((v) => v < 0)) continue;
-          const [p, q, r, s] = around as [number, number, number, number];
+    const step = nodeStride[a]!;
+    const b = cellStride[(a + 1) % 3]!, c = cellStride[(a + 2) % 3]!;
+    // Only interior edges have all four neighbouring cells.
+    for (let k = a === 2 ? 0 : 1; k < n[2]; k++) {
+      for (let j = a === 1 ? 0 : 1; j < n[1]; j++) {
+        for (let i = a === 0 ? 0 : 1; i < n[0]; i++) {
+          const o = node(i, j, k), d0 = d[o]!;
+          if ((d0 < 0) === (d[o + step]! < 0)) continue;
+          const cell = cellOf(i, j, k);
+          const p = vertexOf[cell-b-c]!, q = vertexOf[cell-c]!, r = vertexOf[cell]!, s = vertexOf[cell-b]!;
           // Inside first along the axis: the surface faces down the axis.
           if (d0 < 0) faces.push(p, q, r, p, r, s);
           else faces.push(p, r, q, p, s, r);

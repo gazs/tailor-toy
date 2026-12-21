@@ -34,6 +34,7 @@ import { HACKING_EXAMPLE_MEASURES } from './mtoc/hackingJacket';
 import { DINNER_EXAMPLE_MEASURES } from './mtoc/dinnerJacket';
 import { BLAZER_EXAMPLE_MEASURES } from './mtoc/singleBreastedBlazer';
 import { WEST_END_EXAMPLE_MEASURES } from './mtoc/westEndLounge';
+import { EVENING_DRESS_COAT_EXAMPLE_MEASURES, draftEveningDressCoatPieces } from './mtoc/eveningDressCoat';
 import { MORNING_COAT_EXAMPLE_MEASURES } from './mtoc/morningCoat';
 import { OVERCOAT_EXAMPLE_MEASURES, draftOvercoatPieces } from './mtoc/overcoatPieces';
 import { overcoatJoinSet, sewnAlong as overcoatSewnAlong } from './mtoc/overcoatJoins';
@@ -245,6 +246,111 @@ const mtocLounge = (key: string, name: string, build: (m?: any) => BuiltCoat, ex
   centres: (p) => ({ back: p['1'].x, front: p['22'].x }),
 });
 
+const morningCoat: CoatEntry = {
+  name: 'MTOC morning coat',
+  key: 'mtoc-morning-coat',
+  unit: 'in',
+  pieces: 4,
+  example: MORNING_COAT_EXAMPLE_MEASURES,
+  sharedMeasures: true,
+  body: inches,
+  build: draftMorningCoatPieces,
+  joinSet: morningCoatJoinSet as CoatEntry['joinSet'],
+  sewnAlong: morningSewnAlong,
+  armhole: ['back scye', 'sidebody scye', 'front scye'],
+  pairs: [
+    { ...LOUNGE_SHOULDER, allow: 0.11, why: 'p. 133: 24 stepped along 23–13 by the back shoulder\'s length less ¼in; the drawn pair differs by 0.11' },
+    { a: 'blade seam', b: 'sidebody rear', allow: -1.53, why: 'open: the sidebody\'s rear edge runs 1.53in longer than the blade seam it is sewn to — the two do not end at the same line' },
+    { a: 'sidebody front', b: 'forepart back', allow: 0.06, why: 'both straight; the sidebody\'s and forepart\'s bottom corners land at one height (morningCoat.test.ts)' },
+  ],
+  breaks: [
+    { join: 'shoulderSeam', deg: 5.5, why: 'within about the break the plate draws (morningCoat.test.ts); the shaper\'s own bearing at 15 against the forepart\'s arrival. Was 8.0 while the forepart shoulder was ruled straight — the round put on it swings the arrival by the arc\'s own end angle' },
+    { join: 'bladeSeam', deg: 4.2, why: 'the difference between two placed portions of the shaper — its bearing at N and at NX. Was 7.6° with both drafted plumb' },
+    { join: 'sidebodySeam', deg: 165.6, why: 'open: two ¼in steps facing each other leave ½in of armhole at this seam, and the crossing is measured across that gap — suspect the measuring before the seam (mistakes.md §19)' },
+  ],
+  lapel: 'peaked',
+  chestY: (p) => p['1'].y,
+  waistY: (p) => p['2'].y,
+  // No hipY: the seat position is on the skirt, which is cut across the waist and laid
+  // off on the paper at its own angle, so a level scan does not measure it sewn up.
+  centres: (p) => ({ back: p['1'].x, front: p['21'].x }),
+};
+
+// These have measured outlines but no verified seam pairs yet. Inventory
+// them separately so anatomy reports can identify exactly what is unmeasured.
+// Move each row to ENTRIES when its join set and lapel are available.
+export const OUTLINE_COATS = [
+  { key: 'cpg-basis-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-direct-sb-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-corpulent-sb-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-db-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-sb-dinner-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-db-tuxedo', pieces: ['back', 'forepart'] },
+  { key: 'cpg-db-roll-collar-tuxedo', pieces: ['back', 'forepart'] },
+  { key: 'cpg-sb-blazer', pieces: ['back', 'forepart'] },
+  { key: 'cpg-hacking-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-semi-fitting-hacking-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-casual-sports-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-blouse-jacket', pieces: ['back', 'forepart', 'waistband', 'cuff', 'collar', 'topsleeve', 'undersleeve'] },
+  { key: 'cpg-full-chested-jacket', pieces: ['back', 'side forepart', 'centre forepart'] },
+  { key: 'cpg-dress-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-corpulent-dress-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-morning-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-corpulent-morning-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-draped-sb-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-block-overcoat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-db-chesterfield', pieces: ['back', 'forepart'] },
+  { key: 'cpg-split-sac-overcoat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-raglan-overcoat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-deep-scye-raglan', pieces: ['back', 'forepart'] },
+  { key: 'cpg-db-ulster', pieces: ['belt', 'back', 'forepart'] },
+  { key: 'cpg-guards-coat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-corpulent-chesterfield', pieces: ['back', 'forepart'] },
+  { key: 'cpg-hunt-tail-coat', pieces: ['back', 'sidebody', 'lapel', 'forepart', 'skirt'] },
+  { key: 'cpg-hunt-frock-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-clerical-frock-coat', pieces: ['back', 'sidebody', 'forepart', 'skirt'] },
+  { key: 'cpg-mess-jacket', pieces: ['back', 'sidebody', 'forepart'] },
+  { key: 'cpg-patrol-jacket', pieces: ['back', 'sidebody', 'forepart'] },
+  { key: 'cpg-naval-reefer-jacket', pieces: ['back', 'forepart'] },
+  { key: 'cpg-naval-greatcoat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-army-no1-jacket', pieces: ['back', 'sidebody', 'forepart'] },
+  { key: 'cpg-army-greatcoat', pieces: ['back', 'forepart'] },
+  { key: 'cpg-raf-service-jacket', pieces: ['back', 'forepart', 'belt loop', 'belt runner'] },
+  { key: 'cpg-raf-greatcoat', pieces: ['back', 'forepart', 'half-belt'] },
+] as const;
+
+const pocketJacket: CoatEntry = {
+    name: 'CPG 18th S.B. jacket',
+    key: 'cpg18-sb-jacket',
+    unit: 'in',
+    pieces: 2,
+    example: CPG18_SB_JACKET_EXAMPLE_MEASURES,
+    sharedMeasures: true,
+    body: inches,
+    // The two side seams stand ½in apart at the chest line, "for two seams".
+    paperAtChest: (p) => {
+      const t = (p['1'].y - p['30'].y) / (p['34'].y - p['30'].y);
+      return -(p['30'].x + (p['34'].x - p['30'].x) * t - p['21'].x);
+    },
+    build: draftCpg18SbJacketPieces,
+    joinSet: sbJacketJoinSet as CoatEntry['joinSet'],
+    sewnAlong: cpg18SewnAlong,
+    armhole: ['back scye', 'front scye'],
+    pairs: [
+      { ...LOUNGE_SHOULDER, allow: 0.34, why: '"27 from 20 equals 10 to 26 less ⅜in." — 0.34 as drafted, the front shoulder\'s drop to 28 giving a little back' },
+      { a: 'back side seam', b: 'forepart side seam', allow: -0.01, why: 'the page\'s own figures: both seams from 30, and the two come out the same length to a hundredth' },
+    ],
+    breaks: [
+      { join: 'shoulderSeam', deg: 21.9, why: 'open: the standard back scye (the tailor\'s) leaves 26 with its curvature run out, and the front scye leaves 28 at scyeLeaving28, as steep as it goes and still bends one way; closing the corner means turning the back scye back at 22, as the plate draws it' },
+      { join: 'sideSeam', deg: 3.0, why: 'both pieces step level into 30; the two side seams leave it on bearings 3° apart' },
+    ],
+    lapel: 'notched',
+    chestY: (p) => p['1'].y,
+    waistY: (p) => p['2'].y,
+    hipY: (p) => p['3'].y,
+    centres: (p) => ({ back: p['A'].x, front: p['14'].x }),
+  };
+
 export const ENTRIES: readonly CoatEntry[] = [
   {
     ...mtocLounge('mtoc-lounge-jacket', 'MTOC lounge', draftJacketPieces, JACKET_EXAMPLE_MEASURES, LOUNGE_SIDE),
@@ -331,65 +437,20 @@ export const ENTRIES: readonly CoatEntry[] = [
     waistY: (p) => p['2'].y,
     centres: (p) => ({ back: p['1'].x, front: p['18'].x }),
   },
+  // Same block and engraving in both printings, including the shoulder ease.
+  { ...pocketJacket, name: 'CPG 17th S.B. jacket', key: 'cpg-sb-jacket' },
+  pocketJacket,
+  morningCoat,
   {
-    name: 'CPG 18th S.B. jacket',
-    key: 'cpg18-sb-jacket',
-    unit: 'in',
-    pieces: 2,
-    example: CPG18_SB_JACKET_EXAMPLE_MEASURES,
-    sharedMeasures: true,
-    body: inches,
-    // The two side seams stand ½in apart at the chest line, "for two seams".
-    paperAtChest: (p) => {
-      const t = (p['1'].y - p['30'].y) / (p['34'].y - p['30'].y);
-      return -(p['30'].x + (p['34'].x - p['30'].x) * t - p['21'].x);
-    },
-    build: draftCpg18SbJacketPieces,
-    joinSet: sbJacketJoinSet as CoatEntry['joinSet'],
-    sewnAlong: cpg18SewnAlong,
-    armhole: ['back scye', 'front scye'],
+    ...morningCoat,
+    name: 'MTOC evening dress coat',
+    key: 'mtoc-evening-dress-coat',
+    example: EVENING_DRESS_COAT_EXAMPLE_MEASURES,
+    build: draftEveningDressCoatPieces,
     pairs: [
-      { ...LOUNGE_SHOULDER, allow: 0.34, why: '"27 from 20 equals 10 to 26 less ⅜in." — 0.34 as drafted, the front shoulder\'s drop to 28 giving a little back' },
-      { a: 'back side seam', b: 'forepart side seam', allow: -0.01, why: 'the page\'s own figures: both seams from 30, and the two come out the same length to a hundredth' },
+      ...morningCoat.pairs.slice(0, 2),
+      { a: 'sidebody front', b: 'forepart back', allow: -0.44, why: 'p. 137 places the forepart bottom on the fashion waist, half an inch below SG' },
     ],
-    breaks: [
-      { join: 'shoulderSeam', deg: 21.9, why: 'open: the standard back scye (the tailor\'s) leaves 26 with its curvature run out, and the front scye leaves 28 at scyeLeaving28, as steep as it goes and still bends one way; closing the corner means turning the back scye back at 22, as the plate draws it' },
-      { join: 'sideSeam', deg: 3.0, why: 'both pieces step level into 30; the two side seams leave it on bearings 3° apart' },
-    ],
-    lapel: 'notched',
-    chestY: (p) => p['1'].y,
-    waistY: (p) => p['2'].y,
-    hipY: (p) => p['3'].y,
-    centres: (p) => ({ back: p['A'].x, front: p['14'].x }),
-  },
-  {
-    name: 'MTOC morning coat',
-    key: 'mtoc-morning-coat',
-    unit: 'in',
-    pieces: 4,
-    example: MORNING_COAT_EXAMPLE_MEASURES,
-    sharedMeasures: true,
-    body: inches,
-    build: draftMorningCoatPieces,
-    joinSet: morningCoatJoinSet as CoatEntry['joinSet'],
-    sewnAlong: morningSewnAlong,
-    armhole: ['back scye', 'sidebody scye', 'front scye'],
-    pairs: [
-      { ...LOUNGE_SHOULDER, allow: 0.11, why: 'p. 133: 24 stepped along 23–13 by the back shoulder\'s length less ¼in; the drawn pair differs by 0.11' },
-      { a: 'blade seam', b: 'sidebody rear', allow: -1.53, why: 'open: the sidebody\'s rear edge runs 1.53in longer than the blade seam it is sewn to — the two do not end at the same line' },
-      { a: 'sidebody front', b: 'forepart back', allow: 0.06, why: 'both straight; the sidebody\'s and forepart\'s bottom corners land at one height (morningCoat.test.ts)' },
-    ],
-    breaks: [
-      { join: 'shoulderSeam', deg: 5.5, why: 'within about the break the plate draws (morningCoat.test.ts); the shaper\'s own bearing at 15 against the forepart\'s arrival. Was 8.0 while the forepart shoulder was ruled straight — the round put on it swings the arrival by the arc\'s own end angle' },
-      { join: 'bladeSeam', deg: 4.2, why: 'the difference between two placed portions of the shaper — its bearing at N and at NX. Was 7.6° with both drafted plumb' },
-      { join: 'sidebodySeam', deg: 165.6, why: 'open: two ¼in steps facing each other leave ½in of armhole at this seam, and the crossing is measured across that gap — suspect the measuring before the seam (mistakes.md §19)' },
-    ],
-    lapel: 'peaked',
-    chestY: (p) => p['1'].y,
-    waistY: (p) => p['2'].y,
-    // No hipY: the seat position is on the skirt, which is cut across the waist and laid
-    // off on the paper at its own angle, so a level scan does not measure it sewn up.
-    centres: (p) => ({ back: p['1'].x, front: p['21'].x }),
   },
   {
     name: 'MTOC D.B. overcoat',
@@ -524,11 +585,11 @@ export const ENTRIES: readonly CoatEntry[] = [
     pairs: [
       { ...LOUNGE_SHOULDER, allow: 0.52, why: 'the shoulder measure "laid off on the front as is, on the back with ⅝ of ease"; the drawn pair differs by 0.52' },
       { a: 'back side seam', b: 'sidebody back', allow: 0.03, why: 'equal' },
-      { a: 'sidebody front', b: 'forepart side seam', allow: -0.08, why: 'open: the sidebody\'s front edge read net; the pair differs by 0.08in' },
+      { a: 'sidebody front', b: 'forepart side seam+forepart below pocket', allow: -0.08, why: 'Walk the two forepart runs separately, skipping the pocket step.' },
     ],
     breaks: [
       { join: 'shoulderSeam', deg: 5.4, why: 'reported, not carried (srjmJacket.test.ts)' },
-      { join: 'sideSeam', deg: 7.2, why: 'the 7° the ink draws at the side seam' },
+      { join: 'sideSeam', deg: 8.45, why: 'Measured at 18 with the back and sidebody passing through the marked intakes at 23X and 20X' },
       { join: 'sidePanelSeam', deg: 0, why: 'scyeArriving37 carried level across the join' },
     ],
     lapel: 'level',
@@ -699,5 +760,5 @@ export function pairLength(edges: Readonly<Record<string, Path>>, names: string)
 
 /** Whether a registry key is a coat — the garments that fold a front edge back. */
 export function isCoat(key: string): boolean {
-  return !/trousers|waistcoat|shirt|sleeve/.test(key);
+  return !/trousers|waistcoat|shirt|skirt|cape|sleeve/.test(key);
 }

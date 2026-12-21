@@ -39,7 +39,7 @@ import type { Point } from '../src/geom/types';
 import { sewingLine } from '../src/draft/allowances';
 import { HIPLINE_ABOVE_CROTCH_OVER_TENTH_HG } from '../src/draft/muller/block';
 import { JACKET_EXAMPLE_MEASURES } from '../src/draft/jacketMeasures';
-import { ENTRIES as COATS, pairLength, type CoatEntry } from '../src/draft/coatCatalog';
+import { ENTRIES as COATS, OUTLINE_COATS, pairLength, type CoatEntry } from '../src/draft/coatCatalog';
 import { lapelMeasures } from '../src/draft/lapel';
 import { coatGirth } from '../src/draft/coatGirth';
 
@@ -473,3 +473,6 @@ for (const e of COATS) {
   for (const line of lines) console.log(`    ${line}`);
 }
 console.log();
+
+console.log('Coat outlines awaiting seam measurements');
+for (const coat of OUTLINE_COATS) console.log('  ' + coat.key + ' — ' + coat.pieces.join(', '));

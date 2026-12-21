@@ -40,8 +40,12 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
       continue;
     }
     const ordered = y(pairs[0]![0]) < y(pairs.at(-1)![0]) ? [...pairs].reverse() : pairs;
-    sides.set(a, ordered.map(p => p[0]));
+    // The riding cuts have one continuous front and a separate back calf.
+    // Keep both endpoints of the front side, but only open pockets at the hip.
+    const side = [...(sides.get(a) ?? []), ...ordered.map(p => p[0])];
+    sides.set(a, side.sort((u, v) => y(v) - y(u)));
     sides.set(b, ordered.map(p => p[1]));
+    if (unmirrored(b) === 'underside calf') continue;
     // Diagram 77. Preserve both tacks at the nearest sampled stitches.
     const walk = [0];
     for (let i = 1; i < ordered.length; i++) {
@@ -95,7 +99,7 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
       if (panel !== p) return;
       if (unmirrored(label) === 'waistband') waist[v] = 1;
       if (top === undefined || bottom === undefined) return;
-      if (!separate && y(v) > top - 4)
+      if (!separate && unmirrored(label) !== 'underside calf' && y(v) > top - 4)
         for (const e of upper) waist[v] = Math.max(waist[v]!, 2 - edgeDistance(mesh, v, e));
       if (!garment.turnUp && y(v) < bottom + 4)
         for (const e of lower) hem[v] = Math.max(hem[v]!, 2 - edgeDistance(mesh, v, e));

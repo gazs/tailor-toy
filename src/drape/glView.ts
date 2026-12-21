@@ -1,6 +1,6 @@
 /**
  * The Drape page's view in WebGL: the form and the cloth as lit surfaces with a depth buffer,
- * normals averaged at each vertex so the cloth shades smoothly. Orthographic, the camera as
+ * normals averaged at each vertex so the cloth shades smoothly. Orthographic or perspective, the camera as
  * the page's own: turned about the vertical, tipped, zoomed and panned. Inches throughout.
  */
 
@@ -10,6 +10,8 @@ import type { RoomEye } from './fittingRoom';
 import type { DrapeMesh } from './mesh';
 
 export interface Camera {
+  /** Eye distance in inches, omitted for orthographic fitting. */
+  readonly distance?: number;
   readonly azimuth: number;
   readonly elevation: number;
   /** Pixels per inch. */
@@ -56,11 +58,12 @@ export interface Surface {
 export interface Fabric {
   readonly colour: string;
   readonly button?: 'covered' | 'horn' | 'metal';
-  readonly finish?: 'tweed' | 'barathea' | 'flannel' | 'draft';
+  readonly finish?: 'tweed' | 'barathea' | 'flannel' | 'linen' | 'velvet' | 'poplin' | 'draft';
   readonly lines?: { readonly colour: string; readonly every: number; readonly width: number; readonly across?: boolean; readonly centre?: { readonly colour: string; readonly width: number } };
 }
 
 const VERTEX = `#version 300 es
+uniform float perspective;
 uniform int plyVertices;
 uniform float halfPly;
 in vec3 position;
@@ -87,7 +90,7 @@ uniform int gripCount;
 uniform vec3 gripCentre[2];
 uniform vec3 gripDelta[2];
 out vec2 glassPoint;
-uniform vec4 mirrorEye; // xyz in room coordinates, w is eye distance (zero for direct view)
+uniform vec4 mirrorEye; // eye position or direction, w is zero for direct view
 out vec3 reflected;
 in float facingId;
 in float outseam;
@@ -131,22 +134,21 @@ void main() {
                                  : (gl_VertexID < plyVertices ? 1.0 : -1.0);
     point += side * halfPly * unitNormal;
   }
-  vec3 v = toView(point - vec3(0.0, frame.y, 0.0));
-  gl_Position = vec4(frame.z * (v.x * frame.x + pan.x), frame.w * (v.y * frame.x - pan.y), -v.z / 200.0, 1.0);
   vec3 axis = vec3(pane.z, 0.0, pane.w);
   reflected = point - 2.0 * dot(point.xz - pane.xy, pane.zw) * axis;
   if (mirrorEye.w > 0.0) {
     if (glass) {
-      // The same perspective projection for the glass and the virtual figure.
+      // The frame spans the full pane, including the wooden border.
       vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
       glassPoint = corner * vec2(halfGlass + 1.5, 42.0);
       reflected.xz = pane.xy + glassPoint.x * vec2(pane.w, -pane.z);
       reflected.y = 42.0 + glassPoint.y;
     }
-    v = toView(reflected - vec3(0.0, frame.y, 0.0));
-    float w = (mirrorEye.w - v.z) / 100.0;
-    gl_Position = vec4(frame.zw * (v.xy * frame.x + vec2(pan.x, -pan.y) * w), w - 0.01, w);
   }
+  // One projection for the figure, glass and reflected geometry.
+  vec3 v = toView((mirrorEye.w > 0.0 ? reflected : point) - vec3(0.0, frame.y, 0.0));
+  float projection = 1.0 - perspective * v.z;
+  gl_Position = vec4(frame.zw * (v.xy * frame.x + vec2(pan.x, -pan.y) * projection), -v.z / 200.0, projection);
   vPosition = v;
   vHeight = point.y;
   vFacing = facingId;
@@ -164,6 +166,11 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
+const vec3 keyDirection = normalize(vec3(-0.55, 0.72, 0.68));
+uniform float perspective;
+uniform float nap;
+uniform bool velvet;
+uniform bool linen;
 uniform bool cutEdge;
 flat in float vFacing;
 in float vTailoring;
@@ -198,7 +205,7 @@ in vec2 vFlat;
 in vec3 vPocket;
 in vec3 vPattern;
 uniform int holeCount;
-uniform vec2 holes[3];
+uniform vec2 holes[32];
 in float vTurned;
 in vec4 vLip;
 uniform float inner;
@@ -246,31 +253,40 @@ float satin(vec3 n, vec3 warp, vec3 light) {
 }
 // Look for the edge of a visible facing close to this fragment. The
 // short samples catch the turned edge, the wider ones soften its shadow.
-float edgeLight() {
+float edgeLight(vec3 n) {
   vec2 size = vec2(textureSize(layers, 0));
   float radius = max(2.5, pixelsPerInch * 0.22);
-  float shadow = 0.0, edge = 0.0;
+  float shadow = 0.0, edge = 0.0, contact = 0.0;
   vec2 dir = vec2(1.0, 0.0);
   for (int i = 0; i < 16; ++i) {
     dir = mat2(-0.73737, 0.67549, -0.67549, -0.73737) * dir;
     float t = (float(i) + 0.5) / 16.0;
     vec2 offset = dir * (0.8 + radius * t);
-    vec3 sampleLayer = textureLod(layers, (gl_FragCoord.xy + offset) / size, 0.0).rgb;
+    vec2 uv = (gl_FragCoord.xy + offset) / size;
+    if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) continue;
+    vec4 sampleLayer = textureLod(layers, uv, 0.0);
+    if (sampleLayer.a == 0.0) continue;
     float id = round(sampleLayer.r * 4.0);
-    if (id == vFacing) continue;
+
     float dz = (gl_FragCoord.z - sampleLayer.g - sampleLayer.b / 255.0) * 400.0;
+    // Only neighbours above the local tangent plane occlude ambient light.
+    vec3 delta = vec3(offset / pixelsPerInch, dz);
+    contact += max(0.0, dot(n,delta) - 0.018) / max(0.04,length(delta))
+      * (1.0 - smoothstep(0.15,0.9,length(delta)));
+    if (id == vFacing) continue;
     if (id > 0.0 && dz > -0.015) {
       shadow += (1.0 - t * t) * (1.0 - smoothstep(0.45, 1.6, dz));
     } else if (vFacing > 0.0) {
       edge += (1.0 - t) * (1.0 - t) * (0.65 + 0.35 * dot(dir, vec2(-0.55, 0.83)));
     }
   }
-  return 1.0 - min(0.54, shadow * 0.085) + min(0.32, edge * 0.115);
+  return 1.0 - min(0.38, shadow * 0.055 + contact * 0.038) + min(0.14, edge * 0.07);
 }
 // Follow the reflected sight line from the glass to the first wall, carpet
 // or ceiling. The atlas quadrants and orientations match the CSS room faces.
 vec3 roomReflection(vec3 point) {
-  vec3 ray = reflect(normalize(point - mirrorEye.xyz), vec3(pane.z, 0.0, pane.w));
+  vec3 incident = perspective > 0.0 ? normalize(point - mirrorEye.xyz) : -mirrorEye.xyz;
+  vec3 ray = reflect(incident, vec3(pane.z, 0.0, pane.w));
   vec3 extent = roomSize.xyx;
   vec3 origin = point - vec3(0.0, extent.y, 0.0);
   vec3 times = (extent - sign(ray) * origin) / max(abs(ray), vec3(1e-6));
@@ -303,6 +319,45 @@ vec3 roomReflection(vec3 point) {
   }
   return colour;
 }
+vec3 studioLight(vec3 base, vec3 n) {
+  vec3 view = normalize(vec3(-perspective * vPosition.xy, 1.0 - perspective * vPosition.z));
+  vec3 warp = dFdy(vPosition) * dFdx(vFlat.x) - dFdx(vPosition) * dFdy(vFlat.x);
+  warp -= n * dot(n, warp);
+  warp /= max(length(warp), 1e-10);
+
+  // Filter diagonal yarn relief before it falls below one pixel.
+  vec2 yarn = vFlat * weave.x;
+  float focus = 1.0 - smoothstep(0.35,1.4,max(fwidth(yarn.x),fwidth(yarn.y)));
+  // Retain the direction of increasing pattern y on mirrored pieces.
+  warp *= sign(dFdx(vFlat.x)*dFdy(vFlat.y) - dFdy(vFlat.x)*dFdx(vFlat.y));
+  vec3 weft = cross(n,warp);
+  float pitch = tweed ? sign(mod(yarn.x,24.0)-12.0) : 1.0;
+  float rib = (tweed ? abs(mod(yarn.x,24.0)-12.0) : yarn.x) - yarn.y;
+  n = normalize(n + focus * 0.075 * cos(1.5708 * rib) * (pitch * weft - warp));
+  float key = dot(n,keyDirection);
+  float soft = 0.5 * (key + sqrt(key*key + 0.055));
+  float fill = max(0.0,dot(n,normalize(vec3(0.9,0.25,0.35))));
+  float back = max(0.0,dot(n,normalize(vec3(0.75,0.6,-0.5))));
+  vec3 irradiance = vec3(0.19,0.20,0.22) * (1.0 + 0.46*n.y)
+    + vec3(0.20,0.22,0.25) * fill + vec3(1.06,1.025,0.98) * soft
+    + vec3(0.58,0.56,0.54) * back * back;
+  vec3 linear = pow(max(base,vec3(0)),vec3(2.2)) * irradiance;
+  if (nap > 0.0 && vTailoring < 0.5) {
+    float grazing = pow(1.0 - clamp(dot(n,view),0.0,1.0), 3.0);
+    vec3 h = normalize(keyDirection + view);
+    float along = dot(h,warp), across = dot(h,weft);
+    float lobe = exp(-9.0*along*along - 23.0*across*across);
+    if (velvet) {
+      float pile = clamp(0.5 + 0.5 * dot(warp,view),0.0,1.0);
+      linear *= 0.36 + 0.88 * pile;
+      linear += base * pow(pile,4.0) * 0.23;
+    }
+    linear += (0.15 + base) * (nap * grazing * (0.022 + 0.10 * soft)
+      + 0.026 * lobe * soft / (0.65 + nap));
+  }
+  vec3 bright = max(linear - 0.78,vec3(0));
+  return pow(min(linear,vec3(0.78)) + bright/(1.0 + bright/0.22), vec3(1.0/2.2));
+}
 void main() {
   if (formFade.x != 0.0) {
     float visible = smoothstep(formFade.y, formFade.z, vHeight);
@@ -324,9 +379,9 @@ void main() {
   }
   if (mirrorEye.w > 0.0) {
     // The stencil owns the entire frame. Keep the timber rim clear of the mesh.
-    vec3 ray = reflected - mirrorEye.xyz;
-    float t = dot(pane.xy - mirrorEye.xz, pane.zw) / dot(ray.xz, pane.zw);
-    vec3 hit = mirrorEye.xyz + t * ray;
+    vec3 ray = perspective > 0.0 ? mirrorEye.xyz - reflected : mirrorEye.xyz;
+    float t = dot(pane.xy - reflected.xz, pane.zw) / dot(ray.xz, pane.zw);
+    vec3 hit = reflected + t * ray;
     float x = dot(hit.xz - pane.xy, vec2(pane.w, -pane.z));
     if (abs(x) > halfGlass || hit.y < 2.0 || hit.y > 82.0) discard;
   }
@@ -372,13 +427,19 @@ void main() {
   if (vTailoring >= 1.5) base = lining;
   vec3 n = normalize(vNormal);
   if (n.z < 0.0) n = -n;
-  vec3 light = normalize(vec3(-0.4, 0.6, 0.7));
+  vec3 light = keyDirection;
   float diffuse = max(dot(n, light), 0.0);
+  if (button.w > 0.0 && length(vFlat) > 1.0) discard;
+  if (printed) {
+    if (button.w > 0.0) base = button.rgb;
+    outColour = vec4(base * (0.68 + 0.32 * diffuse), 1.0);
+    return;
+  }
   if (button.w > 0.0) {
     vec3 h = normalize(light + vec3(0.0, 0.0, 1.0));
     float spec = max(dot(n, h), 0.0);
     float r = length(vFlat);
-    if (r > 1.0) discard;
+
     vec3 face = button.rgb * (0.45 + 0.65 * diffuse);
     if (button.w < 1.5) {
       vec3 warp = normalize(dFdy(vPosition) * dFdx(vFlat.x) - dFdx(vPosition) * dFdy(vFlat.x));
@@ -402,12 +463,10 @@ void main() {
   // loses ambient light in the fold, fading with actual 3D separation.
   float strength = clamp(vLip.w, 0.0, 1.0);
   if (vLip.w < -0.5) {
-    // Rolled cloth edge and a narrow row of matching thread just inside.
+    // Rolled cloth edge.
     float edge = min(vLip.x, min(vLip.y, vLip.z));
     float pixel = clamp(fwidth(edge), 0.001, 0.1);
     side *= 0.36 + 0.64 * smoothstep(0.0, 0.075 + pixel, edge);
-    float thread = 1.0 - smoothstep(0.006, 0.016 + 0.5*pixel, abs(edge - 0.115));
-    side *= 1.0 + thread * (0.12 + 0.17*cos(50.0*(vFlat.x + vFlat.y))) * (1.0 - smoothstep(0.035,0.1,pixel));
   }
   float d = length(vLip.xyz) / max(strength, 0.01);
   float px = clamp(fwidth(d), 0.001, 0.12);
@@ -418,7 +477,7 @@ void main() {
   // the dark lining on a single exposed triangle breaks the folded edge.
   side = mix(side, 1.0, strength * (1.0 - smoothstep(0.75, 1.0, d)));
   side *= 1.0 + strength * mix(0.26 * roll - 0.81 * rim, -0.84 * shade, smoothstep(1.0, 2.0, vLip.w));
-  vec3 lit = base * (0.38 + 0.62 * diffuse);
+  vec3 lit = studioLight(base, n);
   if (vGloss > 0.0) {
     // Broad leather sheen and a pair of reflected studio lights on patent uppers.
     vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
@@ -433,7 +492,13 @@ void main() {
   if (weave.x > 0.0 && vTailoring < 0.5) {
     // Use the same cut coordinates for the weave and the coloured yarns.
     vec2 yarn = vFlat * weave.x;
-    if (tweed) {
+    if (linen) {
+      // Sparse thickened yarns, long along the grain, filtered at distance.
+      vec2 cell = vec2(yarn.x, yarn.y / 16.0);
+      float slub = smoothstep(0.32,0.48,woolTone(floor(cell))) * sin(3.14159*fract(cell.y));
+      lit *= 1.0 + (0.19 * slub - 0.01) * (1.0 - smoothstep(0.5,1.4,fwidth(cell.x)))
+        + 0.55 * twill(yarn);
+    } else if (tweed) {
       // Reverse the twill every twelve ends. Keep the mottling in cloth
       // coordinates so the wool follows the moving pleats.
       float chevron = abs(mod(yarn.x, 24.0) - 12.0);
@@ -490,7 +555,7 @@ void main() {
       lit *= 0.12 + 0.88 * smoothstep(-aa, aa, cut);
     }
   }
-  if (pixelsPerInch > 0.0) lit *= edgeLight();
+  if (pixelsPerInch > 0.0) lit *= edgeLight(n);
   vec3 colour = side * lit;
   if (mirrorEye.w > 0.0) colour = mix(colour, vec3(0.45, 0.41, 0.29), 0.2);
   outColour = vec4(colour, 1.0);
@@ -673,6 +738,8 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'program');
   const uniform = (name: string) => gl.getUniformLocation(program, name);
+  const uVelvet = uniform('velvet'), uLinen = uniform('linen');
+  const uNap = uniform('nap'), uPerspective = uniform('perspective');
   const uHalfPly = uniform('halfPly');
   const uPlyVertices = uniform('plyVertices');
   const uCutEdge = uniform('cutEdge');
@@ -858,6 +925,25 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
     }
   };
 
+  function pickLine(camera: Camera, start: ScreenPoint, end?: ScreenPoint) {
+    const layers = [{ surface: formVisible ? figure : null, fabric: undefined }, ...clothes];
+    const steps = end ? Math.max(1, Math.min(2048, Math.ceil(12 * Math.hypot(end[0]-start[0], end[1]-start[1]) / camera.scale))) : 0;
+    const viewport = { clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight };
+    const hits = Array<SurfaceHit | null>(steps + 1).fill(null);
+    for (const {surface, fabric} of layers) {
+      if (!surface || (end && fabric?.button)) continue;
+      const on = surface === figure ? 'form' : 'cloth';
+      const q = new Float32Array(surface.positions.length);
+      const V = surface.positions;
+      for (let v = 0; v < V.length; v += 3) q.set(onScreen(camera, viewport, V[v]!, V[v+1]!, V[v+2]!), v);
+      const project = (faces: Uint32Array) => pickTriangles(hits, start, end ?? start, camera.distance,
+        surface, faces, q, on, formFade, !!fabric?.button);
+      project(surface.faces);
+      if (end && surface.extraFaces) project(surface.extraFaces);
+    }
+    return hits;
+  }
+
   return {
     setForm: (s: Surface) => {
       figure = s;
@@ -876,34 +962,10 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         clothes[i] = { surface, fabric, thickness, gpu };
       });
     },
-    /** Where the frontmost surface under a point of the canvas (CSS pixels) is, inches; null if none. */
-    pick(camera: Camera, px: number, py: number): { point: [number, number, number]; on: 'form' | 'cloth'; surface: Surface; vertex: number } | null {
-      let best: { depth: number; point: [number, number, number]; on: 'form' | 'cloth'; surface: Surface; vertex: number } | null = null;
-      for (const s of [formVisible ? figure : null, ...clothes.map((layer) => layer.surface)]) {
-        if (!s) continue;
-        const on = s === figure ? 'form' : 'cloth';
-        const V = s.positions;
-        const q = new Float32Array(V.length);
-        for (let v = 0; v < V.length; v += 3) q.set(onScreen(camera, canvas, V[v]!, V[v + 1]!, V[v + 2]!), v);
-        for (let f = 0; f < s.faces.length; f += 3) {
-          const [a, b, c] = [3 * s.faces[f]!, 3 * s.faces[f + 1]!, 3 * s.faces[f + 2]!];
-          const d = (q[b]! - q[a]!) * (q[c + 1]! - q[a + 1]!) - (q[c]! - q[a]!) * (q[b + 1]! - q[a + 1]!);
-          if (d === 0) continue;
-          const u = ((px - q[a]!) * (q[c + 1]! - q[a + 1]!) - (q[c]! - q[a]!) * (py - q[a + 1]!)) / d;
-          const w = ((q[b]! - q[a]!) * (py - q[a + 1]!) - (px - q[a]!) * (q[b + 1]! - q[a + 1]!)) / d;
-          if (u < 0 || w < 0 || u + w > 1) continue;
-          const depth = (1 - u - w) * q[a + 2]! + u * q[b + 2]! + w * q[c + 2]!;
-          if (best !== null && depth <= best.depth) continue;
-          const at = (k: number) => (1 - u - w) * V[a + k]! + u * V[b + k]! + w * V[c + k]!;
-          const point: [number, number, number] = [at(0), at(1), at(2)];
-          if (on === 'form' && ((formFade[0] > 0 && point[1] <= formFade[1]) ||
-              (formFade[0] < 0 && point[1] >= formFade[2]))) continue;
-          const vertex = (1 - u - w >= Math.max(u, w) ? a : u >= w ? b : c) / 3;
-          best = { depth, point, on, surface: s, vertex };
-        }
-      }
-      return best === null ? null : { point: best.point, on: best.on, surface: best.surface, vertex: best.vertex };
+    pick(camera: Camera, x: number, y: number) {
+      return pickLine(camera, [x,y])[0]!;
     },
+    pickLine,
     draw(camera: Camera, eye: RoomEye | null = null) {
       const dpr = window.devicePixelRatio || 1;
       const [w, h] = [canvas.clientWidth, canvas.clientHeight];
@@ -919,12 +981,14 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
       gl.uniform4f(uTurn, Math.cos(camera.azimuth), Math.sin(camera.azimuth), Math.cos(camera.elevation), Math.sin(camera.elevation));
       gl.uniform4f(uFrame, camera.scale, camera.midY, 2 / w, 2 / h);
       gl.uniform2f(uPan, camera.panX, camera.panY);
+      gl.uniform1f(uPerspective, camera.distance ? 1 / camera.distance : 0);
       // Resolve detail once for both the visibility and colour passes.
       // Zoom and display density can change without a new simulation pose.
       for (const { gpu, surface, fabric, thickness } of clothes) {
-        gpu.set(surface, clothDetail(fabric, thickness, camera.scale * dpr, !!eye));
+        const detail = clothDetail(fabric, thickness, camera.scale * dpr, !!eye);
+        gpu.set(surface, detail);
       }
-      const relief = clothes.some(({ surface, fabric }) => fabric && surface.facingId);
+      const relief = clothes.some(({ fabric }) => fabric && !fabric.button && fabric.finish !== 'draft');
       if (relief) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
         if (mapWidth !== canvas.width || mapHeight !== canvas.height) {
@@ -951,6 +1015,9 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
       }
       const drawSurfaces = (reflected: boolean) => {
         gl.uniform1f(uScale, 0);
+        gl.uniform1f(uNap, 0);
+        gl.uniform1i(uVelvet, 0);
+        gl.uniform1i(uLinen, 0);
         gl.uniform1f(uInner, 1);
         gl.uniform3f(uLines, 0, 0, 0);
         gl.uniform2f(uWeave, 0, 0);
@@ -967,17 +1034,24 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         for (const { gpu, fabric, surface, thickness } of clothes) {
           gl.uniform3f(uLines, 0, 0, 0);
           gl.uniform2f(uWeave, 0, 0);
+          const finish = fabric?.finish;
+          gl.uniform1i(uVelvet, finish === 'velvet' ? 1 : 0);
+          gl.uniform1i(uLinen, finish === 'linen' ? 1 : 0);
+          gl.uniform1f(uNap, !fabric || fabric.button ? 0 : finish === 'flannel' ? 1.35 :
+            finish === 'velvet' ? 2 : finish === 'tweed' ? 1 : finish === 'linen' || finish === 'poplin' ? 0.15 : 0.55);
           gl.uniform1i(uTweed, fabric?.finish === 'tweed' ? 1 : 0);
           if (fabric?.finish === 'tweed') gl.uniform2f(uWeave, 24, 1.65);
           else if (fabric?.finish === 'flannel') gl.uniform2f(uWeave, 42, 0.48);
-          else if (fabric && !surface.draftAtlas && fabric.finish !== 'barathea') gl.uniform2f(uWeave, 56, 1);
+          else if (finish === 'linen') gl.uniform2f(uWeave, 32, 0.72);
+          else if (finish === 'poplin') gl.uniform2f(uWeave, 80, 0.32);
+          else if (fabric && !surface.draftAtlas && finish !== 'barathea' && finish !== 'velvet') gl.uniform2f(uWeave, 56, 1);
           gl.uniform1i(uBarathea, fabric?.finish === 'barathea' ? 1 : 0);
           const centres = surface.buttonholes?.centres;
           gl.uniform1i(uHoleCount, centres ? centres.length / 2 : 0);
           if (centres) gl.uniform2fv(uHoles, centres);
           if (fabric?.button) gl.uniform4f(uButton, ...rgb(fabric.colour), fabric.button === 'covered' ? 1 : fabric.button === 'horn' ? 2 : 3);
           else gl.uniform4f(uButton, 0, 0, 0, 0);
-          gl.uniform1f(uScale, !reflected && fabric && surface.facingId ? camera.scale * dpr : 0);
+          gl.uniform1f(uScale, !reflected && relief && fabric && !fabric.button ? camera.scale * dpr : 0);
           gl.uniform1f(uInner, 0.6);
           const l = fabric?.lines;
           if (l !== undefined) {
@@ -1053,11 +1127,78 @@ export function rgb(hex: string): [number, number, number] {
 }
 
 /** A point, inches, on the canvas in CSS pixels from its top left, and its nearness (larger is nearer): the vertex shader's sums. */
-export function onScreen(camera: Camera, canvas: HTMLCanvasElement, x: number, y: number, z: number): [number, number, number] {
+export function onScreen(camera: Camera, canvas: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'>, x: number, y: number, z: number): [number, number, number] {
   const [ca, sa, ce, se] = [Math.cos(camera.azimuth), Math.sin(camera.azimuth), Math.cos(camera.elevation), Math.sin(camera.elevation)];
   const py = y - camera.midY;
   const rx = ca * x + sa * z;
   const rz = -sa * x + ca * z;
   const [vx, vy, vz] = [rx, ce * py - se * rz, se * py + ce * rz];
-  return [canvas.clientWidth / 2 + vx * camera.scale + camera.panX, canvas.clientHeight / 2 - (vy * camera.scale - camera.panY), vz];
+  const scale = camera.scale / (camera.distance ? 1 - vz / camera.distance : 1);
+  return [canvas.clientWidth / 2 + vx * scale + camera.panX, canvas.clientHeight / 2 - (vy * scale - camera.panY), vz];
+}
+
+export type ScreenPoint = readonly [number, number];
+export interface SurfaceHit {
+  depth: number;
+  point: [number, number, number];
+  on: 'form' | 'cloth';
+  surface: Surface;
+  vertex: number;
+  pattern?: [number, number];
+  triangle: [number, number, number];
+  u: number;
+  w: number;
+}
+
+/** Project once per mesh for a whole measuring tape, or one sample for a click. */
+export function pickTriangles(hits: (SurfaceHit | null)[], start: ScreenPoint, end: ScreenPoint,
+  distance: number | undefined, s: Surface, faces: Uint32Array, q: Float32Array,
+  on: SurfaceHit['on'], formFade: [number, number, number], button: boolean) {
+  const n = hits.length - 1;
+  const dx = (end[0]-start[0]) / (n || 1), dy = (end[1]-start[1]) / (n || 1);
+  const axis = Math.abs(dx) > Math.abs(dy) ? 0 : 1;
+  const step = axis ? dy : dx;
+  const V = s.positions;
+  for (let f = 0; f < faces.length; f += 3) {
+    const a = 3*faces[f]!, b = 3*faces[f+1]!, c = 3*faces[f+2]!;
+    const d = (q[b]! - q[a]!) * (q[c + 1]! - q[a + 1]!) - (q[c]! - q[a]!) * (q[b + 1]! - q[a + 1]!);
+    if (d === 0) continue;
+    // Restrict the samples to this triangle's projected bounds.
+    const lo = Math.min(q[a+axis]!, q[b+axis]!, q[c+axis]!);
+    const hi = Math.max(q[a+axis]!, q[b+axis]!, q[c+axis]!);
+    const first = step ? Math.max(0, Math.ceil(((step > 0 ? lo : hi) - start[axis]) / step)) : 0;
+    const last = step ? Math.min(n, Math.floor(((step > 0 ? hi : lo) - start[axis]) / step)) : n;
+    for (let i = first; i <= last; i++) {
+      const px = start[0] + dx*i, py = start[1] + dy*i;
+      const best = hits[i]!;
+      let u = ((px - q[a]!) * (q[c + 1]! - q[a + 1]!) - (q[c]! - q[a]!) * (py - q[a + 1]!)) / d;
+      let w = ((q[b]! - q[a]!) * (py - q[a + 1]!) - (px - q[a]!) * (q[b + 1]! - q[a + 1]!)) / d;
+      if (u < -1e-7 || w < -1e-7 || u + w > 1 + 1e-7) continue;
+      if (distance) {
+        const weight = (1 - u - w) / (distance - q[a + 2]!);
+        u /= distance - q[b + 2]!;
+        w /= distance - q[c + 2]!;
+        const total = weight + u + w;
+        u /= total;
+        w /= total;
+      }
+      const depth = (1 - u - w) * q[a + 2]! + u * q[b + 2]! + w * q[c + 2]!;
+      if (best !== null && depth <= best.depth) continue;
+      const at = (k: number) => (1 - u - w) * V[a + k]! + u * V[b + k]! + w * V[c + k]!;
+      const point: [number, number, number] = [at(0), at(1), at(2)];
+      if (on === 'form' && ((formFade[0] > 0 && point[1] <= formFade[1]) ||
+          (formFade[0] < 0 && point[1] >= formFade[2]))) continue;
+      const vertex = (1 - u - w >= Math.max(u, w) ? a : u >= w ? b : c) / 3;
+      // Loose buttons use cloth triangles clipped to a disc in the shader.
+      const interpolate = (data: Float32Array, stride: number, k: number) =>
+        (1-u-w)*data[a/3*stride+k]! + u*data[b/3*stride+k]! + w*data[c/3*stride+k]!;
+      if (button && s.flat && Math.hypot(interpolate(s.flat, 2, 0), interpolate(s.flat, 2, 1)) > 1) continue;
+      const hit: SurfaceHit = { depth, point, on, surface: s, vertex, triangle: [a/3,b/3,c/3], u, w };
+      const pattern = s.buttonholes?.pattern;
+      if (pattern && interpolate(pattern, 3, 2) > 0.99) {
+        hit.pattern = [interpolate(pattern, 3, 0), interpolate(pattern, 3, 1)];
+      }
+      hits[i] = hit;
+    }
+  }
 }

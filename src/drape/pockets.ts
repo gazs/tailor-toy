@@ -4,7 +4,8 @@ import { CM_PER_IN } from '../units';
 
 /** The same y-up outline as the flat draft, in the book's units. */
 export interface CoatPockets {
-  readonly style: 'flap' | 'patch' | 'jets';
+  readonly patrol?: ReturnType<typeof import('../draft/mtoc2/no1DressJacketAnnotations').patrolPockets>;
+  readonly style: 'flap' | 'patch' | 'jets' | 'welts';
   readonly hip: readonly (readonly [Point, Point])[];
   readonly breast?: readonly Point[];
 }
@@ -95,7 +96,19 @@ export function pocketTexture(pockets: CoatPockets, metric: boolean, mesh: Drape
   for (const side of [0, 1]) {
     ctx.setTransform(scale, 0, 0, -scale, side * width - left * scale, top * scale);
     draw((jets ? hip.slice(0,-1) : hip).map(([p]) => p), jets ? hip.at(-1)! : hip[0]!, raised);
-    if (side === 0 && breast) draw(breast, breast.slice(0,2));
+    if ((side === 0 || pockets.patrol || pockets.style === 'welts') && breast) draw(breast, breast.slice(0,2));
+    if (pockets.patrol) {
+      const { pleats, breastFlap, sideFlap } = pockets.patrol;
+      for (const [a, b] of pleats) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = '#555';
+        ctx.lineWidth = 0.055;
+        ctx.stroke();
+      }
+      for (const flap of [breastFlap, sideFlap]) draw(flap.map(([a]) => a), flap[0]!);
+    }
   }
   const uv = pocketCoordinates(mesh, source, size);
   for (let i = 0; i < uv.length; i += 3) {

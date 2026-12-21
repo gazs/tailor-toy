@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { surfaceNets } from '../../src/geom/surfaceNets';
 
 describe('surfaceNets', () => {
+  it('keeps only complete quads where a plane meets a rectangular grid boundary', () => {
+    const { positions, faces } = surfaceNets(x => x - 0.5, [0, 0, 0], [2, 3, 4], 1);
+    expect(positions.length).toBe(3 * 12);
+    expect(faces.length).toBe(6 * 6);
+    expect([...faces.slice(0, 6)]).toEqual([0, 1, 4, 0, 4, 3]);
+    expect([...faces.slice(-6)]).toEqual([7, 8, 11, 7, 11, 10]);
+  });
+
   const { positions: P, faces } = surfaceNets((x, y, z) => Math.hypot(x - 0.1, y, z) - 3, [-4, -4, -4], [4, 4, 4], 0.25);
 
   it('puts every vertex within a tenth of a cell of a sphere', () => {

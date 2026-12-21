@@ -204,3 +204,11 @@ it('opens the morning coat tails at the fashion waist and sews both waist sectio
     expect(g.plan.panels.find(p => p.label === 'forepart' + side)!.darts).toHaveLength(1);
   }
 });
+
+it('turns the vincent lounge vent at 32 with one underlap below VT', () => {
+  const g = drapeGarment('vincent-lounge-jacket');
+  const back = g.plan.panels.find(p => p.label === 'back')!;
+  const [tack, hem] = back.ventEdge!;
+  expect(back.points[hem]!.y - back.points[tack]!.y).toBeCloseTo(10.5, 1);
+  expect(g.plan.panels.filter(p => p.underlap)).toHaveLength(1);
+});

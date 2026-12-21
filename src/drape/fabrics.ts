@@ -20,10 +20,12 @@ export const WINDOWPANE_REPEAT = 3;
 export const FABRICS: Record<string, { readonly name: string; readonly fabric?: Fabric }> = {
   draft: { name: 'Draft · points and guides', fabric: { colour: '#fff5da', finish: 'draft' } },
   panels: { name: 'Each panel its own colour' },
-  poplin: { name: 'Pale blue poplin', fabric: { colour: '#b4cee4' } },
+  poplin: { name: 'Pale blue poplin', fabric: { colour: '#b4cee4', finish: 'poplin' } },
+  linen: { name: 'Natural linen', fabric: { colour: '#c6b69e', finish: 'linen' } },
+  velvet: { name: 'Bottle green velvet', fabric: { colour: '#23453a', finish: 'velvet' } },
   navy: { name: 'Navy', fabric: { colour: '#2b3550' } },
   tweed: { name: 'Olive herringbone tweed', fabric: { colour: '#817653', finish: 'tweed' } },
-  flannel: { name: 'Mid-grey', fabric: { colour: '#8a8984', finish: 'flannel' } },
+  flannel: { name: 'Mid-grey flannel', fabric: { colour: '#8a8984', finish: 'flannel' } },
   dinner: { name: 'Dinner suit', fabric: { colour: '#222328', finish: 'barathea' } },
   boating: { name: 'Boating stripe · navy, claret & cream', fabric: {
     colour: '#192c49',
@@ -37,6 +39,8 @@ export const FABRICS: Record<string, { readonly name: string; readonly fabric?: 
 // USD variant names are identifiers. Quick Look uses them as picker labels.
 export const clothChoices = [
   ['Poplin', FABRICS.poplin!.fabric!],
+  ['Linen', FABRICS.linen!.fabric!],
+  ['Velvet', FABRICS.velvet!.fabric!],
   ['Navy', FABRICS.navy!.fabric!],
   ['Tweed', FABRICS.tweed!.fabric!],
   ['Flannel', FABRICS.flannel!.fabric!],

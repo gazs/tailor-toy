@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · Tailor Toy</title>
+  <style>
+    body { margin: 0 auto; width: min(680px, 90%); padding-bottom: 10vh;
+      color: #262626; font: 16px/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
+    a { color: inherit; text-underline-offset: .2em; }
+    header { display: flex; align-items: baseline; gap: .65em; margin: 32px 0 48px; }
+    header > a, .date, .empty { color: #686868; }
+    header a, .date { text-decoration: none; }
+    header a:hover, .date:hover { text-decoration: underline; }
+    h1 { font: 600 1em/1.4 system-ui, sans-serif; margin: 0; }
+    h1::before { content: "/"; color: #bbb; margin-right: .65em; font-weight: normal; }
+    h2 { font-size: 1.25em; line-height: 1.35; margin: 8px 0; }
+    article { margin-bottom: 56px; scroll-margin-top: 24px; }
+    .date { font-size: 14px; }
+    p { margin: 12px 0; }
+    img { display: block; max-width: 100%; height: auto; margin: 18px auto; }
+    .zoom { display: block; cursor: zoom-in; }
+    pre { overflow: auto; }
+    dialog { background: transparent; padding: 0; border: 0; max-width: 96vw; max-height: 96dvh; cursor: zoom-out; }
+    dialog::backdrop { background: #111e; }
+    dialog img { margin: 0; max-height: 95dvh; }
+    dialog button { position: fixed; top: 12px; right: 12px; border: none; border-radius: 50%;
+      width: 44px; height: 44px; background: #fff; color: #222; cursor: pointer; font-size: 24px; }
+    html:has(dialog[open]) { overflow: hidden; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="{{home}}">Tailor Toy</a>
+    <h1><a href="./">Development diary</a></h1>
+  </header>
+  <main>{{body}}</main>
+  <dialog aria-label="Enlarged image"><button aria-label="Close">×</button><img alt=""></dialog>
+  <script>
+    const viewer = document.querySelector('dialog');
+    const photo = viewer.querySelector('img');
+    viewer.onclick = () => viewer.close();
+    for (const link of document.querySelectorAll('a.zoom')) {
+      link.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        photo.alt = link.querySelector('img').alt;
+        photo.src = link.href;
+        viewer.showModal();
+      };
+    }
+  </script>
+</body>
+</html>

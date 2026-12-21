@@ -79,6 +79,8 @@ export interface NewtonSetup extends DrapeSetup {
   readonly paddedShape?: Float64Array;
   /** Local target bend in radians. Zero outside a lapel. */
   readonly rollAngle?: Float32Array;
+  /** Target angle and bending multiplier at undercollar roll vertices. */
+  readonly undercollarRoll?: { angle: Float32Array; stiffness: Float32Array; stand: Float64Array };
   /** Unpressed break-line vertices use ordinary panel bending. */
   readonly freeRoll?: Uint8Array;
   /** A second ply cut and pad-stitched to these triangles. */
@@ -388,6 +390,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     .map(([a, b]) => edgeKey(a, b)));
   const X = Float64Array.from(setup.start);
   const foldHinges: number[] = [];
+  const standHinges: [number, number][] = [];
   const facedHinges: [number, number][] = [];
   // Keep reinforcement independent of the cut.
   // Repeated edits then use absolute dimensions, without accumulating ratios.
@@ -423,6 +426,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // The roll has its own stiffness. Multiplying it by the facing
       // as well would count the same reinforcement twice.
       if (setup.faced || setup.fused) continue;
+    }
+    const roll = setup.undercollarRoll;
+    if (roll && setup.collarLayer && [x0,x1,x2,x3].every(v => setup.collarLayer![v]! < 0 || roll.stiffness[v]! > 0)) {
+      standHinges.push([h, dihedral(roll.stand, x0, x1, x2, x3, null)]);
     }
     // Canvas resists bending from the first step. Only the facing waits
     // for the lapel to turn and establish its prescribed roll.
@@ -1661,6 +1668,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         const left = (rest[2 * v]! - rest[2 * u]!) * (rest[2 * x0 + 1]! - rest[2 * u + 1]!) - (rest[2 * v + 1]! - rest[2 * u + 1]!) * (rest[2 * x0]! - rest[2 * u]!) > 0;
         const sign = want !== 0 ? want * (u === x2 ? 1 : -1) * (left ? 1 : -1) : Math.sign(dihedral(X, x0, hinges[4 * h + 1]!, x2, x3, null)) || 1;
         const laid = want !== 0 && setup.pleatOf?.[x2] && setup.pleatOf[x3];
+        const collarRoll = setup.undercollarRoll;
+        if (collarRoll && collarRoll.stiffness[x2]! && collarRoll.stiffness[x3]!) {
+          hingeRest[h] = sign * (collarRoll.angle[x2]! + collarRoll.angle[x3]!) / 2;
+          reinforce(h, (collarRoll.stiffness[x2]! + collarRoll.stiffness[x3]!) / 2);
+          continue;
+        }
         const roll = setup.rollAngle && (setup.rollAngle[x2]! + setup.rollAngle[x3]!) / 2;
         if (setup.sleevePress) {
           const press = (setup.sleevePress[x2]! + setup.sleevePress[x3]!)/2;
@@ -1672,6 +1685,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         reinforce(h, FOLD_STIFFNESS);
       }
       foldHinges.length = 0;
+      for (const [h, a] of standHinges) hingeRest[h] = a;
+      standHinges.length = 0;
       // The stand can be reinforced too, but only the fall is padded.
       const onPadding = (v: number) => setup.faced?.[v] && (setup.collarLayer?.[v] ?? 0) >= 0;
       for (const [h, bending] of facedHinges) {

@@ -15,16 +15,16 @@
  */
 
 import { edgeLength } from '../../geom/arclen';
-import { reverseRun } from '../../geom/path';
-import type { Path } from '../../geom/types';
+import { flatten, reverseRun } from '../../geom/path';
+import type { Path, Point } from '../../geom/types';
 import { makePiece } from '../../model/scene';
 import type { Annotation, Piece } from '../../model/types';
-import { cutLine, type AllowedRing } from '../allowances';
+import { cutLine, sewingLine, type AllowedRing } from '../allowances';
 import type { SeamTuning } from '../figures';
 import { copy, flipOutline, flipRing } from '../pieces';
 import { lapelFoldedOver, type Lapel } from '../lapel';
 import { SRJM_JACKET_EXAMPLE_MEASURES, SRJM_SEAM_ALLOWANCE, type SrjmJacketMeasures } from './srjmMeasures';
-import { draftSrjmJacket, type SrjmJacketPoints } from './jacket';
+import { DART_WIDTH, draftSrjmJacket, type SrjmJacketPoints } from './jacket';
 import { srjmJacketEdges } from './jacketSeams';
 import { draftSrjmJacketAnnotations } from './jacketAnnotations';
 
@@ -105,6 +105,8 @@ export function draftSrjmJacketPieces(
       { segments: e('front scye').segments, by: A },
       { segments: e('forepart step').segments, by: A },
       { segments: e('forepart side seam').segments, by: A },
+      { segments: e('pocket step').segments, by: NET },
+      { segments: e('forepart below pocket').segments, by: A },
       { segments: e('forepart hem').segments, by: NET },
       { segments: e('front round').segments, by: NET },
       { segments: e('front edge').segments, by: NET },
@@ -155,7 +157,7 @@ export function srjmSeamPairs(m: SrjmJacketMeasures = SRJM_JACKET_EXAMPLE_MEASUR
   return [
     { label: 'shoulder: back 11→16 against forepart 32→34', a: L('back shoulder'), b: L('forepart shoulder') },
     { label: 'side seam: back 18→24 against sidebody 19→18', a: L('back side seam'), b: L('sidebody back') },
-    { label: 'side panel: sidebody 37→39 against forepart 43→42', a: L('sidebody front'), b: L('forepart side seam') },
+    { label: 'side panel: sidebody 37→39 against forepart 43→49 and 48→42', a: L('sidebody front'), b: L('forepart side seam') + L('forepart below pocket') },
   ];
 }
 
@@ -166,48 +168,52 @@ export function srjmSeamPairs(m: SrjmJacketMeasures = SRJM_JACKET_EXAMPLE_MEASUR
  * > Adjust through points where needed to ½ waist measurement 17.7/8.
  * > Now measure ½ Hip across 8 Hip line. Adjust ... to ½ Hip measurement 20 ½.
  *
- * The waist is taken 7 → 23, 20 → 38, 38 → 26 less the ½in dart, less one ⅜in seam at
- * each of 23, 20 and 38 — which is how *"excluding ... seams on 23,20,38"* reads; 38 is
- * the construction point and the two edges either side of it are 40 and 41 an inch
- * higher, so the span is taken on the line as the text says. The hip is 8 → the seat
- * line's far end at 25's vertical, less the two side seams' gaps as drafted.
+ * Keep the numbered construction check separate from the sewn widths. Point 38
+ * cancels out of the former. The latter includes the gap between the shaped edges
+ * either side of 38 and both allowances on each of the two joins.
  */
 export interface SrjmJacketChecks {
   readonly waistSpans: readonly { readonly label: string; readonly at: number }[];
   readonly waistChecked: number;
   readonly waistIntended: number;
+  readonly waistHalfNet: number;
   readonly hipChecked: number;
   readonly hipIntended: number;
   readonly chestHalfNet: number;
 }
 
+// Each body piece has one continuous span below the armhole. The rings are
+// already flipped into the viewer's y-down coordinates. Stop at centre front
+// so the button wrap contributes nothing to girth.
+function sewnWidth(points: readonly Point[], y: number, centreFront: number): number {
+  const xs: number[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!;
+    if ((a.y > y) !== (b.y > y)) xs.push(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+  }
+  if (xs.length < 2) throw new Error(`SRJM: no sewn width at ${y}in`);
+  return Math.min(centreFront, Math.max(...xs)) - Math.min(...xs);
+}
+
 export function srjmJacketChecks(m: SrjmJacketMeasures = SRJM_JACKET_EXAMPLE_MEASURES): SrjmJacketChecks {
-  const p = draftSrjmJacket(m).points;
+  const { points: p, rings } = draftSrjmJacketPieces(m);
+  const panels = Object.values(rings).map((ring) => flatten(sewingLine(ring), 0.0005));
+  const halfWidth = (y: number) => panels.reduce((sum, panel) => sum + sewnWidth(panel, y, p['25'].x), 0);
   const waistSpans = [
     { label: '7 → 23   the back', at: p['23'].x - p['7'].x },
     { label: '20 → 38  the sidebody', at: p['38'].x - p['20'].x },
-    { label: '38 → 26  the forepart, less the ½in dart', at: p['26'].x - p['38'].x - 0.5 },
+    { label: '38 → 26  the forepart, less the ½in dart', at: p['26'].x - p['38'].x - DART_WIDTH },
   ];
   const waistChecked = waistSpans.reduce((n, s) => n + s.at, 0) - 3 * A;
-  // Hip: the seat line from the back seam at 8 out to 25's vertical. The two side seams
-  // are straight from waist to hem, so their gaps at the seat are read off the drafted
-  // edges: back 23→24 against sidebody 20→19, and sidebody 48→39 against forepart 49→42.
-  const seatY = p['5'].y;
-  const onLine = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
-    a.x + ((seatY - a.y) / (b.y - a.y)) * (b.x - a.x);
-  const backAtSeat = onLine(p['23'], p['24']);
-  const sidebodyBackAtSeat = onLine(p['20'], p['19']);
-  const sidebodyFrontAtSeat = onLine(p['48'], p['39']);
-  const forepartBackAtSeat = onLine(p['49'], p['42']);
-  const hipChecked =
-    backAtSeat - p['8'].x + (sidebodyFrontAtSeat - sidebodyBackAtSeat) + (p['25'].x - forepartBackAtSeat) - 4 * A;
   return {
     waistSpans,
     waistChecked,
     waistIntended: m.halfWaist + A,
-    hipChecked,
+    waistHalfNet: halfWidth(-p['4'].y) - DART_WIDTH,
+    hipChecked: halfWidth(-p['5'].y),
     hipIntended: m.hip / 2,
-    chestHalfNet: p['25'].x - p['1'].x - 4 * A,
+    // The sewn underarm lies one allowance below the construction line.
+    chestHalfNet: halfWidth(-p['1'].y + A),
   };
 }
 

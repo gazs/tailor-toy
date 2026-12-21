@@ -24,6 +24,7 @@ export const PAGES: readonly PageLink[] = [
   { href: '/sleeve-comparison.html', name: 'Sleeve comparison', what: 'compare original and recut sleeves on the figure' },
   { href: '/sleeve-view.html', name: 'Sleeve curves', what: 'explore the forepart armhole and topsleeve head' },
   { href: '/drape.html', name: 'Drape', what: 'the garment sewn up and hung on a figure, each seam as hung against the pattern' },
+  { href: '/diary/', name: 'Diary', what: 'development notes and photographs' },
 ];
 
 /**
@@ -71,6 +72,17 @@ export function encodeVariation(doc: unknown): string {
 export function setDraftInHash(key: string, doc: unknown = null): void {
   const tail = doc === null ? '' : `?v=${encodeVariation(doc)}`;
   history.replaceState(null, '', `${location.pathname}${location.search}#${key}${tail}`);
+  document.querySelectorAll<HTMLElement>('.page-nav').forEach(nav => refreshPageNav(nav));
+}
+
+// Drape stores the whole outfit in the URL, starting with the innermost
+// garment. Viewer should open the pattern currently being fitted.
+export function refreshPageNav(nav: HTMLElement, viewerDraft?: string): void {
+  for (const link of nav.querySelectorAll<HTMLAnchorElement>('a')) {
+    if (link.pathname === '/diary/') continue;
+    const hash = viewerDraft && link.pathname === '/index.html' ? '#' + viewerDraft : location.hash;
+    link.href = link.pathname + hash;
+  }
 }
 
 /**
@@ -79,16 +91,12 @@ export function setDraftInHash(key: string, doc: unknown = null): void {
  * `current` is matched on the end of the path so that `/` and `/index.html` are the same page,
  * which is what the dev server serves for both.
  *
- * The links carry the hash across, so moving between pages keeps the draft in hand — which is
- * the workflow this strip exists for. They are refreshed on the way into a click rather than
- * only at build time: the Viewer builds its strip once at startup, and `setDraftInHash` fires
- * no event to hang a refresh on. Real hrefs, so ⌘-click still opens a tab.
+ * Keep real hrefs up to date for keyboard navigation, copying and opening in a new tab.
  */
 export function pageNav(current: string): HTMLElement {
   const nav = document.createElement('nav');
   nav.className = 'page-nav';
   const here = current === '/' || current === '' ? '/index.html' : current;
-  const links: { a: HTMLAnchorElement; to: string }[] = [];
   for (const p of PAGES) {
     if (p.href === here) {
       const span = document.createElement('span');
@@ -102,14 +110,8 @@ export function pageNav(current: string): HTMLElement {
     a.href = p.href;
     a.textContent = p.name;
     a.title = p.what;
-    links.push({ a, to: p.href });
     nav.append(a);
   }
-  const carryHash = (): void => {
-    for (const { a, to } of links) a.href = `${to}${location.hash}`;
-  };
-  carryHash();
-  nav.addEventListener('pointerdown', carryHash);
-  nav.addEventListener('focusin', carryHash);
+  refreshPageNav(nav);
   return nav;
 }

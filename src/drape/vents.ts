@@ -11,7 +11,7 @@ export type Vent = 'centre' | 'side' | 'none';
 function straightFold(points: readonly Point[], tack: number, hem: number) {
   const a = points[tack]!, b = points[hem]!;
   return points.map((p, i) => {
-    if (i <= tack || i >= hem) return p;
+    if (i <= Math.min(tack, hem) || i >= Math.max(tack, hem)) return p;
     const t = (i - tack) / (hem - tack);
     return lerp(a, b, t);
   });
@@ -49,7 +49,9 @@ function extend(panel: Panel, tack: number, foot: number, width: number) {
 
 // Work on the finished outline, where turnings have already been folded
 // away. Keep the tack as the last stitch so even a coarse mesh retains it.
-export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, feet?: { back: Point; front: Point; coverPiece?: string }): SewingPlan {
+export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, shape?: { back: Point; front: Point; coverPiece?: string } | { spring: number }): SewingPlan {
+  const feet = shape && 'back' in shape ? shape : undefined;
+  const spring = shape && 'spring' in shape ? shape.spring * (plan.units === 'cm' ? CM_PER_IN : 1) : 0;
   const panels = [...plan.panels];
   const length = inches * (plan.units === 'cm' ? CM_PER_IN : 1);
   const join = style === 'centre' ? 'centreBackSeam' : 'sideSeam';
@@ -81,10 +83,19 @@ export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches:
     const [endA, endB] = s.pairs.at(-1)!;
     const hem = feet ? nearest(a, feet.back) : endA;
     const foot = feet ? nearest(b, feet.front) : endB;
+    // Widen both free edges towards centre back from zero at the
+    // tack. Add the underlap afterwards so its width stays constant.
+    const sprung = (points: readonly Point[], from: number, to: number, dx: number) => {
+      if (!dx) return points;
+      return points.map((p, i) => {
+        const t = (i - from) / (to - from);
+        return t > 0 && t <= 1 ? { ...p, x: p.x + dx * t } : p;
+      });
+    };
     const index = panels.findIndex(p => p.label === s.a);
     const side = panels.findIndex(p => p.label === s.b);
-    panels[index] = { ...panels[index]!, points: feet ? straightFold(a, cover, hem) : a, ventEdge: [cover, hem] };
-    const under = feet ? { ...panels[side]!, points: straightFold(b, start, foot) } : panels[side]!;
+    panels[index] = { ...panels[index]!, points: feet ? straightFold(a, cover, hem) : sprung(a, cover, hem, -spring), ventEdge: [cover, hem] };
+    const under = feet ? { ...panels[side]!, points: straightFold(b, start, foot) } : { ...panels[side]!, points: sprung(b, start, foot, spring) };
     panels[side] = extend(under, start, foot, width * (plan.units === 'cm' ? CM_PER_IN : 1));
     return {
       ...s, pairs: s.pairs.slice(0, tack + 1),

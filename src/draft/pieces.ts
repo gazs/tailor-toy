@@ -104,9 +104,10 @@ export function flipPoint(p: Point): Point {
 /** And for a whole ring, allowances and all — they are lengths, so the flip leaves them alone. */
 export function flipRing(ring: AllowedRing): AllowedRing {
   return {
+    ...ring,
     start: flipPoint(ring.start),
     stretches: ring.stretches.map((s) => ({
-      by: s.by,
+      ...s,
       segments: applyToPath(FLIP, { start: ring.start, segments: [...s.segments] }).segments,
     })),
   };

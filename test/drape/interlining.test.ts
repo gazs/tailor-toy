@@ -5,7 +5,7 @@ import { lerp } from '../../src/geom/vec';
 import { ENTRIES as coats } from '../../src/draft/coatCatalog';
 import { DRAPE_KEYS, drapeDraft, drapeGarment } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
-import { backNeckStay, backScyeStay, canvasLayers, canvasView, hemBands, hemHeights, shoulderPads, sleeveContact, sleeveHeadRoll, sleeveHeadShape } from '../../src/drape/interlining';
+import { backNeckStay, backScyeStay, canvasLayers, canvasView, hemBands, hemHeights, shoulderPads, sleeveContact, sleeveHeadRoll, sleeveHeadShape, shapeLoungeChest } from '../../src/drape/interlining';
 
 it('keeps both tapered wings clear of the underarm and against the bare shoulder', () => {
   const { form } = drapeGarment('mtoc-lounge-jacket');
@@ -337,4 +337,23 @@ it('keeps back stays off shirts and waistcoats', () => {
   for (const key of ['muller-basic-shirt', 'mtoc-single-breasted-waistcoat']) {
     expect(drapeGarment(key).backStays).toBe(false);
   }
+});
+
+it('works length out of both lounge chest pieces without shortening the lapel or sleeve', () => {
+  const g = drapeGarment('mtoc-lounge-jacket');
+  const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const layers = canvasLayers(g, m);
+  const before = sleeveHeadShape(m), after = before.slice();
+  shapeLoungeChest(m, layers, after);
+  const peak = new Map<string, number>();
+  for (let i = 0; i < after.length; i++) {
+    if (after[i] === before[i]) continue;
+    expect(i % 3).toBe(2);
+    expect(layers[(i - 2) / 3]).toBe(2);
+    const panel = m.panels[m.panelOf[m.faces[i]!]!]!;
+    peak.set(panel, Math.max(peak.get(panel) ?? 0, after[i]! - before[i]!));
+  }
+  expect([...peak.keys()].sort()).toEqual(['forepart', 'forepart mirrored']);
+  expect(peak.get('forepart')).toBeGreaterThan(0.01);
+  expect(peak.get('forepart')).toBeCloseTo(peak.get('forepart mirrored')!, 3);
 });
