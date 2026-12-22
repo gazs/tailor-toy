@@ -9,6 +9,7 @@ import { dot } from '../geom/vec';
 import { provisionalEntries } from './provisionalPlans';
 import { cpgWaistcoatPlans } from './cpgWaistcoats';
 import { cpgJacketPlans } from './cpgJackets';
+import { closeBackStep, fitCpgSleeve } from './cpgJacketSleeve';
 import { cpgSportsPlans } from './cpgSports';
 import { cpgUniformPlans } from './cpgUniforms';
 import { cpgOvercoatPlans } from './cpgOvercoats';
@@ -1671,7 +1672,7 @@ function joinDartToScye(plan: SewingPlan, at: Point): SewingPlan {
   return { ...plan, panels, seams };
 }
 
-const cpgBody = coatBodyOf({
+const cpgBody = (edition: 17 | 18): DrapeEntry['build'] => coatBodyOf({
   underarmToScye: true,
   key: 'cpg18-sb-jacket',
   draft: t => {
@@ -1687,7 +1688,10 @@ const cpgBody = coatBodyOf({
     // adjoining mitres. Turn the rings back into y-up draft coordinates.
     const front = sewingStretches(flipRing(coat.rings.forepart!))[1]!;
     const back = sewingStretches(flipRing(coat.rings.back!))[2]!;
-    return { ...coat, edges: { ...coat.edges, 'sewn front scye': front, 'sewn back scye': back } };
+    return {
+      ...coat, rings: { ...coat.rings, back: closeBackStep(coat.rings.back!, 3) },
+      edges: { ...coat.edges, 'sewn front scye': front, 'sewn back scye': back },
+    };
   },
   fitStand: true,
   hem: 4,
@@ -1709,18 +1713,32 @@ const cpgBody = coatBodyOf({
     const x = p.P.x;
     const lower = tail(front, f);
     const P = crossing(lower, { x, y: 0 }, { x, y: 1 });
-    const pitch = f + lengthTo(lower, P);
-    // Keep the paper marks for matching the panels. Project those same
-    // marks onto the stitching lines for all four Diagram 15 measures.
+    // Both editions sew the actual quarter-inch lines. The 17th uses
+    // the same Diagram 15 draft as its standalone sleeve and other jackets.
     const sewnFront = edges['sewn front scye']!, sewnBack = edges['sewn back scye']!;
+    const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+    if (edition === 17) {
+      const fitted = fitCpgSleeve({ head, tail, mapPath, sewRound }, {
+        front: on('forepart', sewnFront), back: on('back', sewnBack),
+        pitch: P, rear: p['22'], frontTo29: f, backTo22: b,
+        depth: dist(p['21'], p['22']), rise: dist(p['13'], p['29']),
+      });
+      const grain = (q: Point) => [q, { x: q.x, y: q.y + 10 }];
+      return { ...fitted, grain: {
+        ...pressed('topsleeve', grain(fitted.top.hind.run.segments[0]!.to)),
+        ...pressed('undersleeve', grain(fitted.bottom.hind.run.segments[0]!.to)),
+      } };
+    }
+    const pitch = lengthTo(sewnFront, P);
     const scye = len(sewnFront) + len(sewnBack);
     const frontTo29 = lengthTo(sewnFront, p['29']), backTo22 = lengthTo(sewnBack, p['22']);
-    const underScye = scye - lengthTo(sewnFront, P) - backTo22;
-    const { cap, under, top, bottom } = jacketSleeve(cpgMeasures(t), p, scye, frontTo29, backTo22, underScye);
-    const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+    const underScye = scye - pitch - backTo22;
+    const { top, bottom } = jacketSleeve(cpgMeasures(t), p, scye, frontTo29, backTo22, underScye);
+    const cap = sewingStretches(flipRing(top.ring))[0]!;
+    const under = sewingStretches(flipRing(bottom.ring))[0]!;
     const arms = [
-      ...sewRound([on('forepart', reverseRun(head(front, pitch))), on('back', head(back, b))], [on('topsleeve', cap)]),
-      ...sewRound([on('back', tail(back, b)), on('forepart', reverseRun(tail(front, pitch)))], [on('undersleeve', reverseRun(under))]),
+      ...sewRound([on('forepart', reverseRun(head(sewnFront, pitch))), on('back', head(sewnBack, backTo22))], [on('topsleeve', cap)]),
+      ...sewRound([on('back', tail(sewnBack, backTo22)), on('forepart', reverseRun(tail(sewnFront, pitch)))], [on('undersleeve', reverseRun(under))]),
     ].map(({ onto, moving }) => ({ join: 'armhole' as const, onto: on(onto.piece, onto.run), moving: on(moving.piece, moving.run) }));
     return {
       rings: { topsleeve: top.ring, undersleeve: bottom.ring },
@@ -1734,7 +1752,7 @@ const cpgBody = coatBodyOf({
   },
 });
 
-const cpgJacket = mtocJacket(cpgBody, cpgMeasures);
+const cpgJacket = mtocJacket(cpgBody(18), cpgMeasures);
 
 function tcMeasures(t?: SeamTuning) {
   const { chest, naturalWaist } = hisJacketMeasures(t);
@@ -2684,7 +2702,7 @@ const STANDARD: Readonly<Record<string, DrapeEntry>> = {
   },
 };
 
-const helpers = { buttonDoubleBreasted, cpgJacket: STANDARD['cpg18-sb-jacket']!, pleatFolds, cutGorgeDart, forepartWithDartList, dartAtScye, joinDartToScye, d24Sleeve, mtocCanvas, pressedTurnUp, lengthTo, facingCut, singleBreasted, stepCollarPlan, pressed, crossing, sewRound, mapRing, mapPath, head, tail };
+const helpers = { buttonDoubleBreasted, cpgJacket: { ...STANDARD['cpg18-sb-jacket']!, build: cpgBody(17) }, pleatFolds, cutGorgeDart, forepartWithDartList, dartAtScye, joinDartToScye, d24Sleeve, mtocCanvas, pressedTurnUp, lengthTo, facingCut, singleBreasted, stepCollarPlan, pressed, crossing, sewRound, mapRing, mapPath, head, tail };
 export type SewingHelpers = typeof helpers;
 const ENTRIES: Readonly<Record<string, DrapeEntry>> = {
   ...STANDARD,

@@ -81,6 +81,8 @@
  *   figure's own label, and the drawn buttonholes, against the body text.
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
+import { CM_PER_IN } from '../../units';
 import {
   validateMullerWaistcoat,
   waistcoatDepths,
@@ -441,7 +443,7 @@ export const FRONT_POINT_FROM_CF = 4.0;
  * below the waistline instead of on it. Nothing else in the draft depends on it.
  */
 export const BREAST_WELT_LENGTH = 9.0;
-export const BREAST_WELT_WIDTH = 2.0;
+export const BREAST_WELT_WIDTH = BREAST_WELT_HEIGHT * CM_PER_IN;
 export const BREAST_WELT_LINE_BELOW_CHEST = 2.5;
 export const LOWER_WELT_LENGTH = 11.0;
 export const LOWER_WELT_WIDTH = 2.5;
@@ -1005,14 +1007,14 @@ export const MULLER_WAISTCOAT_POINTS: readonly PointDef[] = [
     id: 'breastWeltFrontTop',
     part: 'front',
     book: 'Draw the welt pocket according to the illustration.',
-    reading: 'The welt\'s front top corner: 2 cm **plumb** above its front end. Fig. 8 draws both ends of both welts plumb rather than square to the slant, and the drawn heights measure 2.09 and 2.07.',
+    reading: 'The welt\'s front top corner: 1″ (2.54 cm) **plumb** above its front end. Fig. 8 draws both ends of both welts plumb rather than square to the slant, and the drawn heights measure 2.09 and 2.07.',
     resolve: (c) => up(c.p('breastWeltFront'), BREAST_WELT_WIDTH),
   },
   {
     id: 'breastWeltBackTop',
     part: 'front',
     book: 'Draw the welt pocket according to the illustration.',
-    reading: 'The welt\'s back top corner, 2 cm plumb above its back end.',
+    reading: 'The welt\'s back top corner, 1″ (2.54 cm) plumb above its back end.',
     resolve: (c) => up(c.p('breastWeltBack'), BREAST_WELT_WIDTH),
   },
   {

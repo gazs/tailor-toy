@@ -32,7 +32,7 @@ function sleeve(m: Measures) {
   return sleeveForScye(m, total, dist(p['21'], p['22']), dist(p['29'], p['13']), frontTo29, backTo22, under);
 }
 export function sleeveForScye(
-  m: Measures,
+  m: Pick<Measures, 'forearm' | 'cuff' | 'elbow'>,
   total: number,
   depth: number,
   rise: number,

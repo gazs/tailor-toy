@@ -326,9 +326,28 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   // before tracing the diagonal onto the back. The skirt flare makes
   // their directions different in the flat draft.
   const ventHeads = plan.seams.flatMap((s, si) => {
-    if (s.join !== 'sideSeam') return [];
     const ia = panels.indexOf(s.a), ib = panels.indexOf(s.b);
     const back = plan.panels[ia]!, side = plan.panels[ib]!;
+    if (s.join === 'centreBackSeam' && back.ventHook && back.ventEdge && side.underlap) {
+      // Tack the square head to the opposite tail. Both pieces already
+      // share the centre stitch, and the long overlap is left loose.
+      const start = back.ventEdge[0], [corner, foot] = back.ventHook;
+      const step = Math.sign(corner - start);
+      const origin = flat(back.points[start]!);
+      const opposite = flat(side.points[side.underlap[0]]!);
+      const stitches = [];
+      pinned[ia]!.add(foot);
+      for (let index = corner; index !== start; index -= step) {
+        if ((corner - index) % 2) continue;
+        pinned[ia]!.add(index);
+        onSeam[ia]!.add(index);
+        const p = flat(back.points[index]!);
+        const point = { x: opposite.x + p.x - origin.x, y: opposite.y + p.y - origin.y };
+        stitches.push({ index, point, vertex: -1 });
+      }
+      return [{ ia: ib, ib: ia, stitches, hook: true }];
+    }
+    if (s.join !== 'sideSeam') return [];
     if (!back.ventEdge || !side.underlap) return [];
     const [start, top] = side.underlap;
     const origin = flat(side.points[start]!);
@@ -347,7 +366,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       const point = { x: tack.x + cos * dx - sin * dy, y: tack.y + sin * dx + cos * dy };
       stitches.push({ point, index, vertex: -1 });
     }
-    return [{ ia, ib, stitches }];
+    return [{ ia, ib, stitches, hook: false }];
   });
 
   const sampled = plan.seams.map((s, si) => chosen[si]!.map(k => s.pairs[k]!));
@@ -721,10 +740,12 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     join: 'centreFold', a: leftLip.label, b: rightLip.label,
     pairs: leftLip.vertices.map((v, i) => [v, rightLip.vertices[i]!] as const), lengthA: 0, lengthB: 0,
   });
-  for (const { ia, ib, stitches } of ventHeads) {
+  for (const { ia, ib, stitches, hook } of ventHeads) {
     const pairs = stitches.map(({ vertex, index }) => [vertex, vertexOf[ib]!.get(index)!] as const);
     const length = dist(stitches[0]!.point, stitches.at(-1)!.point);
-    seams.push({ join: 'ventTack', a: panels[ia]!, b: panels[ib]!, pairs, lengthA: length, lengthB: length });
+    // The first panel covers the second in the contact solver.
+    seams.push({ join: 'ventTack', a: panels[hook ? ib : ia]!, b: panels[hook ? ia : ib]!,
+      pairs: hook ? pairs.map(([a,b]) => [b,a] as const) : pairs, lengthA: length, lengthB: length });
   }
   const braces: number[] = [];
   for (const t of plan.ties) {

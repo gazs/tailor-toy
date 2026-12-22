@@ -34,6 +34,7 @@
  * pocket's ends.
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
 import type { Point } from '../../geom/types';
 import type { PointDef as GenericPointDef } from '../engine';
 import { resolvePoints } from '../engine';
@@ -100,7 +101,7 @@ const BREAST_POCKET = 4.25;
  * The breast pocket's depth, squared up from 52 and 53. **Not stated** — *"from 52 &
  * 53;draw Out breast pocket"* — and the photograph draws it 1in. A guess off the drawing.
  */
-export const BREAST_POCKET_DEPTH = 1;
+export const BREAST_POCKET_DEPTH = BREAST_WELT_HEIGHT;
 /** The breast pocket's back edge kicks out toward the back by this at the top; the front edge is plumb. The tailor's rule. */
 export const BREAST_POCKET_KICK = 0.125;
 

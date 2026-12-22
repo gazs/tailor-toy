@@ -143,3 +143,30 @@ export function plusFourHardware(mesh: DrapeMesh, p: Float32Array, hideGarters =
   if (!positions.length) return;
   return { positions: Float32Array.from(positions), faces: Uint32Array.from(faces), colours: new Float32Array(positions.length) };
 }
+
+/** The lowest dressed row marks the turn on each panel. In the flat
+ * pattern the return (-1) lies below it and the outside (+1) above.
+ * Keep a local outward direction even as the pleats gather. */
+export function hemLayers(mesh: DrapeMesh, start: ArrayLike<number>, form: Form) {
+  const layer = new Int8Array(mesh.panelOf.length);
+  const radial = new Float32Array(2 * layer.length);
+  const turns = mesh.panels.map(() => -1);
+  mesh.panelOf.forEach((pi, v) => {
+    if (!/^(topside|underside)/.test(mesh.panels[pi]!)) return;
+    const low = turns[pi]!;
+    if (low < 0 || start[3*v+1]! < start[3*low+1]!) turns[pi] = v;
+  });
+  const knee = garterHeight(form);
+  mesh.panelOf.forEach((pi, v) => {
+    const turn = turns[pi]!;
+    const y = start[3*v+1]!;
+    if (turn < 0 || y > knee + 2) return;
+    layer[v] = mesh.rest[2*v+1]! < mesh.rest[2*turn+1]! ? -1 : 1;
+    const x = start[3*v]!;
+    const c = form.centres(y).at(x < 0 ? 0 : -1)!;
+    const dx = x - c.x, dz = start[3*v+2]! - c.z;
+    const r = Math.hypot(dx, dz) || 1;
+    radial.set([dx/r, dz/r], 2*v);
+  });
+  return { layer, radial };
+}

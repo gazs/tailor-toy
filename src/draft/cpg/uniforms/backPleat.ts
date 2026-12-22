@@ -16,8 +16,12 @@ export const rafPleat = {
   beltHalf: 8.75, beltWidth: 2.5, button: 7.25,
 };
 
+export function isRafGreatcoat(key: string) {
+  return key === 'cpg-raf-greatcoat' || key === 'cpg-raf-greatcoat-sleeve';
+}
+
 export function greatcoatBelt(key: string) {
   if (key === 'cpg-naval-greatcoat') return navalPleat;
-  if (key === 'cpg-raf-greatcoat') return rafPleat;
+  if (isRafGreatcoat(key)) return rafPleat;
   return undefined;
 }

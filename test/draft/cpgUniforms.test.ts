@@ -70,6 +70,28 @@ it('measures the hunting coat lapel from 56 and the reefer lapel from 40', () =>
   expect(tail.pieces.map((p) => p.label)).toContain('lapel');
 });
 
+it('keeps the hunting revers and forepart together at 14 and steps the scye at 29', () => {
+  const { pieces, get } = example('hunt-tail-coat');
+  const vertices = (label: string) => {
+    const path = pieces.find(p => p.label === label)!.path;
+    return [path.start, ...path.segments.map(s => s.to)].map(flipPoint);
+  };
+  const fore = vertices('forepart');
+  const lapel = vertices('lapel');
+  expect(lapel).toEqual([56, 57, 58, 60, 59, 14, 56].map(get));
+  expect(fore.slice(-7, -4)).toEqual([53, 14, 43].map(get));
+  expect(vertices('skirt').slice(0, 3)).toEqual([37, 44, 45].map(get));
+  expect(fore.at(-2)).toEqual(get(29));
+  expect(fore[0]).toEqual({ ...get(29), x: get(29).x + 0.25 });
+  expect(vertices('sidebody').slice(2, 4)).toEqual([{ ...get(29), x: get(29).x - 0.25 }, get(29)]);
+  expect(get(40).x).toBeLessThan(get(38).x);
+  expect(get(41).x).toBeGreaterThan(get(39).x);
+  const mod = CPG_UNIFORMS.find(m => m.key === 'cpg-hunt-tail-coat')!;
+  const dart = uniform(45, mod.exampleMeasures).darts.find(d => d.kind === 'waist')!;
+  expect(dart.belly).toEqual(get(42));
+  expect(dart.tipUp.x).toBeGreaterThan(get(42).x);
+});
+
 it('applies the linen collar deduction and the direct shoulder reduction on the Army No. 1', () => {
   const { get } = example('army-no1-jacket');
   expect(dist(get(32), get(35))).toBeCloseTo(15 / 6 - 0.25);
@@ -127,8 +149,21 @@ it.each([30, 34, 36, 38, 42, 46, 50])('walks Diagram 48 through the break, darts
   expect(front.segments[armEnd + 4]!.to).toEqual(flipPoint(at(44)));
   expect(front.segments[armEnd + 5]!.to).toEqual(flipPoint(at(45)));
   expect(front.start.x).toBeGreaterThan(at(26).x);
-  expect(side.segments[1]!.to.x).toBeLessThan(at(26).x);
-  expect(side.segments[2]!.to).toEqual(flipPoint(at(26)));
+  const blade = pieces.find(p => p.label === 'back')!.path.segments[3]!;
+  expect(blade.kind === 'cubic' && blade.c1.y > flipPoint(at(27)).y).toBe(true);
+  expect(side.segments[0]!.to).toEqual(flipPoint(at(27)));
+  expect(side.start).toEqual(flipPoint(at(30)));
+  if (blade.kind !== 'cubic') throw Error('Missing blade curve');
+  expect(side.segments[0]).toEqual({ kind: 'cubic', c1: blade.c2, c2: blade.c1, to: flipPoint(at(27)) });
+  expect(at(33).x).toBeLessThan(at(32).x);
+  expect(dist(at(32), at(33))).toBeCloseTo(dist(at(29), at(31)) + 0.5, 7);
+  const step = side.segments[2]!;
+  expect(step.kind).toBe('line');
+  expect(step.to).toEqual(flipPoint(at(28)));
+  expect(step.to.x - side.segments[1]!.to.x).toBeCloseTo(0.25);
+  expect(step.to.y).toBeGreaterThan(side.segments[1]!.to.y);
+  expect(side.segments[3]!.to.x).toBeLessThan(at(26).x);
+  expect(side.segments[4]!.to).toEqual(flipPoint(at(26)));
   expect(at(35).x - at(34).x).toBeCloseTo((at(12).x - at('B').x) * 2 / 3);
   expect(at(37).x).toBeLessThan(at(35).x);
   const lens = darts.find(d => d.kind === 'front')!;

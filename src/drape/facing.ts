@@ -316,8 +316,9 @@ export function cutTopcollar(m: DrapeMesh, faced: Uint8Array, cloth: Float32Arra
   for (const half of [0, 1] as const) {
     const suffix = half === 0 ? '' : ' mirrored';
     const panel = m.panels.indexOf(piece + suffix);
-    const back = 'back' + suffix;
-    const neck = m.seams.find((s) => s.join === 'collar' && s.b === back);
+    // On a whole back both neck runs land on the same panel.
+    const neck = m.seams.find(s => s.join === 'collar' && unmirrored(s.b) === 'back'
+      && s.a.endsWith(' mirrored') === (half === 1));
     if (!neck || neck.pairs.length < 2) return;
     const cb = neck.pairs[0]![1];
     const ends = [centre.pairs[0]![half], centre.pairs.at(-1)![half]];

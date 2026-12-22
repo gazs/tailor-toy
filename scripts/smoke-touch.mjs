@@ -20,6 +20,8 @@ try {
   const read = id => page.locator('#'+id).textContent();
   for (const name of ['orbit','drag','pinch','pin','cut','unpick','measure']) {
     await select(name);
+    assert.ok(await page.locator('#cloth-hint').isHidden(), name+' showed a cloth hint');
+    assert.ok(await page.locator('#ruler-readout').isHidden(), name+' showed a ruler hint');
     const previous = await canvas.screenshot();
     const hint = await read('cloth-hint');
     await touch('touchStart', a);
@@ -54,7 +56,8 @@ try {
   await touch('touchEnd');
   assert.ok(await page.locator('#pin-undo').isDisabled());
   await tap(a);
-  assert.ok(await page.locator('#pin-undo').isEnabled());
+  await page.locator('#pin-undo:enabled').waitFor({ timeout: 5000 });
+  assert.equal(await read('pin-count'), '1 pin');
   await page.locator('#pin-undo').tap();
   assert.deepEqual(errors,[]);
   console.log('Single-touch editing and two-finger takeover OK');

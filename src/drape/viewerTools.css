@@ -50,7 +50,7 @@
 #viewer-tools :is([aria-pressed=true], label:has(:checked)) { background: #39574a; color: white; }
 .cloth-tools { padding: 4px; flex-wrap: wrap; justify-content: center; }
 #viewer-tools button:disabled { opacity: .45; cursor: default; }
-#cut-count:not(:empty) { padding-right: 8px; font-size: 12px; }
+#pin-count:not(:empty), #cut-count:not(:empty) { padding-right: 8px; font-size: 12px; }
 #viewer-tools :is(#cloth-hint, #ruler-readout) {
   padding: 7px 12px;
   font-size: 12px;
@@ -59,7 +59,7 @@
   pointer-events: none;
 }
 #viewer-tools #ruler-readout { white-space: pre-wrap; text-align: left; }
-#ruler-readout:empty { display: none; }
+#cloth-hint:empty, #ruler-readout:empty { display: none; }
 #drape:has(iframe) #figure-name { top: auto; bottom: 12px; }
 @media (pointer: coarse) {
   #viewer-tools button, #viewer-tools label { width: 40px; height: 40px; }

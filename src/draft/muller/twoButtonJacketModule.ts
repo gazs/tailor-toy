@@ -71,7 +71,7 @@ export const MULLER_TWO_BUTTON_JACKET_MODULE: DraftModule<MullerJacketMeasures> 
     { label: 'the overlap in front of the centre front (1.3)', drafted: (m) => at(m, 'overlapButton').x - at(m, 'closingButton').x, plate: 1.3 },
     { label: 'the two buttonholes apart (11.5)', drafted: (m) => at(m, 'closingButton').y - at(m, 'lowerButton').y, plate: 11.55 },
     { label: 'the chest pocket, along its own slant (11)', drafted: (m) => span(m, 'chestPocketCF', 'chestPocketBack'), plate: 10.89 },
-    { label: 'the chest pocket, squared up (2.8)', drafted: (m) => at(m, 'chestPocketCFTop').y - at(m, 'chestPocketCF').y, plate: 2.81 },
+    { label: 'the chest pocket, squared up (1″ standard)', drafted: (m) => at(m, 'chestPocketCFTop').y - at(m, 'chestPocketCF').y, plate: 2.81 },
     { label: 'the pocket flap, along the entry (16)', drafted: (m) => span(m, 'flapDartEnd', 'flapOuter'), plate: 16.01 },
     { label: 'the pocket flap, square to the entry (5.5)', drafted: (m) => span(m, 'flapDartEnd', 'flapDartBottom'), plate: 5.55 },
     { label: 'the cut-away’s foot, in from the centre front along the hem', drafted: (m) => span(m, 'cfHem', 'hemFront'), plate: 8 },

@@ -135,6 +135,10 @@
     "name": "Overcoat Sleeve Basis",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"
   },
+  "cpg-raf-greatcoat-sleeve": {
+    "name": "Overcoat Sleeve Basis (RAF fitting)",
+    "book": "Cutter's Practical Guide, Pocket Ed., 17th"
+  },
   "cpg-split-sac-overcoat": {
     "name": "S.B. Split Sleeve Sac Overcoat",
     "book": "Cutter's Practical Guide, Pocket Ed., 17th"

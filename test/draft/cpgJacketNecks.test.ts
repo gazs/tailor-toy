@@ -15,9 +15,19 @@ it.each([13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 60])(
     const front = mod.draft(m).pieces.find((piece) => piece.label === 'forepart')!.path;
     const neck = front.segments[0]!;
     if (neck.kind !== 'cubic') throw Error('Expected front neck curve');
-    expect(neck.to).toEqual({ x: notch.x, y: -notch.y });
+    const end = n === 18 ? p[45]! : n === 20 ? p[43]! : notch;
+    if (n === 18 || n === 20) expect(dist(end, notch)).toBeCloseTo(0.75);
+    expect(neck.to).toEqual({ x: end.x, y: -end.y });
     expect(neck.c1.y).toBeGreaterThan(front.start.y);
-    expect(neck.c2.y).toBeLessThan(neck.to.y);
+    if (n === 25) {
+      const [, rise, chest] = front.segments;
+      if (rise?.kind !== 'cubic' || chest?.kind !== 'cubic') throw Error('Expected curved stand');
+      expect(neck.c2.y).toBe(neck.to.y);
+      expect(rise.c1.y).toBe(neck.to.y);
+      expect(rise.to.y).toBeLessThan(neck.to.y);
+      expect(chest.c1.x).toBeGreaterThan(rise.to.x);
+      expect(chest.c2.x).toBe(chest.to.x);
+    } else expect(neck.c2.y).toBeLessThan(neck.to.y);
     if (n === 21 || n === 25) expect(dist(neck.to, front.segments[1]!.to)).toBeCloseTo(n === 21 ? 2.5 : 2);
   },
 );

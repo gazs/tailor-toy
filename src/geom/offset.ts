@@ -35,6 +35,8 @@ type OffsetSide = 'left' | 'right';
  * allowance for a seam, zero for an edge that is cut net.
  */
 export interface OffsetStretch {
+  /** A net step folded into the preceding seam end shares its stitch. */
+  readonly foldStep?: boolean;
   readonly segments: readonly Segment[];
   readonly by: number;
 }
@@ -181,6 +183,14 @@ export function insetStretches(start: Point, stretches: readonly OffsetStretch[]
       nudgeEnd(a, m);
       nudgeStart(b, m);
     }
+  }
+  // At a square step the neighbouring seams can run parallel, so there
+  // is no crossing to trim. Fold the step away without losing its index.
+  for (const [i, k] of live.entries()) {
+    if (!stretches[k]!.foldStep) continue;
+    const next = moved[live[(i + 1) % live.length]!]!;
+    nudgeStart(next, moved[k]!.start);
+    moved[k]!.segments = [];
   }
   return { start: moved[live[0]!]!.start, stretches: moved.map((r) => ({ segments: r.segments, by: 0 })) };
 }

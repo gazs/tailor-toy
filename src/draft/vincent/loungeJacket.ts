@@ -59,6 +59,7 @@
  * which points a run passes, and ratios along one line are.
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
 import type { Point } from '../../geom/types';
 import { along, at, dist, down, normalTo, right, tapeMeetsArc, up } from '../bookGeometry';
 import { resolvePoints, type DraftCtx as GenericDraftCtx, type DraftPoints as GenericDraftPoints, type PointDef as GenericPointDef } from '../engine';
@@ -214,7 +215,7 @@ export const VINCENT_POCKET_FLAP: FlapFigures = { depth: 2.25, backKick: 0.4, fr
 const WELT_FROM_FRONT_OF_SCYE = 1.25;
 const WELT_FALL_DEG = 14.7;
 const WELT_LENGTH = 5.5;
-export const WELT_DEPTH = 1;
+export const WELT_DEPTH = BREAST_WELT_HEIGHT;
 
 /** The second button, 4in below the first down the centre line — read off p. 31. */
 const BUTTON_PITCH = 4;

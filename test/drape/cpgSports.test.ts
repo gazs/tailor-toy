@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { DRAFT_MODULES } from '../../src/draft/modules';
 import { DRAPE_KEYS, drapeGarment } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
+import { hemLayers } from '../../src/drape/shootingKit';
 import { dress, neckPoints } from '../../src/drape/dress';
 
 it('offers a 3D fitting for every Pocket CPG 17th edition entry', () => {
   const keys = DRAFT_MODULES.filter((m) => m.source.book === 'cpg').map((m) => m.key);
-  expect(keys).toHaveLength(56);
+  expect(keys).toHaveLength(57);
   expect(DRAPE_KEYS.filter((k) => k.startsWith('cpg-')).sort()).toEqual(keys.sort());
 });
 
@@ -27,7 +28,18 @@ for (const key of ['plus-fours', 'ski', 'jodhpurs', 'breeches']) {
         expect(m.seams.filter((s) => s.join === 'waistband')).toHaveLength(4);
         if (key === 'plus-fours') {
           expect(m.seams.filter((s) => s.join === 'garter')).toHaveLength(16);
-          expect(m.seams.filter((s) => s.join === 'buckle')).toHaveLength(4);
+          const buckles = m.seams.filter((s) => s.join === 'buckle');
+          expect(buckles).toHaveLength(4);
+          for (const { pairs } of buckles) {
+            const [heel, throat] = pairs[0]!;
+            expect(m.rest[2 * heel + 1]).toBeCloseTo(m.rest[2 * throat + 1]!);
+          }
+          const strip = g.plan.panels.find(p => p.label === 'garter')!;
+          expect(Math.max(...strip.points.map(p => p.y))).toBeCloseTo(1.5);
+          const { layer } = hemLayers(m, start.start, g.form);
+          const returns = m.seams.filter(s => s.join === 'garter').flatMap(s => s.pairs.map(([, v]) => v));
+          expect(returns.every(v => layer[v] === -1)).toBe(true);
+          expect(m.creaseEdges.flat().every(v => layer[v] !== -1)).toBe(true);
         }
       } else {
         const gores = m.seams.filter((s) => s.join === 'kneeGore');

@@ -111,7 +111,7 @@ export type Blank = NonNullable<ReturnType<typeof trimBlank>>;
  * elastic recovery, and work extra length into the outside of the bend.
  * No spatial targets, pins or shortening of the basting line. */
 export function pressBlank(mesh: DrapeMesh, layer: Int8Array, blank: Blank, radius: number,
-  take: Float32Array, pad: Float64Array | undefined, bending: Float32Array) {
+  take: Float32Array, pad: Float64Array | undefined, bending: Float32Array, fallStretch = 1) {
   const { faces, panelOf, rest } = mesh;
   const { worked, along } = blank;
   for (const { panel, tx, ty, shoulder } of blank.panels) {
@@ -141,7 +141,7 @@ export function pressBlank(mesh: DrapeMesh, layer: Int8Array, blank: Blank, radi
       const recovery = Math.max(-.02, Math.min(.02, .12 * (Math.hypot(thread(0), thread(1)) - 1)));
       const s = (along[a]! + along[b]! + along[c]!) / 3;
       const fall = (depth[a]! + depth[b]! + depth[c]!) / 3;
-      const ease = fall * zone(s) * Math.min(.14, .32 / radius);
+      const ease = fallStretch * fall * zone(s) * Math.min(.14, .32 / radius);
 
       const inv = 1 / (1 + ease + (fall ? recovery : Math.max(0, recovery))) - 1;
       take.set([inv * tx * tx, inv * tx * ty, inv * ty * ty], i);

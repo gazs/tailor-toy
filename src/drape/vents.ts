@@ -20,14 +20,13 @@ function straightFold(points: readonly Point[], tack: number, hem: number) {
 // The underlap is continuous with the lower panel. Reuse the free outline
 // samples between tack and foot so dart mouths and every sewn index stay put.
 // Only the top runs diagonally up. The long edge follows the original skirt.
-function extend(panel: Panel, tack: number, foot: number, width: number) {
+function extend(panel: Panel, tack: number, foot: number, width: number, rise = width * 2 / 3) {
   const { label } = panel;
   const points = [...panel.points];
   const step = Math.sign(foot - tack);
   const count = Math.abs(foot - tack);
   const a = points[tack]!, b = points[foot]!;
   const dx = label === unmirrored(label) ? -width : width;
-  const rise = width * 2 / 3;
   const head = Math.max(1, Math.round(count * width / (dist(a, b) + 2 * width)));
   const tail = count - head;
   const top = { x: a.x + dx, y: a.y - rise };
@@ -49,7 +48,7 @@ function extend(panel: Panel, tack: number, foot: number, width: number) {
 
 // Work on the finished outline, where turnings have already been folded
 // away. Keep the tack as the last stitch so even a coarse mesh retains it.
-export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, shape?: { back: Point; front: Point; coverPiece?: string } | { spring: number }): SewingPlan {
+export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches: number, width: number, shape?: { back: Point; front: Point; coverPiece?: string; rise?: number } | { spring: number } | { hook: number }): SewingPlan {
   const feet = shape && 'back' in shape ? shape : undefined;
   const spring = shape && 'spring' in shape ? shape.spring * (plan.units === 'cm' ? CM_PER_IN : 1) : 0;
   const panels = [...plan.panels];
@@ -95,8 +94,14 @@ export function openVent(plan: SewingPlan, style: Exclude<Vent, 'none'>, inches:
     const index = panels.findIndex(p => p.label === s.a);
     const side = panels.findIndex(p => p.label === s.b);
     panels[index] = { ...panels[index]!, points: feet ? straightFold(a, cover, hem) : sprung(a, cover, hem, -spring), ventEdge: [cover, hem] };
+    if (style === 'centre' && shape && 'hook' in shape && shape.hook > 0) {
+      // Project the covering tail across centre with a square head.
+      // Keep the original centre seam and the opposite inlay intact.
+      const hook = extend(panels[index]!, cover, hem, shape.hook * (plan.units === 'cm' ? CM_PER_IN : 1), 0);
+      panels[index] = { ...panels[index]!, points: hook.points, ventHook: [hook.underlap[1], hook.underlap[2]] };
+    }
     const under = feet ? { ...panels[side]!, points: straightFold(b, start, foot) } : { ...panels[side]!, points: sprung(b, start, foot, spring) };
-    panels[side] = extend(under, start, foot, width * (plan.units === 'cm' ? CM_PER_IN : 1));
+    panels[side] = extend(under, start, foot, width * (plan.units === 'cm' ? CM_PER_IN : 1), feet?.rise);
     return {
       ...s, pairs: s.pairs.slice(0, tack + 1),
       lengthA: s.lengthA - freeA, lengthB: s.lengthB - freeB,

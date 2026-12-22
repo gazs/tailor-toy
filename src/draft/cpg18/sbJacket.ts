@@ -45,6 +45,7 @@
  * chest").
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
 import { frontScye, hemDir, jacketPitch } from './sbJacketSeams';
 export { hemDir } from './sbJacketSeams';
 import type { Point } from '../../geom/types';
@@ -225,13 +226,13 @@ export function frontButtons(p: SbJacketPoints): readonly Point[] {
 
 /**
  * The breast pocket welt, drawn at 19 and not mentioned: its mouth from 15.2in across
- * and 0.38in above the chest line, 3.9in long, falling 0.63in toward the front; ⅝in deep.
- * Every figure the plate's.
+ * and 0.38in above the chest line, 3.9in long, falling 0.63in toward the front; ⅝in deep on the plate.
+ * Keep its mouth and use the standard finished height.
  */
 export function breastWelt(p: SbJacketPoints): readonly Point[] {
   const back = at(p['A'].x + 14.85, p['1'].y + 0.38);
   const front = at(back.x + 3.85, back.y - 0.63);
-  return [back, front, down(front, 0.625), down(back, 0.625), back];
+  return [back, front, down(front, BREAST_WELT_HEIGHT), down(back, BREAST_WELT_HEIGHT), back];
 }
 
 // -- the table -------------------------------------------------------------------

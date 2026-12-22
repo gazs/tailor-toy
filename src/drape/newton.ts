@@ -60,6 +60,8 @@ export interface NewtonSetup extends DrapeSetup {
   readonly quick?: boolean;
   /** Local pleat number within each panel, zero outside a folded stack. */
   readonly pleatOf?: Uint8Array;
+  /** Turned trouser hems, ordered along each calf’s outward direction. */
+  readonly hemLayers?: { layer: Int8Array; radial: Float32Array };
   /** Inner front, its lapel, outer front, its lapel, from 1 to 4. Zero elsewhere. */
   readonly frontLayer?: Uint8Array;
   /** Negative stand, positive fall. Magnitude 2 near the nape of a centre-seamed collar, 1 elsewhere. Zero on the roll and elsewhere. */
@@ -1263,11 +1265,30 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   }
   let buckets: Int32Array, cellKey: Float64Array, nextVertex: Int32Array;
   const bucket = (id: number) => Math.imul(id, 0x9e3779b1) >>> (32 - bits);
+  // A step can push the return through the outer leg. Preserve their
+  // order across the fold, but leave edge-on contacts and opposing
+  // surfaces between the legs to the usual closest-side rule.
+  function reverseHem(v: number, a: number, b: number, c: number, nx: number, nz: number) {
+    const { layer, radial } = setup.hemLayers!;
+    const side = layer[v]!;
+    if (!side || side * (layer[a]! + layer[b]! + layer[c]!) >= 0) return false;
+    if (radial[2*v]! * radial[2*a]! + radial[2*v+1]! * radial[2*a+1]! < 0) return false;
+    return side * (radial[2*v]! * nx + radial[2*v+1]! * nz) < -0.35;
+  }
   let turned = false;
   function findContacts(P: Float64Array): void {
     contacts.length = 0;
     packedContacts = search?.(P, turned);
     if (packedContacts && assembly) {
+      if (setup.hemLayers) {
+        const hits = packedContacts;
+        for (let i = 0; i < hits.length; i += CONTACT_STRIDE) {
+          const t = 3 * hits[i+1]!;
+          if (reverseHem(hits[i]!, faces[t]!, faces[t+1]!, faces[t+2]!, hits[i+5]!, hits[i+7]!)) {
+            for (let j = i+5; j <= i+7; j++) hits[j] = -hits[j]!;
+          }
+        }
+      }
       packedContacts = assembly.stageContacts(packedContacts);
       if (turned) collarEdges?.(P, contacts);
       return;
@@ -1373,6 +1394,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
                 const order = layers[v]! - Math.max(layers[a]!, layers[b]!, layers[c]!);
                 if (order) side = Math.sign(order * nz);
               }
+              if (setup.hemLayers && reverseHem(v, a, b, c, side*nx/l, side*nz/l)) side = -side;
               if (!side) continue;
               // Within the same pleat the three layers are already ordered.
               // The larger safety gap for unrelated panels would prise them apart.

@@ -1,4 +1,4 @@
-import { greatcoatBelt } from '../draft/cpg/uniforms/backPleat';
+import { greatcoatBelt, isRafGreatcoat } from '../draft/cpg/uniforms/backPleat';
 import { unmirrored } from '../draft/sewingPlan';
 import { BUTTON_DIAMETER } from '../draft/mtoc/loungeJacket';
 import { CM_PER_IN } from '../units';
@@ -17,9 +17,9 @@ export type ButtonChoice = keyof typeof BUTTONS | 'auto' | 'none';
 
 export function defaultButtons(key: string, fabric: string): keyof typeof BUTTONS {
   if (key === 'muller-basic-shirt') return 'ivory';
-  if (key === 'mtoc2-no1-dress-jacket' || key === 'cpg-raf-greatcoat') return 'brass';
+  if (key === 'mtoc2-no1-dress-jacket' || isRafGreatcoat(key)) return 'brass';
   if (key === 'mtoc-evening-dress-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
-  if (key.includes('blazer')) return 'brass';
+  if (key.includes('blazer') || key === 'cpg-hunt-tail-coat') return 'brass';
   return fabric === 'flannel' || fabric === 'camel' ? 'brown' : 'black';
 }
 
@@ -90,9 +90,12 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   // Multi-row overcoats can undo one row while keeping the inside tied.
   const reflected = (a: number, b: number) => m.panelOf[a] === front && m.panelOf[b] === mirror &&
     Math.hypot(rest[2*a]! + rest[2*b]!, rest[2*a+1]! - rest[2*b+1]!) < 1e-4;
-  const linked = original === 2 && working.includes(0) && !working.includes(1) &&
-    reflected(pairs[0]![0], pairs[1]![1]) && reflected(pairs[1]![0], pairs[0]![1]);
-  if (linked) closed[1] = closed[0]!;
+  const jigger = original - 1;
+  const linked = original === 2 || g.key === 'cpg-hunt-tail-coat'
+    ? pairs.findIndex(([a, b], i) => working.includes(i) && !working.includes(jigger) &&
+        reflected(a, pairs[jigger]![1]) && reflected(pairs[jigger]![0], b))
+    : -1;
+  if (linked >= 0) closed[jigger] = closed[linked]!;
   const buttons = marks.map(({ x, y, mirrored }, index) => {
     const id = working[index]!;
     if (id < 0) return [mirrored ? mirror : front, mirrored ? -x : x, y] as const;
@@ -103,7 +106,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   });
   // Estimate the back buttons just inside the head of each tail seam.
   const backMarks: (readonly [number, number, number])[] = [];
-  if (g.key === 'mtoc-evening-dress-coat') for (const suffix of ['', ' mirrored']) {
+  if (g.key === 'mtoc-evening-dress-coat' || g.key === 'cpg-hunt-tail-coat') for (const suffix of ['', ' mirrored']) {
     const seam = m.seams.find(s => s.a === 'back' + suffix && s.b === 'skirt' + suffix);
     const v = seam?.pairs[0]?.[0];
     if (v !== undefined) backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.25 : -0.25), rest[2*v+1]!]);
@@ -120,7 +123,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     ? [[front, pocket.x, pocket.y], [mirror, -pocket.x, pocket.y]] : [];
   const sleeveMarks: (readonly [number, number, number])[] = [];
   // The panel jacket and No. 1 Dress both have buttonless cuffs.
-  const cuffButtons = g.key !== 'mtoc2-sb-panel-jacket' && g.key !== 'mtoc2-no1-dress-jacket';
+  const cuffButtons = g.key === 'mtoc2-sb-panel-jacket' || g.key === 'mtoc2-no1-dress-jacket'
+    ? 0 : g.key === 'cpg-hunt-tail-coat' ? 2 : 4;
   if (g.canvas && cuffButtons && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
     const panel = m.panels.indexOf(label);
     if (panel < 0) continue;
@@ -131,7 +135,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     // Measure from the hindarm end of the cuff. On a sloping cuff
     // the lowest vertex can be well below the cloth at the button row.
     const bottom = Math.min(...edge.map(v => rest[2 * v + 1]!));
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < cuffButtons; i++) {
       const y = bottom + 0.8 + i * 0.65;
       const near = edge.reduce<number | undefined>((best, v) => best === undefined || Math.abs(rest[2*v+1]! - y) < Math.abs(rest[2*best+1]! - y) ? v : best, undefined);
       const row = vertices.filter(v => Math.abs(rest[2*v+1]! - y) < 1);
@@ -186,7 +190,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     toggle(id: number) {
       const next = [...closed];
       next[id] = !closed[id];
-      if (linked && id === 0) next[1] = next[0]!;
+      if (linked >= 0 && id === linked) next[jigger] = next[id]!;
       return next.map(Number).join('');
     },
     ties: pairs.filter((_, i) => closed[i]),

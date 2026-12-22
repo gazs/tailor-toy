@@ -15,6 +15,42 @@ The solid edge starts at the front shoulder. The depth mark directly below it lo
 
 The frames in the plate folders are approximate. Keep the printed distances when the engraving differs. Check the Army collar length and the undimensioned lapel tips before cutting.
 
+### Diagram 45, hunting tail coat
+
+Match 53–14–43 to 56–14–59 at the breast line. The model closes
+53 and 56 as a wedge ending at 14 and combines the two layers of
+the join below 14 into one panel. Sew the remaining inch of the
+lapel to the skirt from 44 towards 45. The estimate for the collar
+seam up the peak is 1⅞″, leaving the last ⅛″ of the collar free.
+
+Allow ¼″ each side of 29 and exclude the flats from the sleeve.
+Continue 38 and 39 down the lines from 29. Estimate the lean at
+42 as 1″ towards centre front in 4½″ of rise. Match 34 to 37 and
+continue down the outer tail to 50. Leave the centre vent free
+below 4. The Burton photographs guide the brass buttons at the tail
+heads, two per cuff and three working front rows. Estimate 2½″ between rows
+and 4½″, 5″ and 5½″ across, working up from the lowest pair.
+Place the inside jigger opposite the bottom working button as a fitting
+choice. Open both together. Turn up the ½″ at 45 already deducted
+in the length to 59 so the skirt meets the lapel flush.
+
+Walk 44 to the dart without ease. Keep the surplus at the side seam
+(MTOC I p. 136) and start the skirt corner at its matching forepart
+corner during dressing. Estimate the Burton hook at 1″ across centre
+with a square tack at 4. The 1¼″ underlap remains separate below.
+
+#### Skirt reinforcement
+
+CPG p. 100 gives the cut. For the hunting tail coat and the dress
+coats use [Practical Tailoring, pp. 16–17 and 50–51](https://www.internationalschooloftailoring.com/_files/ugd/5a0d44_db2db0fea95b4716ab0e8e083bed4a4c.pdf#page=58).
+Represent the folded 2½″ linen stay as 1¼″ either side of the tail
+seam and estimate a 1″ strip across the back waist between the hip
+tacks. The simulation applies the local stay stiffness to these strips.
+Whife, *A First Course*, pp. 111–112, sections 5–7, describes turning
+in the dress skirt edge. Use a 1¼″ turning following the cutaway.
+MTOC I p. 139 describes shorter body-coat canvases. The main canvas
+ends with the forepart.
+
 ### Diagram 47, clerical frock coat
 
 Walk 53–54 on the slant (about 13° from vertical on p. 105). The neck
@@ -56,7 +92,18 @@ not model the waist turnings.
 
 ### Diagram 48, mess jacket
 
-Use half chest plus 3¼″ at 11 (p. 106). The integral lapel extends past 40.
+Use half chest plus 3¼″ from 1 to 11 (p. 106). On the 36″ example this
+is 21¼″ with no back offset. The back and sidebody share 30–27. Estimate the
+diagonal step into 28 at ¼″ across and 3⁄16″ down from the engraving.
+Close this step at the sleeve pitch. Below 30 the back rounds into 29
+and the sidebody hollows into 32. Walk 32–33 to the length of 29–31
+plus ½″, leaning about 5⁄16″ towards the back as drawn. This puts 33
+slightly below the engraved hem on the example.
+
+The model uses an estimated 1″ stand and a peak collar sewn up the
+rising lapel edge, leaving the last ⅛″ of the collar free.
+
+The integral lapel extends past 40.
 Its break runs from 43 to 44, about 1½″ above the waist and ½″ beyond centre
 front. End the front ¾″ inside 13 at 45. The lapel peak, the short flats at
 26 and the slant of the three show buttons are estimated from p. 107.

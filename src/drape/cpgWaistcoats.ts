@@ -159,7 +159,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
         const pockets = details && {
           style: 'welts' as const,
           hip: details.lowerWelt,
-          breast: details.upper.map(([a]) => a),
+          breast: details.upper.map(([a]) => a).reverse(),
         };
         if (dbDetails) {
           const buttons = dbDetails.buttons;

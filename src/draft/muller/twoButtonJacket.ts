@@ -57,6 +57,8 @@
  * `jacketPieces.ts#pocketAndDart`. `docs/mistakes.md` §39.
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
+import { CM_PER_IN } from '../../units';
 import { runLength } from '../../geom/arclen';
 import { flatten } from '../../geom/path';
 import type { Point } from '../../geom/types';
@@ -117,7 +119,7 @@ export const MULLER_TWO_BUTTON_EXAMPLE_MEASURES: MullerJacketMeasures = MULLER_J
 
 /** *"Draw the chest pocket 11 cm long, 2.8 cm wide and with a 3 cm slant."* All three stated flat. */
 export const CHEST_POCKET_LENGTH = 11;
-export const CHEST_POCKET_WIDTH = 2.8;
+export const CHEST_POCKET_WIDTH = BREAST_WELT_HEIGHT * CM_PER_IN;
 export const CHEST_POCKET_SLANT = 3;
 
 /** *"Draw the pocket flap 5.5 cm wide and 16 cm long."* Stated flat, both. */
@@ -321,14 +323,14 @@ export const MULLER_TWO_BUTTON_POINTS: readonly PointDef[] = variantDefs<
           part: 'front',
           book: '2.8 cm wide',
           reading:
-            'The top of the pocket at its centre-front end. **Squared up, not square to the slant**: fig. 1 draws both ends of the chest pocket plumb, so the shape is a parallelogram and not a rectangle.',
+            'The top of the pocket at its centre-front end. Use the standard 1″ (2.54 cm) height. **Squared up, not square to the slant**: fig. 1 draws both ends of the chest pocket plumb, so the shape is a parallelogram and not a rectangle.',
           resolve: (c) => up(c.p('chestPocketCF'), CHEST_POCKET_WIDTH),
         },
         {
           id: 'chestPocketBackTop',
           part: 'front',
           book: '2.8 cm wide',
-          reading: 'The top of the pocket at its armhole end, squared up the same 2.8.',
+          reading: 'The top of the pocket at its armhole end, squared up the same 2.54 cm.',
           resolve: (c) => up(c.p('chestPocketBack'), CHEST_POCKET_WIDTH),
         },
 

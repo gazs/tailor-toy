@@ -146,8 +146,15 @@ it.each(['mtoc-dinner-jacket', 'mtoc-db-dinner-jacket'])('%s faces both sides of
   }
 });
 
-it.each([0.5, 0.75, 'comparison'] as const)('cuts an uninterrupted shawl facing over the closed dart at %s spacing', spacing => {
-  const g = drapeGarment('mtoc-shawl-dinner-jacket');
+it.each([
+  ['mtoc-shawl-dinner-jacket', 0.5],
+  ['mtoc-shawl-dinner-jacket', 0.75],
+  ['mtoc-shawl-dinner-jacket', 'comparison'],
+  ['cpg-db-roll-collar-tuxedo', 0.5],
+  ['cpg-db-roll-collar-tuxedo', 0.75],
+] as const)('cuts an uninterrupted %s shawl facing over the closed dart at %s spacing', (key, spacing) => {
+  const g = drapeGarment(key);
+  expect(g.plan.shawlFacing).toBe(true);
   const m = buildMesh(g.plan, g.creases, spacing, g.folds, g.pleatFolds, g.fine);
   const { rollAngle, faced } = jacketLayers(m);
   const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);

@@ -97,6 +97,7 @@ export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'cpg-army-greatcoat': surface0,
   'cpg-raf-service-jacket': surface0,
   'cpg-raf-greatcoat': surface0,
+  'cpg-raf-greatcoat-sleeve': surface0,
   'cpg-block-overcoat': surface0,
   'cpg-db-chesterfield': surface0,
   'cpg-overcoat-sleeve': surface0,

@@ -50,3 +50,17 @@ it.each(['first-course-lounge-jacket', 'vincent-lounge-jacket', 'muller-basic-ja
   expect(moved.flat).toBe(flap.flat);
   expect(moved.positions[2]).toBeCloseTo(flap.positions[2]! + 1);
 });
+
+it('adds one raised breast flap on the left of Diagram 24', () => {
+  const g = drapeGarment('cpg-semi-fitting-hacking-jacket');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const coords = pocketCoordinates(m, Array.from(m.panelOf.keys()), m.panelOf.length);
+  const flat = Float32Array.from(coords, (v, i) => i % 3 === 2 ? 0 : i % 3 === 0 ? -v * coords[i + 2]! : v);
+  const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
+  const flap = cutFlaps(g.pockets!, false, m, layout.point, new Float32Array(flat.length))!(flat);
+  const chest = Array.from(new Set(flap.faces)).filter(i => flap.positions[3 * i + 1]! > g.waist!);
+  expect(chest.length).toBeGreaterThan(30);
+  expect(chest.every(i => flap.positions[3 * i]! < 0)).toBe(true);
+  expect(flap.positions[3 * chest[0]! + 2]).toBeCloseTo(0.045, 3);
+  expect(chest.some(i => flap.positions[3 * i + 2]! > 0.075)).toBe(true);
+});

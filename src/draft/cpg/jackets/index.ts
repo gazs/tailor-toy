@@ -54,6 +54,12 @@ function jacket(
       },
       { key: 'forearm', label: 'Forearm', hint: 'Inside sleeve length.' },
     );
+  if (n === 18)
+    input.push({
+      key: 'scyeExtension',
+      label: '12–13',
+      hint: '3″ as in Diagrams 14 and 20. Enter 2″ to follow the printed rule on p. 46.',
+    });
   if (direct)
     input.push(
       {
@@ -80,6 +86,7 @@ function jacket(
     note:
       'Working draft. ' +
       (direct ? 'Shoulders by direct measure. ' : 'Proportionate system. ') +
+      (n === 22 ? 'Cut one back on the fold through O and 5. ' : '') +
       'Check shaping and markings against the plate before cutting.',
     fields: input,
     exampleMeasures: {
@@ -89,6 +96,7 @@ function jacket(
       seat: chest + 2,
       naturalWaist,
       fullLength,
+      ...(n === 18 ? { scyeExtension: 3 } : {}),
       ...(direct ? { frontShoulder, overShoulder: 18.75 } : {}),
       ...(n === 26 ? { forearm: 18, cuff: 9 } : {}),
     },

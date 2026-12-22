@@ -1,3 +1,4 @@
+import { BREAST_WELT_HEIGHT } from '../pockets';
 import { along, onLineAtY, tapeMeetsLine, normalTo, rayMeetsLine } from '../bookGeometry';
 import { add, scale, dist, lerp, sub } from '../../geom/vec';
 import type { Point, Segment } from '../../geom/types';
@@ -13,8 +14,7 @@ type Style = 9 | 10 | 11 | 12;
 // Estimated from Diagram 9, in place of the printed 25½″.
 export const SB_FRONT_LENGTH = 24.375;
 
-function pocket(right: Point, length: number, rise: number): [Point, Point][] {
-  const weltHeight = 0.625;
+function pocket(right: Point, length: number, rise: number, weltHeight = 0.625): [Point, Point][] {
   const left = offset(right, -Math.sqrt(length ** 2 - rise ** 2), rise);
   const a = offset(left, 0, weltHeight),
     b = offset(right, 0, weltHeight);
@@ -29,7 +29,7 @@ function pocket(right: Point, length: number, rise: number): [Point, Point][] {
 export function sbWaistcoatDetails(ten: Point, centre: Point, cut: Point) {
   return {
     dartTip: offset(cut, 0.75, 6),
-    upper: pocket(offset(ten, -2.375, -2.625), 4.25, 0.75),
+    upper: pocket(offset(ten, -2.375, -2.625), 4.25, 0.75, BREAST_WELT_HEIGHT),
     lowerWelt: pocket(offset(centre, -2.375, 0.125), 4.75, 0.875),
   };
 }
@@ -45,7 +45,7 @@ export function dbWaistcoatDetails(ten: Point, cf: Point, cut: Point) {
   ] as const;
   return {
     dartTip: offset(cut, 0.125, 5.875),
-    upper: pocket(offset(ten, -3.5, -2.125), 4, 0.5),
+    upper: pocket(offset(ten, -3.5, -2.125), 4, 0.5, BREAST_WELT_HEIGHT),
     lowerWelt: pocket(offset(cf, -3.375, 1), 4.75, 0.375),
     buttons: rows.map(([x, y]) => offset(cf, -x, y)),
     eyes: rows.map(([x, y]) => offset(cf, x, y)),
@@ -749,12 +749,12 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
     );
     marks.push(...dart(cut, toe, pocketEnd, dist(measured, toe)));
   } else marks.push(...dart(cut, toe, offset(cut, 0.5, 6), dress ? 0.25 : 0.375));
-  function welt(a: Point, l: number) {
+  function welt(a: Point, l: number, height = 0.6) {
     const b = offset(a, -Math.sqrt(l * l - 0.75 ** 2), 0.75);
-    marks.push([a, b], [b, offset(b, 0, 0.6)], [a, offset(a, 0, 0.6)], [offset(a, 0, 0.6), offset(b, 0, 0.6)]);
+    marks.push([a, b], [b, offset(b, 0, height)], [a, offset(a, 0, height)], [offset(a, 0, height), offset(b, 0, height)]);
   }
   welt(pocketEnd, 4.75);
-  if (!dress) welt(offset(ten, -2.5, -2.5), 4.25);
+  if (!dress) welt(offset(ten, -2.5, -2.5), 4.25, BREAST_WELT_HEIGHT);
   const backPiece = piece(
     'back',
     o,

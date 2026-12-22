@@ -39,6 +39,7 @@
  * the back neck point at `NP` is the one point above the top line.
  */
 
+import { BREAST_WELT_HEIGHT } from '../pockets';
 import type { Point } from '../../geom/types';
 import { resolvePoints, type PointDef as GenericPointDef } from '../engine';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
@@ -257,7 +258,7 @@ const HIP_POCKET_FRONT_DEPTH = 19.47;
  */
 const CHEST_WELT_BACK = at(14.15, -8.65);
 const CHEST_WELT_FRONT = at(18.61, -9.18);
-const CHEST_WELT_DEPTH = 0.7;
+const CHEST_WELT_DEPTH = BREAST_WELT_HEIGHT;
 
 /**
  * The buttons the plate draws, as circles: 0.75in, 30 ligne. This page draws no diameter;
@@ -759,7 +760,7 @@ export const REEFER_POINTS: readonly PointDef[] = [
     part: 'pockets',
     book: '[the drawn welt]',
     reading:
-      'The **chest pocket\'s** back top corner. This one the page draws as a finished welt rather than as a mouth — a sloping rectangle 4½in long and 0.70 deep. Off the plate.',
+      'The **chest pocket\'s** back top corner. This one the page draws as a finished welt rather than as a mouth — a sloping rectangle 4½in long and 0.70 deep on the plate. Use the standard 1″ height.',
     resolve: () => at(CHEST_WELT_BACK.x, CHEST_WELT_BACK.y),
   },
   {

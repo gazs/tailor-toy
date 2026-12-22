@@ -9,8 +9,8 @@ import { pocketCoordinates, type CoatPockets } from './pockets';
 const step = 0.36; // inches
 
 /** Cut the actual rounded outline, retaining the mouth as a row of stitches. */
-function cut(hip: CoatPockets['hip'], unit: number) {
-  const ring = hip.map(([p]) => scale(p, 1 / unit));
+function cut(points: readonly Point[], unit: number) {
+  const ring = points.map(p => scale(p, 1 / unit));
   const outline = ring.flatMap((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
     const count = Math.ceil(dist(a, b) / step);
@@ -91,57 +91,58 @@ export function cutFlaps(
 ) {
   const unit = metric ? CM_PER_IN : 1;
   if (pockets.style !== 'flap') return;
-  const { vertices, triangles, vertexOf } = cut(pockets.hip, unit);
-  const n = vertices.length;
   const coords = pocketCoordinates(mesh, Array.from(mesh.panelOf.keys()), mesh.panelOf.length);
-  const left = support(mesh, coords, 1, vertices),
-    right = support(mesh, coords, -1, vertices);
-  if (!left || !right) return;
-  const anchors = [...left, ...right];
-  const [back, frontEnd] = pockets.hip[0]!;
-  const sewn = vertices.map((p) => distanceToSegment(scale(p, unit), back, frontEnd) < 1e-5);
-  const faces = Uint32Array.from([
-    ...triangles.flatMap(([a, b, c]) => [a, c, b]),
-    ...triangles.flatMap(([a, b, c]) => [a + n, b + n, c + n]),
-  ]);
-  const rim: number[] = [];
-  const size = 2 * (n + vertexOf.length);
-  const flat = new Float32Array(2 * size),
-    colour = new Float32Array(3 * size);
+  const hip: readonly Point[] = pockets.hip.map(([p]) => p);
+  const hipCut = cut(hip, unit);
+  const pieces = [
+    { ...hipCut, ring: hip, mirror: false },
+    { ...hipCut, ring: hip, mirror: true },
+  ];
+  if (pockets.breastFlap)
+    pieces.push({ ...cut(pockets.breastFlap, unit), ring: pockets.breastFlap, mirror: false });
+
+  const anchors: NonNullable<ReturnType<typeof support>> = [];
+  const sewn: boolean[] = [], trianglesOut: number[] = [], rim: number[] = [], edge: number[] = [];
+  const n = pieces.reduce((count, piece) => count + piece.vertices.length, 0);
+  const size = n + pieces.reduce((count, piece) => count + piece.vertexOf.length, 0);
+  const flat = new Float32Array(2 * size), colour = new Float32Array(3 * size);
   const front = mesh.panels.includes('forepart') ? 'forepart' : 'front';
-  for (const half of [0, 1]) {
-    const panel = mesh.panels.indexOf(front + (half ? ' mirrored' : ''));
+  const links: { a: number; b: number; length: number; wa: number; wb: number }[] = [];
+  for (const { vertices, triangles, vertexOf, ring, mirror } of pieces) {
+    const off = anchors.length;
+    const samples = support(mesh, coords, mirror ? -1 : 1, vertices);
+    if (!samples) return;
+    anchors.push(...samples);
+    const panel = mesh.panels.indexOf(front + (mirror ? ' mirrored' : ''));
     const swatch = mesh.panelOf.indexOf(panel);
-    vertices.forEach(({ x, y }, i) => {
-      const j = i + half * n;
-      flat.set(onCloth(panel, { x: half ? -x : x, y }), 2 * j);
+    for (const [a, b, c] of triangles) trianglesOut.push(a + off, (mirror ? b : c) + off, (mirror ? c : b) + off);
+    vertices.forEach((p, i) => {
+      const j = i + off;
+      sewn.push(distanceToSegment(scale(p, unit), ring[0]!, ring[1]!) < 1e-5);
+      flat.set(onCloth(panel, { x: mirror ? -p.x : p.x, y: p.y }), 2 * j);
       colour.set(colours.subarray(3 * swatch, 3 * swatch + 3), 3 * j);
     });
+    const start = n + edge.length;
     vertexOf.forEach((v, i) => {
-      const a = v + half * n,
-        b = vertexOf[(i + 1) % vertexOf.length]! + half * n;
-      const c = 2 * n + half * vertexOf.length + i,
-        d = c - i + ((i + 1) % vertexOf.length);
+      const a = v + off, b = vertexOf[(i + 1) % vertexOf.length]! + off;
+      const c = start + i, d = start + ((i + 1) % vertexOf.length);
+      edge.push(a);
       flat.set(flat.subarray(2 * a, 2 * a + 2), 2 * c);
       for (let k = 0; k < 3; k++) colour[3 * c + k] = colour[3 * a + k]! * 0.45;
       rim.push(a, b, c, c, b, d);
     });
+    // Brace each flap independently. Only its mouth is pinned.
+    for (let a = off; a < anchors.length; a++)
+      for (let b = a + 1; b < anchors.length; b++) {
+        const length = dist(vertices[a - off]!, vertices[b - off]!);
+        if (length > 1.1 || (sewn[a] && sewn[b])) continue;
+        const strength = length < 0.55 ? 0.38 : 0.09;
+        links.push({ a: 3 * a, b: 3 * b, length, wa: sewn[a] ? 0 : strength, wb: sewn[b] ? 0 : strength });
+      }
   }
-  const extraFaces = Uint32Array.from(rim);
+  const faces = Uint32Array.from(trianglesOut), extraFaces = Uint32Array.from(rim);
   const insideOut = new Uint8Array(size).fill(1);
-  // Short stretch constraints and longer braces resist buckling. Only
-  // the mouth is pinned. The underside may lift clear of a hollow.
-  const links: { a: number; b: number; length: number; wa: number; wb: number }[] = [];
-  for (let a = 0; a < n; a++)
-    for (let b = a + 1; b < n; b++) {
-      const length = dist(vertices[a]!, vertices[b]!);
-      if (length > 1.1 || (sewn[a] && sewn[b])) continue;
-      const strength = length < 0.55 ? 0.38 : 0.09;
-      for (const off of [0, n])
-        links.push({ a: 3 * (a + off), b: 3 * (b + off), length, wa: sewn[a] ? 0 : strength, wb: sewn[b] ? 0 : strength });
-    }
-  const base = new Float32Array(6 * n),
-    normal = new Float32Array(6 * n);
+  const base = new Float32Array(3 * n), normal = new Float32Array(3 * n);
   return (shell: Float32Array): Surface => {
     const positions = new Float32Array(3 * size);
     anchors.forEach(({ a, b, c, u, v }, i) => {
@@ -153,7 +154,7 @@ export function cutFlaps(
       const len = Math.hypot(normal[i]!, normal[i + 1]!, normal[i + 2]!) || 1;
       for (let j = i; j < i + 3; j++) {
         normal[j] = normal[j]! / len;
-        positions[j] = base[j]! + normal[j]! * (sewn[(i / 3) % n] ? 0.045 : 0.095);
+        positions[j] = base[j]! + normal[j]! * (sewn[i / 3] ? 0.045 : 0.095);
       }
     }
     for (let pass = 0; pass < 4; pass++) {
@@ -169,15 +170,15 @@ export function cutFlaps(
         }
       }
       for (let i = 0; i < base.length; i += 3) {
-        if (sewn[(i / 3) % n]) continue;
+        if (sewn[i / 3]) continue;
         let gap = 0;
         for (let j = i; j < i + 3; j++) gap += (positions[j]! - base[j]!) * normal[j]!;
         if (gap < 0.075) for (let j = i; j < i + 3; j++) positions[j] = positions[j]! + (0.075 - gap) * normal[j]!;
       }
     }
-    for (let i = 0; i < 2 * vertexOf.length; i++) {
-      const v = vertexOf[i % vertexOf.length]! + (i < vertexOf.length ? 0 : n);
-      for (let k = 0; k < 3; k++) positions[3 * (2 * n + i) + k] = positions[3 * v + k]! - 0.055 * normal[3 * v + k]!;
+    for (let i = 0; i < edge.length; i++) {
+      const v = edge[i]!;
+      for (let k = 0; k < 3; k++) positions[3 * (n + i) + k] = positions[3 * v + k]! - 0.055 * normal[3 * v + k]!;
     }
     return { positions, faces, extraFaces, colours: colour, flat, insideOut };
   };

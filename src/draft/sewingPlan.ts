@@ -93,6 +93,8 @@ export const UNIFORM_EASE = true;
  * is one of these points exactly — which is what lets a seam name a span of them.
  */
 export interface Panel {
+  /** End of the horizontal hook and its matching corner at the hem. */
+  readonly ventHook?: readonly [number, number];
   /** Free edge of the covering back, from tack to hem. */
   readonly ventEdge?: readonly [number, number];
   /** Corners of a grown-on vent underlap, in outline order from the tack to the hem. */

@@ -1,7 +1,7 @@
 // Example cuts with temporary braces and approximate sleeve pitch.
 // These use the same construction as the before/after fitting photographs.
 import { draftFcSleeve } from '../draft/firstCourse/sleeve';
-import { flapRun } from '../draft/pockets';
+import { BREAST_WELT_HEIGHT, flapRun } from '../draft/pockets';
 import { FC_JACKET_EXAMPLE_MEASURES, JACKET_SEAM_ALLOWANCE } from '../draft/jacketMeasures';
 import { VENT_WIDTH } from '../draft/mtoc/overcoatAnnotations';
 import { openVent } from './vents';
@@ -594,15 +594,16 @@ export function provisionalEntries(
         // the slant and ⅞-inch depth from the plate on p. 49.
         const lower = p['32'].y + FRONT_DART_TOP_ABOVE_32;
         const centre = lerp(p['32'], p['16'], (lower - p['32'].y) / (p['16'].y - p['32'].y));
-        const welt = (rise: number, length: number) => {
-          const y = lower + rise;
-          const top = (x: number) => ({ x, y: y + 0.875 - (x - centre.x) / 6 });
+        const welt = (rise: number, length: number, depth = 0.875) => {
+          // Keep the openings 4½″ apart when the breast welt is taller.
+          const y = lower + 0.875 + rise;
+          const top = (x: number) => ({ x, y: y - (x - centre.x) / 6 });
           const x = p['29'].x - 3.25;
           return flapRun({ front: top(x), back: top(x - length / Math.hypot(1, 1/6)) },
-            { depth: 0.875, backKick: 0, frontRound: 0, sides: 'plumb' });
+            { depth, backKick: 0, frontRound: 0, sides: 'plumb' });
         };
         return { plan, waist: cf.y, buttonMarks,
-          pockets: { style: 'welts', hip: welt(0, 5.25), breast: welt(4.5, 4.25).map(([a]) => a) } };
+          pockets: { style: 'welts', hip: welt(0, 5.25), breast: welt(4.5, 4.25, BREAST_WELT_HEIGHT).map(([a]) => a) } };
       }
       const canvas = canvasFor(plan);
       if (key === 'mtoc2-no1-dress-jacket') {

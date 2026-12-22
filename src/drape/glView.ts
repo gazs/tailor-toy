@@ -24,6 +24,7 @@ export interface Camera {
 
 export interface Surface {
   readonly sockTop?: number;
+  readonly belt?: Surface | undefined;
   readonly buckles?: Surface | undefined;
   /** Per-vertex specular gloss, zero for matte surfaces. */
   readonly gloss?: Float32Array;
@@ -345,6 +346,10 @@ vec3 studioLight(vec3 base, vec3 n) {
     + vec3(0.58,0.56,0.54) * back * back;
   vec3 linear = pow(max(base,vec3(0)),vec3(2.2)) * irradiance;
   if (nap > 0.0 && vTailoring < 0.5) {
+    // Broad reflections from the fabric surface keep folds visible even
+    // when the dye absorbs most of the diffuse light.
+    float dark = 1.0 - smoothstep(0.15, 0.45, dot(base, vec3(0.2126, 0.7152, 0.0722)));
+    linear += dark * (0.003 + 0.028 * soft * soft + 0.014 * fill * fill * fill);
     float grazing = pow(1.0 - clamp(dot(n,view),0.0,1.0), 3.0);
     vec3 h = normalize(keyDirection + view);
     float along = dot(h,warp), across = dot(h,weft);

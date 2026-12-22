@@ -2,6 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { createNewtonDrape, dihedral } from '../../src/drape/newton';
 
 describe('newton drape', () => {
+  it.each(['typescript', 'wasm'] as const)('restores a crossed hem return inside its leg (%s)', async factorBackend => {
+    // Two parallel patches. The smaller return has crossed 1mm outside.
+    const start = Float32Array.of(.1, 0, 0, .1, .04, 0, .1, 0, .04,
+      .101, .01, .01, .101, .02, .01, .101, .01, .02);
+    const drape = createNewtonDrape({
+      factorBackend, start,
+      rest: Float64Array.of(0, 0, .04, 0, 0, .04, 0, 0, .01, 0, 0, .01),
+      faces: Uint32Array.of(0, 1, 2, 3, 4, 5), panelOf: new Uint16Array(6),
+      stitches: [], pins: [], creaseEdges: [], distance: () => 1,
+      hemLayers: {
+        layer: Int8Array.of(1, 1, 1, -1, -1, -1),
+        radial: Float32Array.of(1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0),
+      },
+    }, { density: .3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
+    { sew: .2, release: .4 }, .2);
+    try {
+      drape.step();
+      const p = await drape.positions();
+      expect(p[9]!).toBeLessThan(.5 * p[0]! + .25 * (p[3]! + p[6]!));
+    } finally {
+      drape.destroy();
+    }
+  });
+
   it('resists opening the stand without anchoring it or prising a narrower collar apart', async () => {
     async function spread(width: number) {
       const start = Float32Array.of(.1, 0, 0, .1, .01, 0, .1, 0, .01,

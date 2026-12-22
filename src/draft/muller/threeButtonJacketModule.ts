@@ -76,7 +76,7 @@ export const MULLER_THREE_BUTTON_JACKET_MODULE: DraftModule<MullerJacketMeasures
     { label: 'the cut-away’s foot, in from the centre front along the hem (approx. 8)', drafted: (m) => span(m, 'cfHem', 'hemFront'), plate: 8 },
     { label: 'the cut-away behind the centre front at the hip line (approx. 1)', drafted: (m) => mullerThreeButtonCutawayAtHip(m), plate: 1.15 },
     { label: 'the chest welt, along its own slant (11)', drafted: (m) => span(m, 'chestPocketCF', 'chestPocketBack'), plate: 11 },
-    { label: 'the chest welt, squared up (2.8)', drafted: (m) => at(m, 'chestPocketCFTop').y - at(m, 'chestPocketCF').y, plate: 2.8 },
+    { label: 'the chest welt, squared up (1″ standard)', drafted: (m) => at(m, 'chestPocketCFTop').y - at(m, 'chestPocketCF').y, plate: 2.8 },
     { label: 'the pocket flap, along the entry (16)', drafted: (m) => span(m, 'flapDartEnd', 'flapOuter'), plate: 16 },
     { label: 'the pocket flap, square to the entry (5.5)', drafted: (m) => span(m, 'flapDartEnd', 'flapDartBottom'), plate: 5.5 },
     { label: 'the lapel break, foot to top', drafted: (m) => span(m, 'lapelBreakFoot', 'lapelBreakTop'), plate: 35.19 },

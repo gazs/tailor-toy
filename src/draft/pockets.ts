@@ -39,6 +39,9 @@
 import { along } from './bookGeometry';
 import type { Point } from '../geom/types';
 
+/** Finished vertical height in inches, shared by jacket and waistcoat breast welts. */
+export const BREAST_WELT_HEIGHT = 1;
+
 /** A mouth as its two ends. `front` is the end toward the centre front. */
 export interface PocketMouth {
   readonly back: Point;

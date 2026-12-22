@@ -117,7 +117,11 @@ function banded(e: Entry, plus: boolean, h: SewingHelpers): DrapeEntry {
         { width: 1.5, length: m.waist / 2, pleats: mouths.map((q) => ({ from: q.fly, to: q.side })), lay },
       );
       const ridge = lay === 'forward' ? mouths[0]!.side : mouths[0]!.fly;
-      const end = plus ? { x: p(8).x, y: p(8).y - 3 } : p(6);
+      // Point 8 is halfway down the inside leg. Stop the press an inch
+      // above the actual turn, using the knee without the ½″ making-up allowance.
+      const knee = 'forkToSmall' in m ? m.forkToSmall - 0.5 : 0;
+      const fall = 4;
+      const end = plus ? { x: p(8).x, y: 1 - knee - fall } : p(6);
       const creases = {
         ...h.pressed('topside', [{ x: ridge.x, y: ridge.y - 4.5 }, end]),
         ...h.pressed('underside', [p(plus ? 7 : 5), end]),
@@ -130,10 +134,10 @@ function banded(e: Entry, plus: boolean, h: SewingHelpers): DrapeEntry {
         const tab = {
           start: { x: 0, y: 0 },
           segments: strap.segments
-            .slice(2, 7)
+            .slice(2, 8)
             .map((s) => line({ x: s.to.y - throat.y, y: (s.to.x - throat.x) * 0.75 })),
         };
-        plan = { ...sewGarter(legs, tab, m.small), fallBelowKnee: 4 };
+        plan = { ...sewGarter(legs, tab, m.small), fallBelowKnee: fall };
       }
       return { plan, waist: p(1).y + 0.75, pleatFolds: h.pleatFolds(mouths, lay), creases };
     },

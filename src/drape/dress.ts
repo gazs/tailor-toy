@@ -526,6 +526,7 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
   const mean = (vs: readonly number[]): number => vs.reduce((sum, v) => sum + u(v), 0) / vs.length;
 
   const darts = gorgeDarts(mesh);
+  const wholeBack = mesh.panels.includes('back') && !mesh.panels.includes('back mirrored');
   const lapLifts: Float64Array[] = [];
   const blouse = mesh.panels.includes('topsleeve') && mesh.panels.includes('waistband') && mesh.panels.includes('cuff');
 
@@ -579,7 +580,7 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
         continue;
       }
       // The centre line: what the panel's mirror join or buttons hold to the other side.
-      const pairs = mesh.seams.filter((q) => q.a === base && q.b === `${base} mirrored`).flatMap((q) => q.pairs);
+      const pairs = mesh.seams.filter((q) => q.join !== 'ventTack' && q.a === base && q.b === `${base} mirrored`).flatMap((q) => q.pairs);
       const line = pairs.map(([p]) => p);
       const side = mesh.seams.filter((q) => q.join === 'sideSeam' && (q.a === base || q.b === base)).flatMap((q) => q.pairs.map(([p, r]) => (q.a === base ? p : r)));
       // On the backless dress waistcoat the upper back is just the neck
@@ -639,11 +640,47 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
         // the waist stitches draw it in. The stand-off is estimated.
         const ease = TORSO_EASE + extra + 0.6;
         const ring = ellipseArc(a + ease, b + ease);
+        // A revers continuing down the skirt turns a corner at the waist.
+        // Start that corner against its own forepart, or the underlap can
+        // get caught between the two pieces as the buttons draw together.
+        const extension = mesh.seams.find(s => {
+          if (s.join !== 'waistSeam' || s.a !== 'forepart' || s.b !== base) return false;
+          const [first] = s.pairs[0]!, [last] = s.pairs.at(-1)!;
+          return Math.abs(u(first) - u(last)) < 1e-5 && w(first) > w(last);
+        });
+        const corner = extension?.pairs[0];
+        const button = mesh.seams.find(s => s.join === 'fastening' && s.a === 'forepart')?.pairs[0];
+        const cf = button && (u(button[0]) + u(button[1])) / 2;
+        const radius = TORSO_EASE + extra + (left ? 0.125 : 0.25);
+        const frontRing = corner && ellipseArc(a + radius, b + radius);
         for (let v = 0; v < n; v++) {
           if (mesh.panelOf[v] !== pi) continue;
           const dx = u(v) - u(head), dy = w(v) - w(head);
-          const [x, z] = ring(u(top) + dx * cos - dy * sin);
-          start.set([left ? -x : x, w(top) + lift + dx * sin + dy * cos, c.z - z], 3 * v);
+          let [x, z] = ring(u(top) + dx * cos - dy * sin);
+          let y = w(top) + dx * sin + dy * cos;
+          if (corner && frontRing && cf !== undefined) {
+            const [body, skirt] = corner;
+            const across = u(skirt) - u(v);
+            const blend = 1 - smooth(2, 12, across);
+            const [fx, fz] = frontRing(cf - u(body) + across);
+            x += blend * (fx - x);
+            z += blend * (-fz - z);
+            y += blend * (w(body) + w(v) - w(skirt) - y);
+          }
+          start.set([left ? -x : x, y + lift, c.z - z], 3 * v);
+        }
+        continue;
+      }
+      // A whole back spans both sides. Its signed grain coordinates
+      // measure arc length directly from centre, with no stitch row.
+      if (base === 'back' && wholeBack && side.length) {
+        const ring = ellipseArc(a + TORSO_EASE + extra, b + TORSO_EASE + extra);
+        for (let v = 0; v < n; v++) {
+          if (mesh.panelOf[v] !== pi) continue;
+          const across = mesh.rest[2 * v]!;
+          const [x, z] = ring(across);
+          start.set([x, w(v) + lift, c.z - z], 3 * v);
+          if (Math.abs(across) < 0.25) pins.push(v);
         }
         continue;
       }
@@ -735,6 +772,23 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
         const depth = (lapLift?.[v] ?? 0) * (left ? -0.5 : 0.5);
         start.set([(left ? -x : x) * (1 + offset), w(v) + lift, c.z + (front ? z : -z) * (1 + offset) + depth], 3 * v);
         if (pinned.has(v)) pins.push(v);
+      }
+    }
+    // Ease the blazer lapel toward the closed dart before pinching the
+    // lips together. Moving just the mouth stretches its first triangle.
+    if (wholeBack) for (const dart of darts) {
+      const [a, b] = dart.pairs[0]!;
+      const x = (u(a) + u(b)) / 2, y = (w(a) + w(b)) / 2;
+      const [tip] = dart.pairs.at(-1)!;
+      const radius = Math.hypot(u(tip) - x, w(tip) - y);
+      for (let v = 0; v < n; v++) {
+        if (mesh.panelOf[v] !== mesh.panelOf[a] || v === a || v === b) continue;
+        const dx = u(v) - x, dy = w(v) - y;
+        const weight = 1 - Math.hypot(dx, dy) / radius;
+        if (weight <= 0) continue;
+        const side = Math.sign(dx * (u(a) - x) + dy * (w(a) - y));
+        for (let k = 0; k < 3; k++)
+          start[3*v+k]! += side * weight * (start[3*b+k]! - start[3*a+k]!) / 2;
       }
     }
     // Sew the V first. The two legs stay distinct in the cut cloth, but

@@ -357,3 +357,22 @@ it('works length out of both lounge chest pieces without shortening the lapel or
   expect(peak.get('forepart')).toBeGreaterThan(0.01);
   expect(peak.get('forepart')).toBeCloseTo(peak.get('forepart mirrored')!, 3);
 });
+
+it.each(['cpg-hunt-tail-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'])(
+  'stays both tail seams and turns the skirt edges of %s', key => {
+    const g = drapeGarment(key);
+    const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+    const { linen, margin } = hemBands(mesh, key);
+    for (const suffix of ['', ' mirrored']) {
+      const seam = mesh.seams.find(s => s.a === 'back' + suffix && s.b === 'skirt' + suffix)!;
+      for (const [a, b] of seam.pairs) {
+        expect(linen!.margin[a]).toBeGreaterThan(0);
+        expect(linen!.margin[b]).toBeGreaterThan(0);
+      }
+      const waist = mesh.seams.filter(s => s.b === 'skirt' + suffix && s.join === 'waistSeam');
+      const front = waist.at(-1)!.pairs.at(-1)![1];
+      expect(margin[front]).toBeCloseTo(1.25);
+      expect(linen!.margin[front]).toBeLessThan(0);
+    }
+  },
+);

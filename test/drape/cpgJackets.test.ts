@@ -1,3 +1,4 @@
+import { sportsBelt } from '../../src/drape/sportsBelt';
 import { it, expect } from 'vitest';
 import { dress, turnFolds } from '../../src/drape/dress';
 import { buildMesh } from '../../src/drape/mesh';
@@ -52,7 +53,7 @@ it.each(['db-jacket', 'db-tuxedo', 'db-roll-collar-tuxedo'])(
     const [[a, b], [c, d]] = ties as [(typeof ties)[number], (typeof ties)[number]];
     expect(a.x).toBeCloseTo(-d.x);
     expect(c.x).toBeCloseTo(-b.x);
-    expect(Math.abs(a.x - c.x)).toBeCloseTo(6);
+    expect(Math.abs(a.x - c.x)).toBeCloseTo(key === 'db-tuxedo' ? 6.75 : 6);
   },
 );
 
@@ -160,7 +161,12 @@ it('turns the blouse collar down at 3 and carries the patch and scalloped flap o
 it('buttons Diagram 25 high without a lapel and carries both flapped patches and belt', () => {
   const g = drapeGarment('cpg-casual-sports-jacket');
   expect(g.folds.forepart).toBeUndefined();
-  expect(g.folds.collar).toBeDefined();
+  const roll = g.folds.collar![0]!;
+  const mid = roll[Math.floor(roll.length / 2)]!;
+  expect(mid.y).toBeLessThan((roll[0]!.y + roll.at(-1)!.y) / 2 - 0.1);
+  const seams = g.plan.seams.filter(s => s.a === 'collar' && s.join === 'collar');
+  expect(seams.map(s => s.b)).toEqual(['back', 'forepart']);
+  for (const seam of seams) expect(seam.lengthA).toBeCloseTo(seam.lengthB, 6);
   expect(g.plan.ties.find((t) => t.a === 'forepart')!.at).toHaveLength(3);
   expect(g.pockets?.breastFlap?.slice(0, 2)).toEqual(g.pockets!.breast!.slice(0, 2));
   expect(g.pockets?.patchFlap?.slice(0, 2)).toEqual(g.pockets!.hip[0]);
@@ -168,6 +174,51 @@ it('buttons Diagram 25 high without a lapel and carries both flapped patches and
   const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
   const { start } = dress(g.family, mesh, g.form, g.waist);
   turnFolds(mesh, g.form, start);
+  const source = Array.from(mesh.panelOf, (_, i) => i);
+  const { strap, hardware } = sportsBelt(mesh, Float32Array.from(start), source,
+    g.pockets!.belt!, g.pockets!.buckle!, [1,1,1], 0.025)!;
+  for (const surface of [strap, hardware]) {
+    expect(surface.positions.every(Number.isFinite)).toBe(true);
+    expect(Math.max(...surface.faces)).toBeLessThan(surface.positions.length / 3);
+  }
+  const z = strap.positions.filter((_, i) => i % 3 === 2);
+  expect(Math.min(...z)).toBeLessThan(0);
+  expect(Math.max(...z)).toBeGreaterThan(0);
+  expect(hardware.positions.filter((_, i) => i % 3 === 2).every(d => d > 0)).toBe(true);
   expect(start.every(Number.isFinite)).toBe(true);
   expect(new Set(mesh.faces).size).toBe(mesh.rest.length / 2);
+});
+
+it('sews the Diagram 18 gorge cut and mirrors only the high show button', () => {
+  const { plan, buttonMarks, pockets, waist } = drapeGarment('cpg-db-jacket');
+  expect(plan.panels.find(p => p.label === 'forepart')!.darts).toHaveLength(3);
+  expect(pockets?.breast).toHaveLength(4);
+  expect(buttonMarks).toHaveLength(6);
+  const holes = buttonMarks!.filter(b => b.buttonhole);
+  expect(holes.map(b => b.y - waist!)).toEqual([0.625, -4.875]);
+  const top = buttonMarks!.filter(b => b.y > waist! + 1);
+  expect(top).toHaveLength(2);
+  expect(top.filter(b => b.mirrored)).toHaveLength(1);
+  expect(top[0]!.x).toBeLessThan(buttonMarks![1]!.x);
+});
+
+it('walks the dinner collar around both sides of the gorge dart without ease', () => {
+  const { plan, pockets } = drapeGarment('cpg-sb-dinner-jacket');
+  expect(pockets?.breast).toHaveLength(4);
+  const runs = plan.seams.filter(s => s.a === 'collar' && s.b === 'forepart');
+  expect(runs.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge']);
+  for (const run of runs) expect(run.lengthA).toBeCloseTo(run.lengthB, 6);
+});
+
+it('sews the Diagram 20 lapel dart and fastens only the lower row', () => {
+  const { plan, buttonMarks, pockets, waist } = drapeGarment('cpg-db-tuxedo');
+  expect(plan.panels.find(p => p.label === 'forepart')!.darts).toHaveLength(3);
+  expect(pockets?.breast).toHaveLength(4);
+  expect(pockets?.style).toBe('jets');
+  expect(buttonMarks).toHaveLength(4);
+  expect(buttonMarks!.filter(b => b.buttonhole).map(b => b.y - waist!)).toEqual([-0.75]);
+  const show = buttonMarks!.filter(b => b.y > waist!);
+  expect(show.map(b => b.y - waist!)).toEqual([4.25, 4.25]);
+  expect(show.filter(b => b.mirrored)).toHaveLength(1);
+  expect(show[0]!.x).toBeLessThan(buttonMarks![1]!.x);
 });

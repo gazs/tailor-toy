@@ -245,9 +245,7 @@ export function measureTool(canvas: HTMLCanvasElement, enabled: HTMLInputElement
     line = gap ? [] : points.map(screen);
     const labels = current.marks.map(m => m.name).filter(Boolean);
     const value = gap ? 'Gap · add a point near the edge' : current.spans.length ? len(length) : '';
-    const hint = !current.marks.length ? 'Pick points or drag. Shift-drag to orbit.'
-      : current.placing ? current.marks.length === 1 ? 'Pick the next point' : 'Tap last point to finish' : '';
-    readout.textContent = [value,labels.join(' → '),hint].filter(Boolean).join(' · ');
+    readout.textContent = [value,labels.join(' → ')].filter(Boolean).join(' · ');
     let out = route.placing && !drag ? targets.filter(t => t.key).map(t =>
       `<path data-snap="${t.name}" transform="translate(${t.screen.join(' ')})" d="M0 -4 4 0 0 4 -4 0Z" fill="#16594f" stroke="white" opacity=".85"/>`).join('') : '';
     if (!gap) out += renderTape(points,screen,metric,hidden);

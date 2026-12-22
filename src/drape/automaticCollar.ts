@@ -133,8 +133,8 @@ export function collarPattern(mesh: DrapeMesh, layer: Int8Array, top: Facing & {
       if (locked.has(next)) break;
     }
     const roll = [...new Set(mesh.foldEdges.filter(([a]) => panelOf[a] === panel).flat())];
-    const neck = mesh.seams.find(s => s.join === 'collar' && s.b === (side ? 'back mirrored' : 'back') &&
-      (s.a === panels[panel] || unmirrored(s.a) === 'collar stand'));
+    const neck = mesh.seams.find(s => s.join === 'collar' && unmirrored(s.b) === 'back' &&
+      (s.a === panels[panel] || s.a === (side ? 'collar stand mirrored' : 'collar stand')));
     if (hem.length < 3 || roll.length < 2 || !neck?.pairs.length) return;
     if (seam.includes(roll.at(-1)!)) roll.reverse();
     const shoulder = neck.pairs.at(-1)![0];

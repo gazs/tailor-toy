@@ -28,6 +28,7 @@ export const FABRICS: Record<string, { readonly name: string; readonly fabric?: 
   camel: { name: 'Camel coating', fabric: { colour: '#aa8769', finish: 'flannel' } },
   rafBlue: { name: 'RAF blue-grey coating', fabric: { colour: '#56647b', finish: 'flannel' } },
   flannel: { name: 'Mid-grey flannel', fabric: { colour: '#8a8984', finish: 'flannel' } },
+  scarlet: { name: 'Hunt scarlet · satin lapels', fabric: { colour: '#ae3429', finish: 'barathea' } },
   dinner: { name: 'Dinner suit', fabric: { colour: '#222328', finish: 'barathea' } },
   boating: { name: 'Boating stripe · navy, claret & cream', fabric: {
     colour: '#192c49',

@@ -100,7 +100,7 @@ export function uniform(n: number, m: Measures) {
     const path = { start, segments };
     pieces.push(makePiece(signedArea(path) > 0 ? path : reverse(path), { label }));
   }
-  // The overcoats and frocks have three fixed scye stretches. The fair
+  // The overcoats and Diagrams 46–47 have three fixed scye stretches. The fair
   // jacket curve subdivides adaptively, so keep its sewing stations.
   let armEnd = 3, turnIndex = 2, backEndIndex = 3;
   function finish() {
@@ -695,6 +695,7 @@ export function uniform(n: number, m: Measures) {
     // Continue 34 to the hem. The outer extension forms the pleat,
     // independently of the vent extension on the centre-back side.
     const tailFoot = p(backEnd.x, length);
+    if (hunt) fold(move(base, 0, 1), bottom);
     if (clerical) {
       fold(backEnd, tailFoot);
       fold(move(base, 0, 1), bottom);
@@ -702,18 +703,27 @@ export function uniform(n: number, m: Measures) {
     const backFinish: Step[] = clerical
       ? [backEnd, move(backEnd, tailInlay), move(tailFoot, tailInlay), move(bottom, -1.25),
           p(-0.5, waist + 1), move(base, 0, 1), base, p(0, depth / 2)]
+      : hunt
+      ? [backEnd, tailFoot, bottom, move(bottom, -1.25), p(-0.5, waist + 1),
+          move(base, 0, 1), base, p(0, depth / 2)]
       : frock
       ? [backEnd, move(base, 0, 1), bottom, move(bottom, -1.25), p(-0.5, waist + 1), p(0, waist + 1), one]
       : mess
         ? [backEnd, curve(move(backEnd, -0.9), move(three, 0.5, -0.25), three)]
         : [backHip, backEnd, ...centreLine];
+    // On 48 the blade seam climbs into 27. Continue that slope to
+    // the sidebody step, then turn down the short diagonal to 28.
+    const bladeHead = mess ? pitch : panelStart;
+    const bladeControl = (head: Point) => mess ? move(head, -1.6, 0.625) : move(head, -2);
+    const breastControl = mess ? move(join, 0.75, -2) : move(join, 0.55, -2);
     cut(
       'back',
       O,
       ...rear,
-      frock ? curve(move(shoulder, -0.45, 1), move(pitch, 0, -1.4), pitch) : jacketBackHead(shoulder, pitch),
-      curve(move(pitch, -2), move(join, 0.55, -2), join),
-      curve(move(join, -0.7, 2.5), move(backAtWaist, 0, -2), backAtWaist),
+      frock && !hunt ? curve(move(shoulder, -0.45, 1), move(pitch, 0, -1.4), pitch) : jacketBackHead(shoulder, pitch),
+      curve(bladeControl(pitch), breastControl, join),
+      mess ? curve(move(join, -1, 2.65), move(backAtWaist, 0.15, -2.65), backAtWaist)
+        : curve(move(join, -0.7, 2.5), move(backAtWaist, 0, -2), backAtWaist),
       ...backFinish,
     );
     part = 'sidebody';
@@ -799,11 +809,14 @@ export function uniform(n: number, m: Measures) {
                 : 'F from 19 equals half of B to E.',
       'Remaining suppression between sidebody and front.',
     );
-    const leftEnd =
-      frock || mess ? p(left.x, springY + (mess ? 1.25 : 0)) : p(backEnd.x - (patrol ? 0.25 : 0), length);
-    const rightEnd =
-      frock || mess ? move(right, mess ? 0.2 : 0, mess ? 2 : n === 46 ? 1 : 0.75) : p(frontJoin.x + diff / 2, length);
-    frontBottom = frock || mess ? move(frontSide, mess ? -0.2 : 0, rightEnd.y - waist) : p(frontJoin.x - diff / 2, length);
+    // Walk 32–33 on the lean shown on p. 107, keeping the printed length.
+    const leftEnd = mess ? along(left, move(left, -0.3125, 3.25), dist(backAtWaist, backEnd) + 0.5)
+      : frock ? p(left.x, springY) : p(backEnd.x - (patrol ? 0.25 : 0), length);
+    // Carry both legs of the suppression through 38/39 to the lower waist.
+    const extend = (q: Point) => along(seamTop, q, dist(seamTop, q) + 0.75);
+    const rightEnd = hunt ? extend(right)
+      : frock || mess ? move(right, mess ? 0.2 : 0, mess ? 2 : n === 46 ? 1 : 0.75) : p(frontJoin.x + diff / 2, length);
+    frontBottom = hunt ? extend(frontSide) : frock || mess ? move(frontSide, mess ? -0.2 : 0, rightEnd.y - waist) : p(frontJoin.x - diff / 2, length);
     if (frock || mess) {
       mark(
         hunt ? 37 : frock ? 38 : 33,
@@ -851,35 +864,37 @@ export function uniform(n: number, m: Measures) {
     }
     if (patrol) mark(44, bladeHip, '44 from 35 equals ¼in.', 'Overlap the back at the hip.');
     // D48 shows slightly wider flats at 26 than the ordinary jacket step.
-    const step = mess ? 0.3125 : frock && !clerical ? 0 : STEP;
+    const step = mess ? 0.3125 : n === 46 ? 0 : STEP;
     const scyeStart = move(seamTop, step);
     const scyeEnd = move(seamTop, -step);
     cut(
       'sidebody',
       join,
-      curve(move(join, 0.55, -2), move(panelStart, -2), panelStart),
+      curve(breastControl, bladeControl(bladeHead), bladeHead),
+      ...(mess ? [move(panelStart, -STEP, -0.1875), panelStart] : []),
       ...(mess
         ? [curve(move(panelStart, -0.16, 1.1), move(scyeEnd, -0.45, -0.95), scyeEnd), seamTop]
-        : clerical ? [curve(move(panelStart, 0, 1.4), move(scyeEnd, -0.4, -0.5), scyeEnd), seamTop]
+        : clerical || hunt ? [curve(move(panelStart, 0, 1.4), move(scyeEnd, -0.4, -0.5), scyeEnd), seamTop]
         : frock ? [curve(move(panelStart, 0, 1), move(seamTop, -0.7, 0.1), seamTop)]
           : [curve(move(panelStart, 0, 1), move(scyeEnd, 0, -1), scyeEnd), seamTop]),
       mess ? curve(move(frontJoin, 0, 2), move(right, 0, -3), right) : right,
       ...(patrol ? [sideHip] : []),
       rightEnd,
-      curve(move(rightEnd, -1.5), move(leftEnd, 2, -0.25), leftEnd),
+      curve(move(rightEnd, -1.5), move(leftEnd, 2, mess ? -0.65 : -0.25), leftEnd),
       ...(patrol ? [bladeHip] : []),
       left,
-      curve(move(left, 0, -2), move(join, -0.4, 2), join),
+      mess ? curve(move(left, -0.1, -2.65), move(join, -0.6, 2.65), join)
+        : curve(move(left, 0, -2), move(join, -0.4, 2), join),
     );
     // At chest 30 the seam head is directly above the breast division.
     // On No. 1 the underarm dart ends on the round. The patrol dart is internal.
     const low = p(
-      mess ? lerp(seamTop, scye, 2 / 3).x : patrol ? b.x : army ? b.x + 0.75 : Math.max(floor.x, seamTop.x + 1),
+      hunt ? lerp(seamTop, scye, 0.55).x : mess ? lerp(seamTop, scye, 2 / 3).x : patrol ? b.x : army ? b.x + 0.75 : Math.max(floor.x, seamTop.x + 1),
       floor.y,
     );
     const width = low.x - scyeStart.x;
     fore.push(
-      ...(frock ? [
+      ...(frock && !hunt ? [
         curve(move(scyeStart, width * 0.4, clerical ? 0.55 : 0.05), move(low, -width * 0.4), low),
         ...upper.slice(0, 2),
       ] : jacketRound(scyeStart, low)),
@@ -958,10 +973,10 @@ export function uniform(n: number, m: Measures) {
       );
       if (!mess) frontEdges.push(...openNeck(top, notch, gorge, hunt ? 0.58 : 0.52));
       guides.push(hunt ? ['54', '53'] : mess ? ['41', '40'] : ['55', '54']);
-      if (!mess) draw(move(top, 1), p(front, depth + 1));
+      if (!mess && !hunt) draw(move(top, 1), p(front, depth + 1));
       if (hunt) {
-        mark(56, move(gorge, 1), '56 from 53 equals 1in., mark a seam.', 'Forward for the separate lapel.');
-        mark(58, move(centre, 4), '58 from 14 equals 4ins.', 'Lapel width on the breast line.');
+        const start = mark(56, move(gorge, 1), '56 from 53 equals 1in., mark a seam.', 'Forward for the separate lapel.');
+        const breast = mark(58, move(centre, 4), '58 from 14 equals 4ins.', 'Lapel width on the breast line.');
         const foot = mark(
           59,
           move(hem, 0.5, 1),
@@ -975,8 +990,21 @@ export function uniform(n: number, m: Measures) {
           '57 from 56 equals 3ins.',
           'Guessed angle of the separate lapel peak.',
         );
-        cut('lapel', move(gorge, 1), lapel, curve(move(lapel, 1, 5), p(front + 4, waist), end), foot);
-        draw(move(top, 1), p(front + 3.7, depth + 4));
+        // Both joining edges turn at 14. Above it, close 53 to 56
+        // like a gorge dart when the revers is sewn to the front.
+        frontEdges.push(centre);
+        gorgeDart(gorge, centre, start, dist(gorge, start));
+        cut('lapel', start, lapel, curve(move(lapel, 1, 3), move(breast, 0, -3), breast),
+          curve(move(breast, 0, 4), move(end, 0.7, -3), end), foot, centre);
+        // Estimate the three working rows from the Burton coat.
+        // Widen each file by ¼″ per row towards the lapel break.
+        for (let i = 0; i < 3; i++) {
+          const offset = 2.25 + i * 0.25;
+          const eye = p(front + offset, hem.y - 1 - 2.5 * i);
+          rows.push(flipPoint(eye));
+          buttons.push(flipPoint(eye), flipPoint(move(eye, -2 * offset)));
+        }
+        draw(move(top, 1), p(front + 3.85, hem.y - 6.75));
       } else if (mess) {
         const foot = mark(
           44,
@@ -989,15 +1017,15 @@ export function uniform(n: number, m: Measures) {
         draw(start, foot);
         // 40 is a construction point. Continue the gorge just past it,
         // and take the long, convex lapel edge down to the break at 44.
-        const end = along(gorge, notch, -0.375);
+        const end = along(gorge, notch, -0.875);
         const roll = segmentIntersect(start, foot, notch, gorge) ?? lerp(notch, gorge, 0.46);
-        frontEdges.push(...openNeck(top, notch, end, dist(notch, roll) / dist(notch, end)));
-        // Estimate a two-inch projection on the printed scale of 18,
+        frontEdges.push(curve(move(top, 0.35, 1.05), lerp(notch, roll, 0.6), roll), end);
+        // Estimate a 1⅞-inch projection on the printed scale of 18,
         // grading it with the scale so the larger lapels keep their width.
-        const peak = move(end, 2 + (s - 18) / 8, -2);
+        const peak = move(end, 1.875 + (s - 18) / 8, -2.125);
         frontEdges.push(
-          curve(move(end, 0.5, -0.68), move(peak, -0.5, -0.12), peak),
-          curve(move(peak, 0.62, 5), move(foot, 1, -4.4), foot),
+          curve(move(end, 0.625, -0.875), move(peak, -0.375, -0.08), peak),
+          curve(move(peak, 0.65, 5), move(foot, 1, -4.4), foot),
         );
         const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ¼in. cut at 42.', 'Centre the cut on the straight gorge beyond the roll.');
         gorgeDart(along(location, notch, 0.125), move(location, -0.625, 3.1), along(location, gorge, 0.125), 0.25);
@@ -1124,9 +1152,9 @@ export function uniform(n: number, m: Measures) {
       curve(bottomCurve.c1, bottomCurve.c2, frontBottom),
       ...(patrol ? [foreHip] : []),
       frontSide,
-      ...(mess ? [curve(move(frontSide, -0.58, -3), move(frontJoin, 0, 2), seamTop)] : frock && !clerical ? [] : [seamTop]),
+      ...(mess ? [curve(move(frontSide, -0.58, -3), move(frontJoin, 0, 2), seamTop)] : n === 46 ? [] : [seamTop]),
     );
-    const mid = mess ? p(front - 5.75, waist) : clerical ? evalCubic(bottomCurve, 0.48) : lerp(frontBottom, lower, 0.4);
+    const mid = mess ? p(front - 5.75, waist) : hunt ? evalCubic(bottomCurve, 0.61) : clerical ? evalCubic(bottomCurve, 0.48) : lerp(frontBottom, lower, 0.4);
     if (frock || mess)
       mark(
         hunt ? 42 : frock ? 43 : 38,
@@ -1191,9 +1219,9 @@ export function uniform(n: number, m: Measures) {
         buttons.push(flipPoint(button));
         draw(move(button, -0.22, -0.75), move(button, 0.22, 0.75));
       }
-    } else if (clerical) {
-      // The cut at 43 leans towards the centre front on p. 105.
-      const tip = move(mid, 0.875, -5);
+    } else if (clerical || hunt) {
+      // Both plates lean the waist cut towards centre front.
+      const tip = hunt ? move(mid, 1, -4.5) : move(mid, 0.875, -5);
       draw(move(mid, -0.125), tip, move(mid, 0.125));
       darts.push({ kind: 'waist', belly: flipPoint(mid), width: 0.25, tipUp: flipPoint(tip), tipDown: flipPoint(mid) });
     } else if (frock) dart(mid, 0.25, 4.5, 0, 'waist');
@@ -1237,10 +1265,10 @@ export function uniform(n: number, m: Measures) {
         'Measure the skirt down from the waist along the sprung line.',
       );
       const hipFront = move(lower, clerical ? 0.5 : 1, 9);
+      const skirtWaist = hunt ? mark(44, move(lower, 0, 0.75), '44 from 43 equals ¾in.', 'Below the waist along the front edge.') : lower;
       const edge = clerical ? along(lower, hipFront, dist(leftEnd, tail))
-        : hunt ? move(lower, 0, 2.25) : move(lower, 2, length - waist - 0.5);
+        : hunt ? move(skirtWaist, 0, 1.5) : move(lower, 2, length - waist - 0.5);
       if (hunt) {
-        mark(44, move(lower, 0, 0.75), '44 from 43 equals ¾in.', 'Below the waist along the front edge.');
         mark(45, edge, '45 from 44 equals 1½ins.', 'Drop to the front cutaway edge.');
         mark(
           46,
@@ -1285,7 +1313,7 @@ export function uniform(n: number, m: Measures) {
         skirtFront.push(move(leftEnd, -pleatDepth), move(leftEnd, -tailInlay));
         draw(leftEnd, tail);
       }
-      cut('skirt', leftEnd, curve(move(leftEnd, 3, -0.7), move(lower, -5), lower), ...skirtFront);
+      cut('skirt', leftEnd, curve(move(leftEnd, 3, -0.7), move(skirtWaist, -5), skirtWaist), ...skirtFront);
       draw(leftEnd, seat, flank);
       if (clerical) draw(move(lower, -0.5), move(edge, -0.5));
       if (n === 46) pocket(move(scye, 1, -0.5), 4, 2, -0.5);

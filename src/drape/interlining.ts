@@ -185,7 +185,42 @@ function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole') {
 
 /** A positive distance is inside the band. The simulation and the
  * structure view share the same zero crossing on each triangle edge. */
-export function hemBands(mesh: DrapeMesh) {
+// Practical Tailoring, pp. 16–17 and 50–51. Model the 2½″ linen
+// astride the finished pleat line, plus a 1″ stay across the back.
+// Whife p. 112 leaves the front inlay as a turning down the cutaway.
+function tailcoatBands(mesh: DrapeMesh, key: string) {
+  if (!['cpg-hunt-tail-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'].includes(key)) return;
+  const margin = new Float64Array(mesh.panelOf.length).fill(-1);
+  const turning = new Float64Array(mesh.panelOf.length).fill(-1);
+  const boundary = boundaryNeighbours(mesh, 'skirt');
+  for (const suffix of ['', ' mirrored']) {
+    const back = 'back' + suffix, skirt = 'skirt' + suffix;
+    const seam = mesh.seams.find(s => s.a === back && s.b === skirt && s.join === 'sideSeam')!;
+    const tail = seam.pairs.map(p => p[0]), pleat = seam.pairs.map(p => p[1]);
+    const waist = mesh.seams.filter(s => s.b === skirt && s.join === 'waistSeam');
+    const sewn = new Set(waist.flatMap(s => s.pairs.map(p => p[1])));
+    const edge = [waist.at(-1)!.pairs.at(-1)![1]];
+    while (edge.at(-1) !== pleat.at(-1)) {
+      const next = boundary.get(edge.at(-1)!)?.find(v => !sewn.has(v) && v !== edge.at(-2));
+      if (next === undefined || edge.includes(next)) break;
+      edge.push(next);
+    }
+    const level = mesh.rest[2 * tail[0]! + 1]!;
+    mesh.panelOf.forEach((id, v) => {
+      const label = mesh.panels[id];
+      if (label === back) {
+        margin[v] = Math.max(0.5 - Math.abs(mesh.rest[2*v+1]! - level), 1.25 - edgeDistance(mesh, v, tail));
+      } else if (label === skirt) {
+        margin[v] = 1.25 - edgeDistance(mesh, v, pleat);
+        turning[v] = 1.25 - edgeDistance(mesh, v, edge);
+      }
+    });
+  }
+  return { linen: bandCoverage(mesh, margin), turning };
+}
+
+export function hemBands(mesh: DrapeMesh, key = '') {
+  const tails = tailcoatBands(mesh, key);
   const height = hemHeights(mesh);
   // On a body-coat the forepart and sidebody end in a sewn waist,
   // not a turned hem. The hem reinforcement belongs to the skirt.
@@ -198,9 +233,9 @@ export function hemBands(mesh: DrapeMesh) {
     for (const edge of ventEdges) {
       if (mesh.panelOf[edge[0]!] === panel) inside = Math.max(inside, 1 - edgeDistance(mesh, v, edge));
     }
-    return inside;
+    return Math.max(inside, tails?.turning[v] ?? -Infinity);
   });
-  return bandCoverage(mesh, margin);
+  return { ...bandCoverage(mesh, margin), linen: tails?.linen };
 }
 
 export function bandCoverage(mesh: DrapeMesh, margin: Float64Array) {
@@ -448,7 +483,7 @@ export function canvasView(mesh: DrapeMesh, garment: DrapeGarment, roll?: Return
       const canvas = cuts[panel];
       const sleeve = roll && unmirrored(label) === 'topsleeve';
       const hem = hems?.coverage[t / 3];
-      const stay = neck?.coverage[t / 3] ? neck : scye?.coverage[t / 3] ? scye : undefined;
+      const stay = neck?.coverage[t / 3] ? neck : scye?.coverage[t / 3] ? scye : hems?.linen?.coverage[t / 3] ? hems.linen : undefined;
       const collar = settings?.collarMM && garment.canvas && collarCanvas(label);
       if (!trousers && !stay && !hem && !sleeve && !canvas && !collar) continue;
       let triangle = ids.map((v, i) => ({
@@ -466,7 +501,7 @@ export function canvasView(mesh: DrapeMesh, garment: DrapeGarment, roll?: Return
       }
       if (collar) { addPatch(ids, triangle, 6); continue; }
       if (stay) {
-        addPatch(ids, splitBySign(triangle, ids.map(v => stay.margin[v]!))[0]!, stay === neck ? 4 : 5);
+        addPatch(ids, splitBySign(triangle, ids.map(v => stay.margin[v]!))[0]!, stay === neck ? 4 : stay === scye ? 5 : 7);
         continue;
       }
       if (hem) {

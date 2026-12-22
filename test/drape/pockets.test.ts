@@ -80,3 +80,15 @@ it('places the first-course waistcoat welts on both fronts at the two book heigh
   expect(upperFront!.y - front.y).toBeCloseTo(4.5);
   expect(buttonMarks![4]!.y).toBeCloseTo(waist!);
 });
+
+it.each([
+  'cpg18-sb-jacket', 'cpg-db-jacket', 'cpg-sb-dinner-jacket', 'cpg-db-tuxedo', 'cpg-db-roll-collar-tuxedo',
+  'cpg-sb-waistcoat', 'cpg-db-waistcoat', 'first-course-single-breasted-waistcoat',
+  'vincent-lounge-jacket', 'tc-db-reefer-jacket', 'muller-two-button-jacket-sleeved',
+  'muller-roll-collar-jacket-sleeved', 'muller-three-button-jacket',
+])('%s has a one-inch breast welt with the opening on top', key => {
+  const [back, front, lowerFront, lowerBack] = drapeGarment(key).pockets!.breast!;
+  const height = key.startsWith('muller-') ? 2.54 : 1;
+  expect(back!.y - lowerBack!.y).toBeCloseTo(height);
+  expect(front!.y - lowerFront!.y).toBeCloseTo(height);
+});
