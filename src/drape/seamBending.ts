@@ -40,7 +40,7 @@ export function shoulderSupport(garment: Pick<DrapeGarment, 'canvas' | 'form'>, 
 
 /** Keep each stitched span independent, even if two spans have the same
  * join name. Tacks and fastenings never define continuous cloth edges. */
-export function seamBending(seams: readonly MeshSeam[], backSeam = 0, pressCrown = false, support?: ReturnType<typeof shoulderSupport>): SeamBend[] {
+export function seamBending(seams: readonly MeshSeam[], backSeam = 0, pressCrown = false, support?: ReturnType<typeof shoulderSupport>, smoothUnderarm = false): SeamBend[] {
   if (!Number.isFinite(backSeam) || backSeam < 0) throw new Error('Invalid back seam stiffness');
   const runs: SeamBend[] = [];
   for (const seam of seams) {
@@ -56,6 +56,12 @@ export function seamBending(seams: readonly MeshSeam[], backSeam = 0, pressCrown
     // the seam towards a smooth tangent once the stitches draw up.
     if (pressCrown && seam.join === 'armhole' && /^topsleeve( mirrored)?$/.test(seam.b) && !seam.construction) {
       runs.push({ pairs: seam.pairs, multiplier: 2, restAngle: 'pressed', crown: true, stripLip: 1, stripWidth: 2 * 0.00635 });
+      continue;
+    }
+    // Keep the shaped underarm hinge, but enforce the same continuity
+    // along the stitch line across the side join as across the shoulder.
+    if (smoothUnderarm && seam.join === 'armhole' && unmirrored(seam.b) === 'undersleeve') {
+      runs.push({ pairs: seam.pairs, multiplier, restAngle, crown: true });
       continue;
     }
     // Resist changes of tangent along the padded shoulder, independently
@@ -79,15 +85,47 @@ export function seamBending(seams: readonly MeshSeam[], backSeam = 0, pressCrown
 
 
 /** Four consecutive sleeve stitches define two adjacent curvatures.
- * Walk across the shoulder only when the runs share a sleeve vertex.
+ * Panel joins share a sleeve vertex. At a pitch the two sleeve pieces
+ * instead share a body stitch. Use that stitch for the turn at the pitch.
  * Each interval has its own pair of body vertices, even at a panel join. */
-export function crownWindows(runs: readonly SeamBend[], boundary: (a: number, b: number) => boolean) {
+export function crownWindows(runs: readonly SeamBend[], boundary: (a: number, b: number) => boolean,
+  openScyes: readonly (readonly number[])[] = [], stitches: readonly (readonly number[])[] = []) {
+  const ends = new Map<number,number>();
+  const pitch = new Map<number,number>();
+  for (const { pairs, crown } of runs) {
+    if (!crown || !pairs.length) continue;
+    for (const [body,sleeve] of [pairs[0]!, pairs.at(-1)!]) {
+      const other = ends.get(body);
+      if (other !== undefined && other !== sleeve) {
+        pitch.set(other, body);
+        pitch.set(sleeve, body);
+      }
+      ends.set(body, sleeve);
+    }
+  }
   const edges = new Map<number, { next: number; body: [number, number] }>();
   for (const { pairs, crown } of runs) {
     if (!crown) continue;
     for (let j = 1; j < pairs.length; j++) {
       const [u, a] = pairs[j - 1]!, [v, b] = pairs[j]!;
-      if (boundary(a, b) && boundary(u, v)) edges.set(a, { next: b, body: [u, v] });
+      if (boundary(a, b) && boundary(u, v)) edges.set(pitch.get(a) ?? a, { next: pitch.get(b) ?? b, body: [u, v] });
+    }
+  }
+  // With no sleeve, apply the same curvature energy directly to the
+  // continuous tape. Cross a panel join only at a sewn pair. Retain
+  // each edge's own flat coordinates when computing rest lengths.
+  const starts = new Set(openScyes.map(path => path[0]!));
+  const tips = new Set(openScyes.map(path => path.at(-1)!));
+  const joined = new Map<number,number>();
+  if (starts.size) for (const pair of stitches) {
+    const a = pair[0]!, b = pair[1]!;
+    if (tips.has(a) && starts.has(b)) joined.set(b,a);
+    if (tips.has(b) && starts.has(a)) joined.set(a,b);
+  }
+  for (const path of openScyes) {
+    for (let i=1; i<path.length; i++) {
+      const a = path[i-1]!, b = path[i]!;
+      if (boundary(a,b)) edges.set(joined.get(a) ?? a, { next: b, body: [a,b] });
     }
   }
   const windows = [];

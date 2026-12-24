@@ -427,20 +427,28 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     Object.assign(rings, fitted.rings);
     sleeveMatch = fitted.sleeveMatch;
   } else {
-    // Diagram 15 for the jacket cuts. On a sidebody the rear pitch is at the join.
+    // Diagram 15 for the jacket cuts. On 48, transfer 22 to the half-depth line at 17, above the blade seam.
     if (!side) rings.back = closeBackStep(rings.back!, backEndIndex);
-    if (mess) rings.sidebody = closeBackStep(rings.sidebody!, 1);
+    if (mess) {
+      // Fold both net steps so the blade and side seams reach the scye
+      // at 28 and 26 even before the undersleeve is set in.
+      const blade = closeBackStep(rings.sidebody!, 1);
+      rings.sidebody = closeBackStep(blade, sideScyeStart + 1);
+    }
     const station = point(front, turnIndex);
-    const rear = side ? point(back, 3) : { x: point(back, backEndIndex).x, y: chest / 2 };
+    const sewnBack = sewnScye(rings, B, 2, backEndIndex);
+    const at17 = (run: Path) => h.crossing(run, at('17'), {x: at('17').x + 1, y: at('17').y});
+    const rear = mess ? at17(sewnBack.run) : side ? point(back, 3) : { x: point(back, backEndIndex).x, y: chest / 2 };
     const x = station.x - 0.625;
     const sleeve = fitCpgSleeve(h, {
       front: sewnFront!,
-      back: sewnScye(rings, B, 2, backEndIndex),
+      back: sewnBack,
+      pitchAboveSide: mess,
       ...(side && { side: sewnScye(rings, S, sideScyeStart, sideScyeStart + 1) }),
       pitch: h.crossing(slice(front, turnIndex, 0), { x, y: 0 }, { x, y: 1 }),
       rear, depth: rear.y - chest, rise: station.y - chest,
       frontTo29: edgeLength(slice(front, armEnd, turnIndex)),
-      backTo22: side ? edgeLength(backScye) : h.lengthTo(backScye, rear),
+      backTo22: mess ? h.lengthTo(backScye, at17(backScye)) : side ? edgeLength(backScye) : h.lengthTo(backScye, rear),
     });
     Object.assign(rings, sleeve.rings);
     seams.push(...sleeve.seams);
@@ -621,6 +629,19 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     seams, mirrors, ties: double ? [] : [{ piece: F, at: buttons }],
     ...(raf && { skipNotchDarts: [B] }),
   });
+  if (mess) {
+    // The plan samples about every quarter inch. Put the shared BP stitch
+    // on the exact half-depth line, retaining the separate blade corner.
+    for (const suffix of ['', ' mirrored']) {
+      const back = sewn.panels.find(p => p.label === B + suffix)!;
+      const cap = sewn.seams.find(s => s.a === back.label && s.b === 'topsleeve' + suffix)!;
+      const i = cap.pairs.at(-1)![0];
+      const q = back.points[i]!, before = back.points[i-1]!;
+      const y = -at('17').y;
+      const t = (y - q.y) / (before.y - q.y);
+      Object.assign(q, { x: q.x + t*(before.x-q.x), y });
+    }
+  }
   const drafted = underarm ? h.joinDartToScye(sewn, underarm.tipUp) : sewn;
   const shell = skirt ? openVent(drafted, 'centre', m.fullLength! - m.naturalWaist - 1, 1.25, hunt ? { hook: 1 } : undefined) : drafted;
   const creases = clerical && skirt ? {

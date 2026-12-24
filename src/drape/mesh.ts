@@ -102,7 +102,9 @@ export type PleatFolds = Readonly<Record<string, readonly PleatFold[]>>;
  * `fine`: pieces too narrow for `spacing` (a collar stand, ⅝in), meshed
  * at the plan's own ¼in and stitched at every pair, both pieces of each seam they are in.
  */
-export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing: number | 'comparison' = MESH_SPACING, folds: Creases = {}, pleats: PleatFolds = {}, fine: readonly string[] = []): DrapeMesh {
+export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing: number | 'comparison' = MESH_SPACING, folds: Creases = {}, pleats: PleatFolds = {}, fine: readonly string[] = [],
+  crownShare?: (distance: number, shoulder: number, total: number) => number,
+  underShift?: (distance: number, side: number, total: number) => number): DrapeMesh {
   const isFine = (label: string): boolean => fine.includes(unmirrored(label));
   const scale = plan.units === 'cm' ? 1 / 2.54 : 1;
   // y up, inches.
@@ -137,8 +139,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     // Retain the lounge neckline samples on both lips. Every third
     // stitch would bridge the newly rounded shoulder junction.
     const neck = s.join === 'collar' && s.evenStitches;
+    const lower = !!underShift && s.join === 'armhole' && unmirrored(s.b) === 'undersleeve';
     const crown = fineCap && s.join === 'armhole' && unmirrored(s.b) === 'topsleeve';
-    const keep = s.join === 'garter' || (plan.fallBelowKnee && s.join === 'fastening') || crown || pleatedBand || neck || isFine(s.a) || isFine(s.b) ? 1 : KEEP;
+    const keep = s.join === 'garter' || (plan.fallBelowKnee && s.join === 'fastening') || crown || lower || pleatedBand || neck || isFine(s.a) || isFine(s.b) ? 1 : KEEP;
     // Counted afresh from each balance mark, so a mark is always a stitch and the stitches
     // either side of it line up on both pieces as the marks do.
     const anchors = [0, ...(s.marks ?? []), s.pairs.length - 1];
@@ -146,6 +149,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       for (let k = anchors[j - 1]!; k < anchors[j]!; k += keep) ks.push(k);
     }
     ks.push(s.pairs.length - 1);
+    // The CPG underarm can map two samples onto a single sleeve point.
+    // Keep a single stitch there to avoid pinching the scye into a tuck.
+    if (lower) return ks.filter((k,i) => !i || s.pairs[k]![1] !== s.pairs[ks[i-1]!]![1]);
     return ks;
   });
   const pinned = plan.panels.map(() => new Set<number>());
@@ -231,14 +237,14 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
 
   // A body seam splits the scye, but is not a sleeve balance mark.
   // Walk the assembled body before placing the stitches on the sleeve.
-  if (plan.sleevePitch || fineCap || plan.walkUndersleeve) {
+  if (plan.sleevePitch || fineCap || plan.walkUndersleeve || underShift) {
     const upper = new Set(crownRuns(plan.seams));
     for (const [panel, sleeve] of panels.entries()) {
       const name = unmirrored(sleeve);
       if (name !== 'undersleeve' && name !== 'topsleeve') continue;
       const cap = name === 'topsleeve';
       if (cap && !plan.sleevePitch && !fineCap) continue;
-      if (cap && plan.sleevePitch !== 'E') {
+      if (cap && !crownShare && plan.sleevePitch !== 'E') {
         // Walk each upper run between its original matches. Apply the
         // profile to its own excess, leaving lower runs below the pitches
         // to the sewing plan (including Müller's side panel).
@@ -276,10 +282,11 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         });
         continue;
       }
-      if (!plan.sleevePitch && !plan.walkUndersleeve) continue;
+      if (!plan.sleevePitch && !plan.walkUndersleeve && !(cap ? crownShare : underShift)) continue;
       const indices: number[] = [], lengths: number[] = [];
       let junction = 0, pitch = 0;
-      for (const piece of cap ? ['forepart', 'back'] : ['back', 'forepart']) {
+      const pieces = cap ? ['forepart', 'back'] : underShift ? ['back', 'sidebody', 'forepart'] : ['back', 'forepart'];
+      for (const piece of pieces) {
         const si = plan.seams.findIndex(s => s.join === 'armhole' && s.b === sleeve && unmirrored(s.a) === piece);
         const run = plan.seams[si];
         if (!run) throw Error('Missing sleeve run on ' + piece);
@@ -296,9 +303,21 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
           if (run.marks?.includes(k)) pitch = indices.length - 1;
           prev = body[a]!;
         }
-        if (!junction) junction = lengths.at(-1)!;
+        if (piece === (cap ? 'forepart' : underShift ? 'sidebody' : 'back')) junction = lengths.at(-1)!;
       }
-      if (cap) {
+      if (cap && crownShare) {
+        // Only the pitches anchor the sleeve. The shared shoulder stitch
+        // is sampled once, at its new material coordinate along the cap.
+        const total = lengths.at(-1)!;
+        spreadEase(flatPanels[panel]!, indices, length =>
+          lengths.map(x => (x + (length-total)*crownShare(x, junction, total)) / length));
+      } else if (!cap && underShift) {
+        // BP to FP. Walk the two continuous edges instead of inheriting
+        // uneven rounding from the original nearest-sample pairings.
+        const total = lengths.at(-1)!;
+        spreadEase(flatPanels[panel]!, indices, length =>
+          lengths.map(x => x/total + underShift(x, junction, total)/length));
+      } else if (cap) {
         if (!pitch) throw Error('Missing B on the dropped sleeve head');
         const B = lengths[pitch]!;
         // Diagram 24, Section A. Approximate P and S from the arrows
@@ -664,7 +683,8 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     }
     // Halve the grid pitch in the upper sleeve near the crown. Keep
     // the original grid beyond the band and avoid slivers at its edge.
-    if (fineCap && unmirrored(panel.label) === 'topsleeve') {
+    if (fineCap && (unmirrored(panel.label) === 'topsleeve' ||
+        (underShift && unmirrored(panel.label) === 'undersleeve'))) {
       const crown = plan.seams.flatMap(s => s.join === 'armhole' && s.b === panel.label
         ? s.pairs.map(([, v]) => pts[v]!) : []);
       const near = (g: Point) => crown.some(p => dist(p, g) < 1.6);

@@ -106,3 +106,11 @@ it.each(['mtoc-lounge-jacket', 'lab-lounge-jacket', 'muller-two-button-jacket-sl
     }
   }, 20000,
 );
+
+it('supports the open back stay without crossing the blade or a released edge', () => {
+  const paths = [[0,1,2,3,4], [5,6,7,8]];
+  const turns = crownWindows([], () => true, paths);
+  expect(turns.map(t => t.ids)).toEqual([[0,1,2,3],[1,2,3,4],[5,6,7,8]]);
+  expect(turns[0]!.body).toEqual([[0,1],[1,2],[2,3]]);
+  expect(crownWindows([], a => a !== 2, paths).map(t => t.ids)).toEqual([[5,6,7,8]]);
+});

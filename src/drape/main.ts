@@ -75,6 +75,12 @@ import { nearestStitch, releaseRange, separatePieces, unpick, type Stitch } from
 import { cutCloth, traceCut, type ClothPose } from './clothCut';
 import { moveGrip, pinchGrip, gripStep, gripPreview } from './clothGrip';
 import { markFit } from './fitMarks';
+import { RopeFits } from './ropeFits';
+import { fittingMesh } from './crownEase';
+import { domette, marshHead } from './marsh';
+import { balancedTrial, marshTrial } from './crownPresets';
+import { crownPanel } from './crownPanel';
+import type { CrownRequest } from './crownWorker';
 import { coatArmhole, isCoatFront } from './coatSleeves';
 import { bandCoverage, backNeckStay, backScyeStay, canvasLayers, canvasStack, collarCanvas, collarFallStrips, canvasView, hemBands, hemHeights, interliningColours, shoulderPads, shoulderContact, sleeveContact, sleeveHeadRoll, sleeveHeadShape, shapeLoungeChest } from './interlining';
 import type { Cloth } from './solver';
@@ -129,12 +135,16 @@ interface Controls extends CanvasSettings {
   neckStay: number;
   scyeStay: number;
   scyeDraw: number;
+  rope: number;
   backSeam: number;
   collarBending: number;
   interfacing: number;
 }
 
+const ropeQuery = new URLSearchParams(location.search);
+const requestedRope = ropeQuery.get('sleevehead') === 'off' ? 0 : Number(ropeQuery.get('rope') ?? domette.bite);
 const controls: Controls = {
+  rope: Number.isFinite(requestedRope) ? Math.max(0, Math.min(6, Math.round(requestedRope*16)))/16 : domette.bite,
   // 0.3 kg/m², the drape test's (`cusick.html`).
   weight: REFERENCE_OZ,
   // A worsted on the drape test (`cusick.html`): shear soft, as a weave trellises.
@@ -916,6 +926,71 @@ function changeCloth(material: boolean) {
 
 const sliderBox = document.getElementById('sliders')!;
 
+const ropeRow = slider('rope', 'Rope amount', 0, 3/8, 1/16, sliderBox);
+const ropeSlider = ropeRow.querySelector('input')!;
+ropeSlider.setAttribute('aria-label','Rope amount');
+ropeRow.title = 'Width of folded domette caught at the crown. Zero removes the roll and retains the canvas.';
+ropeRow.className = 'rope-amount';
+let ropeTimer: number | undefined;
+function biteLabel(amount: number) {
+  return ['Off','¹⁄₁₆″','⅛″','³⁄₁₆″','¼″','⁵⁄₁₆″','⅜″'][Math.round(amount*16)]!;
+}
+function showBite() {
+  const label = biteLabel(controls.rope);
+  ropeSlider.value = String(controls.rope);
+  ropeSlider.setAttribute('aria-valuetext',label);
+  ropeRow.querySelector('span')!.textContent = label;
+  return label;
+}
+showBite();
+function applyRope() {
+  window.clearTimeout(ropeTimer);
+  ropeTimer = undefined;
+  if (key !== 'cpg-mess-jacket' || crown?.bodiceOnly) return;
+  const url = new URL(location.href);
+  url.searchParams.delete('sleevehead');
+  url.searchParams.set('rope',String(controls.rope));
+  if (!controls.rope) url.searchParams.delete('show-roll');
+  history.replaceState(history.state,'',url);
+  if (crown) {
+    crown.setRope(controls.rope,showBite());
+    // A pending change of ease will build the new support on its own mesh.
+    if (easeTimer !== undefined) return;
+    const saved = ropeFits.get(mesh)?.recall(controls.rope);
+    if (saved) {
+      reset(undefined, true, false, {mesh, positions:saved});
+      settled = true;
+      rememberRope(saved);
+      crown.status('Settled');
+      updateRunButton();
+      return;
+    }
+    // Re-sew the current stitch mapping from its cut. Starting with the
+    // previous roll already crushed into the cloth traps a horizontal fold.
+    sewCrown(mesh);
+    return;
+  }
+  if (positions && dressed && !compareBox.checked && (cuts.length || grips.length)) {
+    resumeFitting({mesh,positions:positions.slice()});
+  } else {
+    // The full jacket has a separately fitted collar. Feeding that finished
+    // collar back into sewing refits it twice. Hold the visible jacket while
+    // the worker sews from the original cut, including on consecutive edits.
+    const hold = !!positions && (holdingFit || dressed) && !compareBox.checked;
+    reset(undefined, !hold, hold);
+    run(true);
+    updateRunButton();
+  }
+}
+ropeSlider.oninput = () => {
+  cancelRefinement();
+  controls.rope = Number(ropeSlider.value);
+  showBite();
+  window.clearTimeout(ropeTimer);
+  ropeTimer = window.setTimeout(applyRope,180);
+};
+ropeSlider.onchange = () => { if (ropeTimer !== undefined) applyRope(); };
+
 const creaseRow = slider('creaseStiffness', 'Crease stiffness, × bending', 1, 800, 1, sliderBox);
 const pressedBox = Object.assign(document.createElement('input'), { type: 'checkbox', checked: controls.pressed });
 pressedBox.onchange = () => {
@@ -929,6 +1004,21 @@ const bandRow = slider('band', 'Waistband stiffness, × cloth', 1, 50, 1, slider
 const neckStayRow = slider('neckStay', 'Back neck stay, in', 0, 3, 0.125, sliderBox);
 const scyeStayRow = slider('scyeStay', 'Back scye stay, in', 0, 2, 0.125, sliderBox);
 const scyeDrawRow = slider('scyeDraw', 'Draw-in per back scye, in', 0, 0.5, 0.0625, sliderBox);
+// Keep each construction's stay settings when switching garments.
+const messStay = {scyeStay:1, scyeDraw:0};
+const otherStay = {scyeStay:controls.scyeStay, scyeDraw:controls.scyeDraw};
+let activeStay = otherStay;
+function selectStay(mess: boolean) {
+  const next = mess ? messStay : otherStay;
+  if (next === activeStay) return;
+  for (const k of ['scyeStay','scyeDraw'] as const) {
+    activeStay[k] = controls[k];
+    controls[k] = next[k];
+    const row = k === 'scyeStay' ? scyeStayRow : scyeDrawRow;
+    row.querySelector('input')!.value = row.querySelector('span')!.textContent = String(next[k]);
+  }
+  activeStay = next;
+}
 const canvasRow = slider('canvas', 'Canvas stiffness, × cloth', 1, 100, 1, sliderBox);
 canvasRow.title = 'Bending stiffness at the reference canvas thickness of 0.6 mm.';
 const backSeamRow = slider('backSeam', 'Along centre back, × cloth', 0, 128, 1, sliderBox);
@@ -1387,7 +1477,7 @@ const fitPanel = waistcoatPanel(document.getElementById('waistcoat-fit')!, () =>
   draw();
 }, draw, previewFit);
 
-function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFit = false, resume?: ClothPose): void {
+function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFit = false, resume?: ClothPose, recut?: DrapeMesh): void {
   if (!reference) {
     const layer = outfit[worn.length]!;
     key = layer.key;
@@ -1464,7 +1554,10 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   const shoulder = outfit[worn.length]!.shoulder;
   const pattern = !reference && shoulder === undefined && vent === defaultVent(key) && lay === 'forward'
     ? outfit[worn.length]!.pattern : undefined;
-  const cut = pattern && controls.pressed && !quickBox.checked && spacing === 0.5
+  const mess = key === 'cpg-mess-jacket';
+  if (!reference) selectStay(mess);
+  // Precomputed cuts have a different shoulder match and vertex order.
+  const cut = !mess && pattern && controls.pressed && !quickBox.checked && spacing === 0.5
     ? staticCut(key) : undefined;
   if (reference) {
     garment = { ...reference.garment, form: scaleGirth(reference.garment.form, girthScale) };
@@ -1509,8 +1602,16 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   }
   const wedge = Number(wedgeSelect.value);
   const trial = canCrop && hasSleeves ? sleeveTrial : undefined;
-  if (resume) { mesh = resume.mesh; meshSource = 'live'; }
-  else if (reference) mesh = reference.mesh;
+  if (recut) { mesh = recut; meshSource = 'live'; }
+  else if (resume) { mesh = resume.mesh; meshSource = 'live'; }
+  else if (crown?.bodiceOnly) {
+    mesh = fittingMesh(garment, {crown:null, under:null}, 'bodice');
+    meshSource = 'live';
+  } else if (crown) {
+    crown.setBaseline(fittingMesh(garment, {crown:null, under:null}));
+    mesh = fittingMesh(garment, {crown:balancedTrial.shares, under:null});
+    meshSource = 'live';
+  } else if (reference) mesh = reference.mesh;
   else if (trial || wedge || (canCrop && (sleevePreview || sleeveCompare))) {
     const plan = backWedge(trial?.plan ?? (wedge ? { ...garment.plan, frontEase: 'fine-taper' } : garment.plan), wedge);
     const result = garmentMesh(garment, controls.pressed, resolution, plan);
@@ -1522,7 +1623,10 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   } else if (built?.garment === garment && built.pressed === controls.pressed && built.resolution === resolution) {
     mesh = built.mesh;
   } else {
-    const result = garmentMesh(garment, controls.pressed, resolution);
+    const result = mess ? {
+      mesh: fittingMesh({...garment, creases: controls.pressed ? garment.creases : {}},
+        {crown:marshTrial.shares,plainShoulder:marshTrial.plainShoulder,under:null}, 'full', resolution), cached:false,
+    } : garmentMesh(garment, controls.pressed, resolution);
     mesh = result.mesh;
     meshSource = result.cached ? 'cached' : 'live';
     built = { garment, pressed: controls.pressed, resolution, mesh };
@@ -1534,8 +1638,8 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     fitLength.value = '';
     fitStage.value = '';
   }
-  const stage = fitStage.value;
-  if (!resume && (stage === 'bodice' || stage === 'without-collar' || stage === 'without-sleeves')) {
+  const stage = crown ? (crown.bodiceOnly ? 'bodice' : 'without-collar') : fitStage.value;
+  if (!resume && !crown && (stage === 'bodice' || stage === 'without-collar' || stage === 'without-sleeves')) {
     mesh = loungeFittingStage(mesh, stage);
     meshSource = 'live';
   }
@@ -1670,11 +1774,21 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     if (making && garment.turnUp) making.plies.forEach((n, t) => extraPlies![t]! += n);
     const sewn = making ? making.seams : mesh.seams;
     const tailoredSleeves = coat && intact.seams.some(coatArmhole);
-    const roll = tailoredSleeves ? sleeveHeadRoll(intact) : undefined;
+    const head = mess && tailoredSleeves ? marshHead(intact, controls.rope) : undefined;
+    if (updateDisplay) ropeRow.style.display = head ? '' : 'none';
+    const roll = head ? (controls.rope ? head : undefined) : tailoredSleeves ? sleeveHeadRoll(intact) : undefined;
     const stays = garment.backStays;
     const neck = stays ? backNeckStay(intact, controls.neckStay) : undefined;
-    const scye = stays ? backScyeStay(intact, controls.scyeStay, controls.scyeDraw) : undefined;
+    // The fitting trial bonds the strip at its flat length. Keep the
+    // reinforced faces and edge bending, without a separate tensioned tape.
+    const scyeWidth = controls.scyeStay;
+    const scye = stays ? backScyeStay(intact, scyeWidth, controls.scyeDraw, mess) : undefined;
     const hems = garment.canvas ? hemBands(mesh, garment.key) : undefined;
+    if (updateDisplay && crown) {
+      crown.setStay(mesh, scye, scyeWidth);
+      crownRoll = head;
+      appliedRope = controls.rope;
+    }
     const stayCoverage = (t: number) => Math.max(neck?.coverage[t] ?? 0, scye?.coverage[t] ?? 0, hems?.linen?.coverage[t] ?? 0);
     // Treat the faced stand as two plies bending together (2³). Carry
     // the support past the last eye so it cannot hinge at that button.
@@ -1722,6 +1836,13 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       if (shirt && pleatOf && f3(t).some(v => pleatOf[v])) return 6;
       return l === 0 ? 1 : l === 2 ? chestRigidity : canvasRigidity;
     });
+    if (head) {
+      // The bias canvas supports the body up to the attachment.
+      for (let t=0; t<faceBending.length; t++) {
+        const cover = f3(t).reduce((sum,v) => sum+head.canvas[v]!,0)/3;
+        faceBending[t]! += 25 * cover;
+      }
+    }
     if (updateDisplay) {
       neckStayRow.style.display = scyeStayRow.style.display = stays ? '' : 'none';
       document.getElementById('neck-key')!.hidden = !neck;
@@ -1780,16 +1901,21 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       } : roll && { formLoft: roll.loft }),
       ...(inverseTakeUp && { inverseTakeUp }),
       ...(scye && { stayScale: scye.scale }),
-      ...(((canCrop && !trial?.pitch) || roll) && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
+      // The sleeved fit already carries curvature along the stitch line.
+      ...(crown && scye?.open.length && { openScyes: scye.open }),
+      ...(((canCrop && !trial?.pitch) || tailoredSleeves) && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
         .filter(s => s.join === 'armhole' && isCoatFront(s.a) && unmirrored(s.b) === 'topsleeve')
         .flatMap(s => s.pairs.flat())) }),
       ...(tailoredSleeves || scye ? { stayedEdges: [
-        ...mesh.seams.filter(coatArmhole).map(s => s.pairs.map(([body]) => body)),
-        ...scye?.open ?? [],
+        ...mesh.seams.filter(s => coatArmhole(s) && (!mess || isCoatFront(s.a)))
+          .map(s => s.pairs.map(([body]) => body)),
+        ...(mess ? [] : scye?.open ?? []),
       ] } : {}),
       ...(making && { interliningDensity: making.density, stayedEdges: making.stayedEdges }),
+      ...(head && { headStrips: head.strips }),
+      ...(head && { rollContacts: head.contacts }),
       seamBending: seamBending(sewn, canCrop ? controls.backSeam : 0, tailoredSleeves,
-        shoulderSupport(garment, canvasRigidity)),
+        shoulderSupport(garment, canvasRigidity), mess),
       stitches: sewn.filter((s) => s.join !== 'fastening').flatMap((s) => s.pairs),
       ties: buttonLayout?.ties ?? fastening.flatMap((s) => s.pairs),
       pins,
@@ -1855,7 +1981,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     return;
   }
   if (!embedded && !reference && !compareBox.checked && !quickBox.checked && outfit.length === 1 &&
-      !sleevePreview && !sleeveCompare) {
+      !crown && !sleevePreview && !sleeveCompare) {
     const identify = (physical: ReturnType<typeof preparePhysicalSetup>, cloth: Cloth) =>
       poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: NEWTON_SCHEDULE,
         collarUp: collarUp.checked, panels: mesh.panels, seams: mesh.seams, braces: mesh.braces, folds: mesh.folds, sides: mesh.foldSides,
@@ -2133,6 +2259,90 @@ function largestMove(a: Float32Array, b: Float32Array): { by: number; at: number
 // deformation on the dressed mesh. The latest pointer sample replaces older ones.
 const sleevePreview = new URLSearchParams(location.search).has('sleeve-preview');
 const sleeveCompare = new URLSearchParams(location.search).has('sleeve-compare');
+let easeTimer: number | undefined;
+let easeRevision = 0;
+let presetRevision = -1;
+function sewCrown(cut: DrapeMesh) {
+  reset(undefined, false, true, undefined, cut);
+  run(true);
+  updateRunButton();
+}
+let easeWorker: Worker | undefined;
+let sleevePose: ClothPose | undefined;
+let bodicePose: ClothPose | undefined;
+const ropeFits = new WeakMap<DrapeMesh, RopeFits>();
+let appliedRope = controls.rope;
+function rememberRope(pose: Float32Array) {
+  if (!crown || crown.bodiceOnly) return;
+  const fits = ropeFits.get(mesh) ?? new RopeFits();
+  ropeFits.set(mesh, fits);
+  fits.remember(appliedRope, pose);
+  crown.setPrevious(fits.previous === undefined ? undefined : biteLabel(fits.previous));
+}
+let compareCrown = false;
+let originalCrown: Surface | undefined;
+let rake = -1;
+let crownRoll: ReturnType<typeof marshHead> | undefined;
+const crownLayers = new WeakMap<Surface, { sleeve: Surface; body: Surface; mapped?: Surface; foundation?: Surface }>();
+const crown = key === 'cpg-mess-jacket' && outfit.length === 1 && params.size === 0 &&
+  new URLSearchParams(location.search).has('sleeve-fit') ? crownPanel(root, (distribution, preset) => {
+    const revision = ++easeRevision;
+    if (preset) presetRevision = revision;
+    window.clearTimeout(easeTimer);
+    easeTimer = window.setTimeout(() => {
+      if (!positions) return;
+      if (!easeWorker) {
+        easeWorker = new Worker(new URL('./crownWorker.ts', import.meta.url), { type: 'module' });
+        easeWorker.onmessage = ({ data }: MessageEvent<{ revision: number; pose: ClothPose; error?: string }>) => {
+          if (data.revision !== easeRevision) return;
+          easeTimer = undefined;
+          if (data.error) return crown?.status(data.error);
+          if (data.revision === presetRevision) {
+            // Display the old fit mapped to the new vertices while the
+            // preset is sewn, independent of the previous ease or roll.
+            positions = data.pose.positions;
+            sewCrown(data.pose.mesh);
+          } else resumeFitting(data.pose);
+          crown?.status('Settling…');
+        };
+        easeWorker.onerror = () => {
+          easeWorker?.terminate();
+          easeWorker = undefined;
+          crown?.status('Unable to refit. Adjust a slider to retry.');
+        };
+      }
+      // Keep the displayed pose still during remeshing. Newer edits supersede
+      // work in flight, and only the latest result starts a cloth worker.
+      run(false);
+      const { plan, creases, folds, pleatFolds, fine } = garment;
+      easeWorker.postMessage({ revision, mesh, positions, distribution,
+        pattern: { plan, creases, folds, pleatFolds, ...(fine && { fine }) } } satisfies CrownRequest);
+    }, 160);
+  }, compare => {
+    compareCrown = compare;
+    draw();
+  }, () => {
+    rake = -rake;
+    draw();
+  }, bodiceOnly => {
+    // The open armhole needs its own solve from the undressed pattern.
+    if (bodiceOnly) sleevePose = { mesh, positions: positions!.slice() };
+    else if (settled) bodicePose = { mesh, positions: positions!.slice() };
+    const saved = bodiceOnly ? bodicePose : sleevePose;
+    reset(undefined, true, false, saved);
+    if (saved) {
+      settled = true;
+      crown?.status('Settled');
+    } else {
+      crown?.status('Settling bodice…');
+      run(true);
+    }
+    updateRunButton();
+  }, draw, ropeRow) : undefined;
+if (crown) {
+  quickBox.checked = false;
+  crown.setRope(controls.rope,showBite(),false);
+}
 if (sleeveCompare) root.classList.add('sleeve-preview');
 let pendingSleeve: { originals: SleeveCurvePath[]; curves: SleeveCurvePath[] } | undefined;
 if (sleevePreview) {
@@ -2257,6 +2467,7 @@ async function loop(mine: number): Promise<void> {
       }
     } catch (e) {
       if (mine !== generation) return;
+      crown?.status(String(e));
       readout.textContent = String(e);
       running = false;
       nameTag.textContent = figureName() + ' · Stopped';
@@ -2279,6 +2490,7 @@ async function loop(mine: number): Promise<void> {
     if (!neckLetGo && drape.time >= NEWTON_SCHEDULE.sew + NEWTON_SCHEDULE.release) letGoOfNeck();
     if (!dressed && drape.time >= dressedAt) {
       dressed = true;
+      crown?.status('Settling…');
       sleeveStatus(sleeveCompare ? 'Settling…' : 'Drag a curve handle to update the cloth');
       if (!peer && outfit.length === 1 && !fitting) {
         buttonHint.textContent = buttonHelp;
@@ -2381,6 +2593,15 @@ async function loop(mine: number): Promise<void> {
             readout.textContent += persisted ? '\nFull fit saved locally' : '\nFull fit saved for this tab';
           }
         });
+      }
+      if (crown && easeTimer === undefined) {
+        rememberRope(finished);
+        if (!originalCrown) {
+          draw();
+          originalCrown = liveSurface;
+          crown.ready(mesh);
+        }
+        if (easeTimer === undefined) crown.status('Settled');
       }
       sleeveStatus('Settled · drag a handle to update');
       if (!previewMesh && bookStandard && !embedded) {
@@ -2590,7 +2811,8 @@ function frameCoat(garment: DrapeGarment, surface: Surface, dressed: boolean) {
   if (high > low) coatFrame = { garment, dressed, midY: (low + high) / 2, height: high - low };
 }
 
-const initialView = sleeveCompare ? { azimuth: -0.31, elevation: 0.12, zoom: 2.4, panX: 0, panY: 120 } : { azimuth: -0.31, elevation: 0.12, zoom: frameMode() === 'torso' ? 1.35 : 1, panX: 0, panY: 0 };
+const crownProfile = crown && new URLSearchParams(location.search).has('profile');
+const initialView = crown ? { azimuth: crownProfile ? 0 : -Math.PI/2, elevation: 0, zoom: 1, panX: 0, panY: 0 } : sleeveCompare ? { azimuth: -0.31, elevation: 0.12, zoom: 2.4, panX: 0, panY: 120 } : { azimuth: -0.31, elevation: 0.12, zoom: frameMode() === 'torso' ? 1.35 : 1, panX: 0, panY: 0 };
 const view = { ...initialView };
 let beforeTape: typeof view | undefined;
 let figureMesh: Surface;
@@ -2707,8 +2929,11 @@ function renderPieces() {
 
 /** `faces` (vertex triples) whose vertices all lie on shown pieces. */
 function shownFaces(mesh: DrapeMesh, hidden: Set<string>, faces: ArrayLike<number>, source?: number[]): Uint32Array {
-  if (hidden.size === 0) return Uint32Array.from(faces);
-  const on = (v: number) => !hidden.has(unmirrored(mesh.panels[mesh.panelOf[source?.[v] ?? v]!]!));
+  if (!crown && hidden.size === 0) return Uint32Array.from(faces);
+  const on = (v: number) => {
+    const label = mesh.panels[mesh.panelOf[source?.[v] ?? v]!]!;
+    return crown ? !label.endsWith(' mirrored') : !hidden.has(unmirrored(label));
+  };
   const kept: number[] = [];
   for (let t = 0; t < faces.length; t += 3) if (on(faces[t]!) && on(faces[t + 1]!) && on(faces[t + 2]!)) kept.push(faces[t]!, faces[t + 1]!, faces[t + 2]!);
   return Uint32Array.from(kept);
@@ -2767,7 +2992,7 @@ function draw(): void {
     figureMesh = surface;
     glView.setForm(surface);
   }
-  const P = positions;
+  const P = (crown?.comparingRope ? ropeFits.get(mesh)?.reference : undefined) ?? positions;
   if (!P) return;
   const fabric = FABRICS[fabricSelect.value]?.fabric;
   // The cloth uploaded again only when it has changed, not as the view turns.
@@ -2785,7 +3010,7 @@ function draw(): void {
     else coatFrame = undefined;
   }
   const onlyStructure = structureBox.checked;
-  const showFigure = !onlyStructure && (figureOnly || !hidden.has(FORM_LABEL));
+  const showFigure = !crown && !onlyStructure && (figureOnly || !hidden.has(FORM_LABEL));
   glView.showForm(showFigure);
   const visibleOutfit = outfit.filter(layer => layer.visible);
   const hasLower = visibleOutfit.some(layer => lowerGarment(layer.key));
@@ -2796,7 +3021,7 @@ function draw(): void {
   const waist = figure.levels.waist.y;
   glView.fadeForm(figureOnly || visibleBraces.length ? [0,0,0] : hasUpper && !hasLower ? [1, waist - 3, waist + 3]
     : hasLower && !hasUpper ? [-1, waist + 5, waist + 17] : [0, 0, 0]);
-  const layers: { surface: Surface; fabric: Fabric | undefined; thickness?: number }[] = [];
+  const layers: Parameters<typeof glView.setClothes>[0] = [];
   let shown: DrapeGarment | undefined;
   let garmentCount = 0;
   function show(layer: Layer, pattern: DrapeGarment, surface: Surface, buttons: Surface | undefined) {
@@ -2805,8 +3030,58 @@ function draw(): void {
       shown = pattern;
       garmentCount++;
     }
-    const material = FABRICS[layer.fabric]?.fabric;
+    const material = crown ? undefined : FABRICS[layer.fabric]?.fabric;
     const thickness = thicknessInches(layer.weight ?? defaultWeight(layer));
+    if (crown) {
+      if (crown.bodiceOnly) {
+        layers.push({ surface, fabric: undefined });
+        return;
+      }
+      let parts = crownLayers.get(surface);
+      if (!parts) {
+        const source = flat!.drawing.source;
+        const split = (faces: Uint32Array) => {
+          const sleeve: number[] = [], body: number[] = [];
+          for (let i = 0; i < faces.length; i += 3) {
+            const v = source[faces[i]!]!;
+            const target = mesh.panels[mesh.panelOf[v]!]!.includes('sleeve') ? sleeve : body;
+            target.push(faces[i]!, faces[i+1]!, faces[i+2]!);
+          }
+          return [Uint32Array.from(sleeve), Uint32Array.from(body)] as const;
+        };
+        const [sleeve, body] = split(surface.faces);
+        const [cap, seams] = split(surface.extraFaces!);
+        parts = { sleeve: { ...surface, faces:sleeve, extraFaces:cap },
+          body: { ...surface, faces:body, extraFaces:seams } };
+        crownLayers.set(surface, parts);
+      }
+      const alignment = -Math.sin(view.azimuth)*Math.cos(view.elevation);
+      const opacity = 0.18 + 0.82 * Math.max(0, Math.min(1, (alignment-0.05)/0.95));
+      const mapRoll = crown.showRoll && !compareCrown && crownRoll;
+      if (mapRoll && !parts.mapped) {
+        const colours = surface.colours.slice();
+        const thin = rgb('#007783'), thick = rgb('#ffb52e'), canvasTint = rgb('#75bcff');
+        flat!.drawing.source.forEach((v,i) => {
+          const bias = mapRoll.canvas[v]!;
+          if (bias) {
+            for (let k=0; k<3; k++) colours[3*i+k] = colours[3*i+k]!*(1-bias) + canvasTint[k]!*bias;
+          }
+          if (!mapRoll.coverage[v]) return;
+          const t = Math.min(1, mapRoll.loft[v]! / (IN * 0.125));
+          // Feather the tint at the cut edge instead of outlining mesh triangles.
+          const alpha = mapRoll.coverage[v]!;
+          for (let k=0; k<3; k++) {
+            const tint = thin[k]!*(1-t) + thick[k]!*t;
+            colours[3*i+k] = colours[3*i+k]!*(1-alpha) + tint*alpha;
+          }
+        });
+        parts.mapped = { ...parts.sleeve, colours };
+        parts.foundation = { ...parts.body, colours };
+      }
+      layers.push({ surface: mapRoll ? parts.mapped! : parts.sleeve, fabric: undefined, rake });
+      layers.push({ surface: mapRoll ? parts.foundation! : parts.body, fabric: undefined, opacity });
+      return;
+    }
     layers.push({ surface, fabric: material, thickness });
     if (surface.belt) layers.push({ surface: surface.belt, fabric: material });
     if (surface.buckles) layers.push({ surface: surface.buckles, fabric: BUTTONS.brass });
@@ -2824,7 +3099,9 @@ function draw(): void {
     if (item.covered && outfit[i+1]?.visible) show(outfit[i]!, fixed.garment, item.covered, item.coveredButtons);
     else show(outfit[i]!, fixed.garment, item.surface, item.buttons);
   });
-  show(outfit[worn.length]!, garment, liveSurface, liveButtons);
+  const reference = compareCrown && originalCrown;
+  show(outfit[worn.length]!, garment, reference || liveSurface,
+    crown ? undefined : liveButtons);
   updateDraftHud(garmentCount === 1 ? shown : undefined);
   if (onlyStructure) {
     const seen = new Set<Surface>();
@@ -2853,6 +3130,8 @@ function draw(): void {
   if (roomBox.checked) drawRoom ??= fittingRoom(document.getElementById('stage')!, canvas);
   const eye = drawRoom?.(cam, roomBox.checked, soleY, showFigure ? figure : undefined);
   glView.draw(cam, eye);
+  if (crown && originalCrown) crown.project(mesh, v =>
+    onScreen(cam, canvas, P[3*v]! / IN, P[3*v+1]! / IN, P[3*v+2]! / IN));
   drawnWidth = canvas.clientWidth;
   drawnHeight = canvas.clientHeight;
   drawnDpr = window.devicePixelRatio;
@@ -2934,7 +3213,9 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
       : facing ? 'Black barathea with silk satin lapels' : 'Black barathea'
     : fabric?.lines === undefined || unmarked.length === 0 ? '' : `Stripes run straight up the pattern on ${unmarked.join(', ')}: no grainline or crease marked`;
   const colours = new Float32Array(inches.length);
-  const palette = COLOURS.map((c) => rgb(fabric?.colour ?? c));
+  const palette = crown
+    ? mesh.panels.map(label => rgb(label.includes('sleeve') ? '#bdb4a4' : '#344247'))
+    : COLOURS.map((c) => rgb(fabric?.colour ?? c));
   for (let i = 0; i < source.length; i += 1) {
     const v = source[i]!;
     colours.set(palette[mesh.panelOf[v]! % palette.length]!, 3 * i);
@@ -2975,7 +3256,7 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   const shawl = mesh.shawlFacing && facing && topcollar
     && !hidden.has(FACING_LABEL) && !hidden.has(TOPCOLLAR_LABEL)
     && shawlFacing(mesh, topcollar, facing, inches);
-  const fronts = !shawl && facing && garment.facing && !hidden.has(FACING_LABEL)
+  const fronts = !crown && !shawl && facing && garment.facing && !hidden.has(FACING_LABEL)
     ? withFacing(shell, printedFacing(facing), rgb(fabric?.colour ?? '#b58c62'), !hidden.has(garment.facing.piece), thickness)
     : shell;
   const cuffs = garment.turnUp && withTurnUps(shell, mesh, source, garment.turnUp, print?.point ?? clothUV.point, thickness);
@@ -3002,6 +3283,12 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
 }
 
 function camera(): Camera {
+  if (crown) {
+    const scale = Math.min(canvas.clientHeight / 16, canvas.clientWidth / 14) * (crownProfile ? 2 : 1);
+    const midY = garment.form.levels.armpit.y + (crownProfile ? 5.8 : 3);
+    return { ...view, scale, midY, panX: -8 * Math.cos(view.azimuth) * scale,
+      panY: 8 * Math.sin(view.azimuth) * Math.sin(view.elevation) * scale };
+  }
   const frame = framing();
   // Keep shoulder measurements and comparison panes orthographic.
   if (shoulderTape || compareBox.checked || embedded || sleeveCompare) return frame;
@@ -3637,6 +3924,7 @@ canvas.addEventListener('pointermove', ev => {
     view.azimuth += dx * 0.01;
     view.elevation = Math.max(roomBox.checked ? 0 : -1.4, Math.min(1.4, view.elevation + dy * 0.01));
   } else if (pointers.size === 2) {
+    if (crown) return;
     // Keep the model point under the midpoint while pinching or panning.
     const other = [...pointers.values()].find(p => p.pointerId !== ev.pointerId)!;
     const distance = (p: PointerEvent) => Math.max(1, Math.hypot(other.clientX - p.clientX, other.clientY - p.clientY));
@@ -3683,7 +3971,7 @@ canvas.addEventListener('pointerup', ev => {
   }
   endGrip(ev);
   if (!tap || gesture === 'tool' || rulerBox.checked) return;
-  const fastening = mode === 'orbit' && !buttonFront.disabled && !buttonFrontRow.hidden && !roomBox.checked &&
+  const fastening = !crown && mode === 'orbit' && !buttonFront.disabled && !buttonFrontRow.hidden && !roomBox.checked &&
     !figureOnly && !structureBox.checked && ev.button === 0 && buttonLayout;
   if (!fastening) return;
   const box = canvas.getBoundingClientRect();
@@ -3697,6 +3985,7 @@ canvas.addEventListener(
   'wheel',
   (ev) => {
     ev.preventDefault();
+    if (crown) return;
     const wheel = readWheel(ev);
     if (wheel.pinch) view.zoom = Math.max(0.2, Math.min(20, view.zoom * wheel.zoom));
     else {

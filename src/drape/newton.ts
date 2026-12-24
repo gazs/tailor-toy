@@ -9,6 +9,7 @@
  * The viewer can stop early for a preview. The full solve keeps all hinge couplings.
  */
 
+import { rollGap, type RollContact } from './marsh';
 import { HALF_CLOTH } from './clothThickness';
 import { crownWindows, type SeamBend } from './seamBending';
 import { collarContact, type Contact } from './collarContact';
@@ -47,6 +48,10 @@ export interface NewtonSetup extends DrapeSetup {
   readonly stayScale?: readonly number[];
   /** Ordered body-side stitch vertices. */
   readonly stayedEdges?: readonly (readonly number[])[];
+  /** Open back stay paths without a sleeve seam to support their curvature. */
+  readonly openScyes?: readonly (readonly number[])[];
+  readonly rollContacts?: readonly RollContact[];
+  readonly headStrips?: readonly import('./marsh').HeadStrip[];
   readonly seamBending?: readonly SeamBend[];
   /** Temporary dressing guides. Depths in metres, NaN off the torso. */
   readonly support?: {
@@ -503,6 +508,14 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     }
   }
   setup.seamBending?.forEach(addStrip);
+  for (const { vertices, widths } of setup.headStrips ?? []) {
+    for (let i=1; i+1<vertices.length; i++) {
+      const a = vertices[i-1]!, b = vertices[i]!, c = vertices[i+1]!;
+      if (a === c || !edgeFace.has(edgeKey(a,b)) || !edgeFace.has(edgeKey(b,c))) continue;
+      links.push(a,c);
+      strips.push({a,b,c,width:widths[i]!});
+    }
+  }
   // Let the collar clear the lapels before engaging its canvas.
   const beforeTurn = strips.length;
   for (const { vertices, width, fold: onFold } of setup.collarStrips ?? []) {
@@ -516,8 +529,15 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       strips.push({ a, b, c, width });
     }
   }
-  const curves = crownWindows(setup.seamBending ?? [], (a, b) => edgeFace.has(edgeKey(a, b)));
-  for (const { ids } of curves) links.push(ids[0]!, ids[2]!, ids[0]!, ids[3]!, ids[1]!, ids[3]!);
+  for (const {a,b,v} of setup.rollContacts ?? []) links.push(a,b,a,v,b,v);
+  const curves = crownWindows(setup.seamBending ?? [], (a, b) => edgeFace.has(edgeKey(a, b)), setup.openScyes, setup.stitches);
+  // Across a pitch a body stitch replaces two coincident sleeve points.
+  // Its neighbours on the sleeve need explicit matrix links too.
+  for (const { ids } of curves) {
+    for (let i = 1; i < ids.length; i++) for (let j = 0; j < i; j++) {
+      if (i-j > 1 || !edgeFace.has(edgeKey(ids[i]!, ids[j]!))) links.push(ids[i]!, ids[j]!);
+    }
+  }
   const edges = Uint32Array.from(links);
   let lease = cache?.acquire(n, faces, edges, H, setup.factorBackend, setup.settle);
   let matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend, setup.settle);
@@ -537,6 +557,11 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     }
     return slots;
   }
+  const rolls = (setup.rollContacts ?? []).map(({a,b,v,t,rise,side}) => ({
+    a,b,v,t,rise,side,ids:[a,b,v], slots:[a,b,v].flatMap((row,i) =>
+      [a,b,v].slice(0,i+1).map(col => matrix.slot(row,col))),
+  }));
+  const rollGradient = new Float64Array(9);
   const allowances = strips.map(({ a, b, c, width }) => ({
     a, b, c, width, ab: matrix.slot(a, b), bc: matrix.slot(b, c), ac: matrix.slot(a, c),
   }));
@@ -916,6 +941,22 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       if (derivatives) {
         grad[i] = grad[i]! + k * gap;
         if (assemble) matrix.addDiagonal(v, 0, 0, k);
+      }
+    }
+    // Load the domette as the sewing pins release. Compression modulus
+    // per unit depth is a fitting estimate (N/m³), integrated over cloth.
+    if (ph.g) for (const roll of rolls) {
+      const gap = rollGap(P, roll, derivatives ? rollGradient : undefined);
+      if (gap >= 0) continue;
+      const k = 4e6 * (ph.g / GRAVITY) * area[roll.v]!;
+      E += 0.5 * k * gap * gap;
+      if (!derivatives) continue;
+      let slot = 0;
+      for (let i = 0; i < 3; i++) {
+        for (let axis = 0; axis < 3; axis++)
+          grad[3 * roll.ids[i]! + axis]! += k * gap * rollGradient[3 * i + axis]!;
+        if (assemble) for (let j = 0; j <= i; j++)
+          matrix.addOuter(roll.slots[slot++]!, rollGradient, 3 * i, 3 * j, k);
       }
     }
     // Stay tape resists length changes along the edge only. Its Gauss–Newton

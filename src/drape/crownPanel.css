@@ -1,0 +1,95 @@
+.crown-panel, .crown-panel .walk { position:absolute; inset:0; pointer-events:none; user-select:none }
+.crown-panel { color:#20352f; font:13px/1.55 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+.crown-panel header, .crown-panel footer { position:absolute; background:#faf9f1ed; padding:12px 18px; border-radius:9px; left:18px }
+.crown-panel header { top:18px }
+.crown-panel small { text-transform:uppercase; letter-spacing:.12em; font-weight:650 }
+.crown-panel h1 { font:30px Georgia,serif; margin:3px 0 }
+.crown-panel footer { bottom:18px }
+.crown-panel svg { fill:none; stroke-linecap:round; stroke-linejoin:round; opacity:.85 }
+.crown-panel .walk span, .crown-panel .walk button { position:absolute; transform:translate(-50%,-50%) }
+.walk span, .walk button:after { font:600 12px system-ui,sans-serif; background:#fcfaf2; color:#172f2a; border-radius:5px; padding:3px 7px; white-space:nowrap }
+.walk button { width:32px; height:32px; background:none; border:0; padding:0; pointer-events:auto; cursor:ns-resize; touch-action:none; display:grid; place-items:center }
+.walk button:before { content:''; width:var(--size); height:var(--size); background:#007469; border:2px solid white; border-radius:50%; box-shadow:0 1px 4px #0006 }
+.walk button.back:before { background:#aa4516 }
+.walk button:after { content:attr(data-amount); position:absolute; transform:translate(var(--dx),var(--dy)) }
+
+.walk button:is(:hover,:focus-visible,.active) { z-index:1 }
+.walk button:is(:hover,:focus-visible,.active):before { background:#f6cf62 }
+.walk button:is(:hover,:focus-visible,.active):after { background:#f6cf62 }
+@media(max-width:600px), (max-height:600px) {
+  .crown-panel header, .crown-panel footer { left:8px; padding:6px 10px; font-size:11px }
+  .crown-panel h1 { display:none }
+  .walk button:after { display:none }
+  .walk button:is(:hover,:focus-visible,.active):after { display:block }
+}
+
+.crown-panel .under-total { color:#52408c; font-weight:600 }
+.walk button.lower:before { background:#52408c }
+
+.crown-panel .transfer { font-weight:650 }
+.walk button.selected:before { background:#ffcf53; box-shadow:0 0 0 3px #243931,0 0 0 5px white }
+.walk button.selected:after { background:#ffcf53 }
+.crown-panel footer { max-width:min(380px, calc(100% - 72px)) }
+.crown-panel .presets { margin:0 0 8px; padding-bottom:8px; border-bottom:1px solid #ced3c9 }
+.crown-panel select { pointer-events:auto; width:100%; font:600 14px system-ui; color:#20352f;
+  border:1px solid #acbcb3; background:#fffefa; padding:6px 9px; border-radius:6px; cursor:pointer }
+.crown-panel .preset-note { margin-top:5px; font-size:12px; line-height:1.35 }
+@media(max-height:740px) {
+  .crown-panel footer { padding:8px 12px; bottom:6px; font-size:11px }
+  .crown-panel .presets { margin-bottom:4px; padding-bottom:4px }
+  .crown-panel .preset-note { font-size:11px }
+}
+.crown-panel .source-link { pointer-events:auto; background:none; border:0; padding:2px 0 0; font:600 12px system-ui; color:#146252; text-decoration:underline; cursor:pointer }
+.crown-panel dialog { pointer-events:auto; user-select:text; color:#213932; background:#fffef9; width:min(760px,85vw); max-height:85vh; padding:0 18px 16px; border:0; border-radius:10px; font-size:14px }
+.crown-panel dialog::backdrop { background:#14211fc2 }
+.crown-panel dialog form { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; background:#fffef9; padding:12px 0; border-bottom:1px solid #ccd4ca }
+.crown-panel dialog button { font:inherit; color:white; background:#23594a; border:0; border-radius:5px; padding:5px 12px; cursor:pointer }
+.crown-panel dialog img { width:100%; display:block }
+.crown-panel .body-toggle { display:flex; align-items:center; gap:6px; margin-top:5px; font-weight:600; pointer-events:auto; cursor:pointer }
+.crown-panel .body-toggle input { margin:0; accent-color:#146252; cursor:pointer }
+.crown-panel.bodice-only header > :not(.body-toggle, .stay-note, .sewing, [role=status]), .crown-panel.bodice-only footer { display:none }
+.crown-panel.bodice-only .body-toggle { margin-top:0 }
+.crown-panel .sewing:disabled { opacity:.5; cursor:wait }
+.crown-panel .sewing-map nav { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 }
+.crown-panel .sewing-map nav button[aria-pressed=false] { background:#e6ede8; color:#20352f }
+.crown-panel .sewing-map svg { display:block; width:100%; background:#f5f3e9; opacity:1; overflow:hidden }
+.crown-panel .sewing-map text { font:600 .58px system-ui; text-anchor:middle; fill:#193e36; stroke:#f5f3e9; stroke-width:.16; paint-order:stroke }
+.crown-panel .sewing-map .key { margin-top:10px; font-size:13px }
+.crown-panel .stay-map, .crown-panel .stay-note { display:none }
+.crown-panel.show-stay .stay-map { display:block; position:absolute; inset:0; opacity:1 }
+.crown-panel.show-stay header > :not(.body-toggle, .stay-note, .sewing, [role=status]), .crown-panel.show-stay footer { display:none }
+.crown-panel.show-stay header .stay-note { display:block; margin:7px 0; padding-left:9px; border-left:4px solid #e4aa25; font-size:12px }
+.crown-panel.show-stay header { z-index:1 }
+
+.crown-panel .roll-note, .crown-panel:is(.no-roll,.bodice-only,.show-stay) .roll-toggle { display:none }
+.crown-panel.show-roll .roll-note { display:block; position:fixed; bottom:16px; left:16px; padding:12px 14px; border-radius:9px; background:#faf9f1ed; border-left:4px solid #007783; font-size:12px }
+.crown-panel .roll-note svg { display:block; opacity:1; margin:4px 0 }
+.crown-panel.show-roll header > :not(.body-toggle,.roll-note,.sewing,[role=status]), .crown-panel.show-roll footer { display:none }
+
+.crown-panel .roll-line { display:none }
+.crown-panel.show-roll .roll-line { display:block; position:absolute; inset:0; opacity:1 }
+.crown-panel.show-roll header { z-index:1 }
+.crown-panel .roll-note i { display:inline-block; width:24px; height:9px; border-radius:2px; margin-right:4px }
+/* Leave room for the upper front ease label in the head-on view. */
+.crown-panel header { line-height:1.35; padding-block:9px }
+.crown-panel header .body-toggle { margin-top:3px }
+
+.crown-panel .rope-tools {
+  position:absolute; top:18px; right:18px; width:180px; padding:10px 14px; border-radius:9px; background:#faf9f1ed;
+  pointer-events:auto; font-weight:650;
+}
+.crown-panel .rope-amount { display:grid; grid-template-columns:1fr auto; gap:6px }
+.crown-panel .rope-tools button {
+  width:100%; margin-top:8px; border:0; border-radius:5px; padding:5px;
+  background:#dfebe4; color:#146252; font:inherit; cursor:pointer; touch-action:none;
+}
+.crown-panel .rope-tools button[aria-pressed=true] { background:#146252; color:white }
+.crown-panel .rope-tools button:disabled { opacity:.55 }
+.crown-panel .rope-amount input { grid-row:2; grid-column:1/-1; width:100%; margin:0; accent-color:#146252; cursor:ew-resize }
+.crown-panel .rope-amount span { color:#146252 }
+.crown-panel:is(.bodice-only,.show-stay) .rope-tools { display:none }
+@media(max-width:560px) {
+  .crown-panel .rope-tools { position:fixed; top:auto; bottom:12px; right:8px; width:135px }
+  .crown-panel:not(.show-roll) footer { bottom:120px }
+  .crown-panel.show-roll .roll-note { bottom:84px }
+}

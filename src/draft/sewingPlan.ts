@@ -571,7 +571,7 @@ function nearestKept(along: readonly { t: number; kept: boolean }[], t: number):
  * twice; the ring's first point is `ring.start`, and the last stretch's end lands back on
  * it and is dropped.
  */
-function panelOf(label: string, cut: AllowedRing | undefined, spacing: number, skipNotchDarts = false): Panel {
+export function panelOf(label: string, cut: AllowedRing | undefined, spacing = SEWING_SAMPLE, skipNotchDarts = false): Panel {
   if (cut === undefined) throw new Error(`sewingPlan: the draft has no "${label}" piece to sew`);
   const ring = insetStretches(cut.start, cut.stretches);
 

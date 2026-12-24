@@ -69,12 +69,14 @@ export function backNeckStay(mesh: DrapeMesh, width: number) {
 
 /** Divide the draw-in over the whole back scye on each side, including
  * both sleeve runs. Only the body tape is cut short. */
-export function backScyeStay(mesh: DrapeMesh, width: number, drawIn: number) {
-  const band = backStay(mesh, width, 'armhole');
+export function backScyeStay(mesh: DrapeMesh, width: number, drawIn: number, throughSidebody = false) {
+  const band = backStay(mesh, width, 'armhole', throughSidebody);
   if (!band) return;
   const scale = mesh.panels.map(() => 1);
-  for (const [panel, length] of band.lengths) {
-    if (length > drawIn) scale[panel] = 1 - drawIn / length;
+  for (const suffix of ['', ' mirrored']) {
+    const panels = ['back','sidebody'].map(name => mesh.panels.indexOf(name+suffix));
+    const length = panels.reduce((sum,p) => sum + (band.lengths.get(p) ?? 0), 0);
+    for (const p of panels) if (band.lengths.has(p) && length > drawIn) scale[p] = 1 - drawIn / length;
   }
   return { ...band, scale };
 }
@@ -128,26 +130,32 @@ export function collarFallStrips(mesh: DrapeMesh, neckline: readonly number[], r
 
 // Fitting blocks can have a bare scye or neckline. Walk the unsewn
 // boundary between the shoulder and the side or centre-back stitching.
-function openBackEdges(mesh: DrapeMesh, join: 'collar' | 'armhole') {
-  const shoulder = new Set<number>(), end = new Set<number>(), sewn = new Set<number>();
+function openBackEdges(mesh: DrapeMesh, join: 'collar' | 'armhole', piece = 'back') {
+  const starts = new Set<number>(), end = new Set<number>(), sewn = new Set<number>();
   const target = join === 'collar' ? 'centreBackSeam' : 'sideSeam';
   for (const s of mesh.seams) {
-    const vertices = s.join === target ? end : s.join === 'shoulderSeam' ? shoulder : sewn;
+    if (piece === 'sidebody' && s.join === 'sideSeam' && unmirrored(s.a) === 'back' && unmirrored(s.b) === piece) {
+      // Walk only from the upper blade junction, never the hem.
+      starts.add(s.pairs[0]![1]);
+      for (const [,b] of s.pairs) sewn.add(b);
+      continue;
+    }
+    const vertices = s.join === target ? end : s.join === 'shoulderSeam' ? starts : sewn;
     for (const [a, b] of s.pairs) {
-      if (unmirrored(s.a) === 'back') vertices.add(a);
-      if (unmirrored(s.b) === 'back') vertices.add(b);
+      if (unmirrored(s.a) === piece) vertices.add(a);
+      if (unmirrored(s.b) === piece) vertices.add(b);
     }
   }
-  const neighbours = boundaryNeighbours(mesh, 'back');
+  const neighbours = boundaryNeighbours(mesh, piece);
   const edges: number[][] = [];
-  for (const start of shoulder) {
+  for (const start of starts) {
     for (const next of neighbours.get(start) ?? []) {
-      if (shoulder.has(next)) continue;
+      if (starts.has(next)) continue;
       const run = [start, next];
       // Stop at the first seam to avoid walking around the hem.
       while (!end.has(run.at(-1)!) && !sewn.has(run.at(-1)!)) {
         const v = neighbours.get(run.at(-1)!)?.find(q => q !== run.at(-2));
-        if (v === undefined || shoulder.has(v) || run.includes(v)) break;
+        if (v === undefined || starts.has(v) || run.includes(v)) break;
         run.push(v);
       }
       if (end.has(run.at(-1)!)) edges.push(run);
@@ -156,18 +164,20 @@ function openBackEdges(mesh: DrapeMesh, join: 'collar' | 'armhole') {
   return edges;
 }
 
-function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole') {
+function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole', throughSidebody = false) {
   if (width <= 0) return;
   const margin = new Float64Array(mesh.panelOf.length).fill(-Infinity);
   const lengths = new Map<number, number>();
   const edges: number[][] = [];
   for (const seam of mesh.seams) {
     if (seam.join !== join || seam.pairs.length < 2 || (join === 'armhole' && !coatArmhole(seam))) continue;
-    const lip = unmirrored(seam.b) === 'back' ? 1 : unmirrored(seam.a) === 'back' ? 0 : undefined;
+    const lip = unmirrored(seam.b) === 'back' ? 1 :
+      unmirrored(seam.a) === 'back' || (throughSidebody && unmirrored(seam.a) === 'sidebody') ? 0 : undefined;
     if (lip === undefined) continue;
     edges.push(seam.pairs.map(pair => pair[lip]));
   }
   const open = edges.length ? [] : openBackEdges(mesh, join);
+  if (!edges.length && throughSidebody) open.push(...openBackEdges(mesh, join, 'sidebody'));
   for (const edge of [...edges, ...open]) {
     const panel = mesh.panelOf[edge[0]!]!;
     let length = lengths.get(panel) ?? 0;
@@ -180,7 +190,7 @@ function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole') {
       if (p === panel) margin[v] = Math.max(margin[v]!, width - edgeDistance(mesh, v, edge));
     });
   }
-  if (lengths.size) return { ...bandCoverage(mesh, margin), lengths, open };
+  if (lengths.size) return { ...bandCoverage(mesh, margin), lengths, open, edges: [...edges, ...open] };
 }
 
 /** A positive distance is inside the band. The simulation and the

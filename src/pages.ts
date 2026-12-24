@@ -22,6 +22,7 @@ export const PAGES: readonly PageLink[] = [
   { href: '/plate.html', name: 'Plate', what: 'say which engraved dot is which point, and fit the frame everything else reads' },
   { href: '/compare.html', name: 'Compare', what: 'every trouser’s seat seam on one body, drawn over each other' },
   { href: '/sleeve-comparison.html', name: 'Sleeve comparison', what: 'compare original and recut sleeves on the figure' },
+  { href: '/drape.html?sleeve-fit#cpg-mess-jacket', name: 'Sleeve fit', what: 'distribute crown ease on the collarless CPG mess jacket' },
   { href: '/sleeve-view.html', name: 'Sleeve curves', what: 'explore the forepart armhole and topsleeve head' },
   { href: '/drape.html', name: 'Drape', what: 'the garment sewn up and hung on a figure, each seam as hung against the pattern' },
   { href: '/diary/', name: 'Diary', what: 'development notes and photographs' },
@@ -79,7 +80,7 @@ export function setDraftInHash(key: string, doc: unknown = null): void {
 // garment. Viewer should open the pattern currently being fitted.
 export function refreshPageNav(nav: HTMLElement, viewerDraft?: string): void {
   for (const link of nav.querySelectorAll<HTMLAnchorElement>('a')) {
-    if (link.pathname === '/diary/') continue;
+    if (link.pathname === '/diary/' || link.search === '?sleeve-fit') continue;
     const hash = viewerDraft && link.pathname === '/index.html' ? '#' + viewerDraft : location.hash;
     link.href = link.pathname + hash;
   }

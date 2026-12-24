@@ -178,7 +178,7 @@ it.each(['cpg-hunt-tail-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket'])('j
   }
 });
 
-it('keeps the mess fall smooth and closes the step at 28 onto the sleeve pitch', () => {
+it('keeps the mess fall smooth and closes the step at 28 onto the blade seam', () => {
   const { plan, folds } = drapeGarment('cpg-mess-jacket');
   expect(folds.collar![0]![0]!.y).toBeCloseTo(-1);
   const collar = plan.panels.find(p => p.label === 'collar')!.points;

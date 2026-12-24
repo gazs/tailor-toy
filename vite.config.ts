@@ -19,7 +19,7 @@ export default defineConfig({
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = (req as { url?: string }).url?.split('?')[0];
-        if (path === '/drape.html' || path === '/src/drape/newtonWorker.ts' || path === '/src/drape/factorWorker.ts') {
+        if (path === '/drape.html' || path === '/src/drape/newtonWorker.ts' || path === '/src/drape/crownWorker.ts' || path === '/src/drape/factorWorker.ts') {
           res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
           res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
         }

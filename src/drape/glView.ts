@@ -193,6 +193,7 @@ uniform vec4 mirrorEye;
 in vec3 vNormal;
 uniform bool barathea;
 uniform bool tweed;
+uniform float rake;
 uniform float sockTop;
 uniform vec4 button; // colour and finish, zero for cloth
 uniform bool recordLayers;
@@ -485,6 +486,15 @@ void main() {
   side = mix(side, 1.0, strength * (1.0 - smoothstep(0.75, 1.0, d)));
   side *= 1.0 + strength * mix(0.26 * roll - 0.81 * rim, -0.84 * shade, smoothstep(1.0, 2.0, vLip.w));
   vec3 lit = studioLight(base, n);
+  if (rake != 0.0) {
+    // A grazing key and a narrow highlight make small normal changes visible.
+    vec3 key = normalize(vec3(rake, 0.68, 0.32));
+    float angular = dot(n, key);
+    float diffuseKey = max(0.0, angular);
+    float fill = 0.24 + 0.16 * n.z + 0.12 * angular;
+    float highlight = pow(max(0.0, dot(n, normalize(key + vec3(0,0,1)))), 38.0);
+    lit = base * (fill + 0.91 * diffuseKey) + vec3(0.14 * highlight);
+  }
   if (vGloss > 0.0) {
     // Broad leather sheen and a pair of reflected studio lights on patent uppers.
     vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
@@ -781,6 +791,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const uEye = uniform('mirrorEye');
   const uPrinted = uniform('printed');
   const uDraftSheet = uniform('draftSheet');
+  const uRake = uniform('rake');
   const uWeave = uniform('weave');
   const uBarathea = uniform('barathea');
   const uTweed = uniform('tweed'), uSockTop = uniform('sockTop');
@@ -923,7 +934,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   };
   const form = mesh();
   let figure: Surface | null = null;
-  const clothes: { surface: Surface; fabric: Fabric | undefined; thickness: number; gpu: ReturnType<typeof mesh> }[] = [];
+  const clothes: { surface: Surface; fabric: Fabric | undefined; thickness: number; opacity: number; rake: number; gpu: ReturnType<typeof mesh> }[] = [];
   let formVisible = true;
   let formFade: [number, number, number] = [0, 0, 0];
   let gripPreview: { surfaces: readonly Surface[]; centres: Float32Array; deltas: Float32Array } | undefined;
@@ -966,11 +977,11 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
     },
     fadeForm: (fade: [number, number, number]) => { formFade = fade; },
     setGripPreview: (preview: typeof gripPreview) => { gripPreview = preview; },
-    setClothes(layers: { surface: Surface; fabric: Fabric | undefined; thickness?: number }[]) {
+    setClothes(layers: { surface: Surface; fabric: Fabric | undefined; thickness?: number; opacity?: number; rake?: number }[]) {
       while (clothes.length > layers.length) clothes.pop()!.gpu.dispose();
-      layers.forEach(({ surface, fabric, thickness = CLOTH_INCHES }, i) => {
+      layers.forEach(({ surface, fabric, thickness = CLOTH_INCHES, opacity = 1, rake = 0 }, i) => {
         const gpu = clothes[i]?.gpu ?? mesh();
-        clothes[i] = { surface, fabric, thickness, gpu };
+        clothes[i] = { surface, fabric, thickness, opacity, rake, gpu };
       });
     },
     pick(camera: Camera, x: number, y: number) {
@@ -1039,10 +1050,12 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         useGrip();
         gl.uniform1i(uTweed, 0);
         gl.uniform1f(uSockTop, figure?.sockTop ?? 0);
+        gl.uniform1f(uRake, 0);
         if (formVisible) form.draw();
         gl.uniform1f(uSockTop, 0);
         gl.uniform3f(uFormFade, 0, 0, 0);
-        for (const { gpu, fabric, surface, thickness } of clothes) {
+        for (const { gpu, fabric, surface, thickness, opacity, rake } of clothes) {
+          gl.uniform1f(uRake, rake);
           gl.uniform3f(uLines, 0, 0, 0);
           gl.uniform2f(uWeave, 0, 0);
           const finish = fabric?.finish;
@@ -1075,7 +1088,20 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
             gl.uniform3f(uLines, l.every, l.width, l.across === true ? 1 : 0);
           }
           useGrip(surface);
-          gpu.draw(thickness);
+          if (opacity < 1) {
+            // Draw the nearest translucent skin once, after opaque cloth.
+            // A depth prepass keeps overlapping folds from accumulating opacity.
+            gl.colorMask(false, false, false, false);
+            gpu.draw(thickness);
+            gl.colorMask(true, true, true, true);
+            gl.depthFunc(gl.EQUAL);
+            gl.enable(gl.BLEND);
+            gl.blendColor(0, 0, 0, opacity);
+            gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+            gpu.draw(thickness);
+            gl.disable(gl.BLEND);
+            gl.depthFunc(gl.LESS);
+          } else gpu.draw(thickness);
         }
         useGrip();
       };
