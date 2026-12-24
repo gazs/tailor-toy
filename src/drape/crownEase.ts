@@ -168,7 +168,21 @@ export function fittingMesh(g: Pick<DrapeGarment, 'plan' | 'creases' | 'folds' |
       const section = underCount*(x <= side ? x/side : 1+(x-side)/(total-side));
       return under.reduce((sum,delta,i) => sum + delta*Math.max(0,Math.min(1,section-i)),0);
     });
-  return stage === 'full' ? mesh : loungeFittingStage(mesh, stage);
+  // The draft lengths describe the original matches. Moving a stitch
+  // across the shoulder or side seam changes the lengths on each side.
+  // Measure the sewn runs without modifying the source pattern.
+  const fit = stage === 'full' ? mesh : loungeFittingStage(mesh, stage);
+  const { rest } = fit;
+  const seams = fit.seams.map(run => {
+    if (run.join !== 'armhole') return run;
+    const length = (lip: 0 | 1) => run.pairs.reduce((sum, pair, i) => {
+      if (!i) return sum;
+      const a = 2 * run.pairs[i-1]![lip], b = 2 * pair[lip];
+      return sum + Math.hypot(rest[b]! - rest[a]!, rest[b+1]! - rest[a+1]!);
+    }, 0);
+    return { ...run, lengthA: length(0), lengthB: length(1) };
+  });
+  return { ...fit, seams };
 }
 
 export function refit(previous: DrapeMesh, next: DrapeMesh, pose: Float32Array) {
