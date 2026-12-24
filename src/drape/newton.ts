@@ -1,12 +1,12 @@
 /**
  * The garment on the form under implicit Euler, each step's incremental
- * potential minimised by Gauss–Newton iterations with a line search, each linear system solved
- * by a block Cholesky factor. The energy is a stable neo-Hookean membrane, tension-only warp and weft,
+ * potential minimised by Newton iterations with a line search, each linear system solved
+ * by a block Cholesky factor of a positive approximation to the Hessian. The energy is a stable neo-Hookean membrane, tension-only warp and weft,
  * discrete-shell hinges with pressed creases and stitch springs. The form is a penalty on its distance, with lagged friction.
  * Cloth on cloth: a vertex within reach of a triangle as a step starts is held to its side of
  * that triangle's plane, a cloth thickness off.
  *
- * The viewer can stop early for a preview. The full solve keeps all hinge couplings.
+ * Energy and gradient are exact. `Effort` sets how closely each step is solved: where the panels land while sewing and loading decides the final hang.
  */
 
 import { rollGap, type RollContact } from './marsh';
@@ -36,8 +36,6 @@ export interface NewtonSetup extends DrapeSetup {
   readonly underlayers?: import('./layers').Shell[];
   /** The form's signed distance at (x, y, z), metres, negative inside. */
   readonly distance: (x: number, y: number, z: number) => number;
-  /** Adaptive preview with a sparse bending approximation and an energy stopping test. */
-  readonly settle?: boolean;
   /** Also sample form contact between vertices in faces touching these stitches. */
   readonly formEdgeSeeds?: readonly number[];
   /** Compressed interlining between cloth and padded stand, metres per vertex. */
@@ -61,7 +59,7 @@ export interface NewtonSetup extends DrapeSetup {
     readonly chest: Float32Array;
     readonly divider?: { readonly limit: Float32Array; readonly direction: Int8Array };
   };
-  /** Shorter Newton solves for the comparison mesh. Preview only. */
+  /** The comparison mesh: a narrower stencil on canvas, and fewer iterations while folds lie down. */
   readonly quick?: boolean;
   /** Local pleat number within each panel, zero outside a folded stack. */
   readonly pleatOf?: Uint8Array;
@@ -112,8 +110,31 @@ export const NEWTON_TIMESTEP = 1 / 5;
  * solved exactly close the seams in a few steps, and the waistcoat rests by about 4 s.
  */
 export const NEWTON_SCHEDULE = { sew: 0.6, release: 0.4 };
-/** Newton iterations at most per step; a step stops sooner once its largest move is under `TOLERANCE`. */
-const MAX_ITERATIONS = 8;
+/**
+ * How closely a step is solved: Newton iterations at most while sewing and after, the scale on
+ * `STEP_DROP`, and the membrane Hessian's least eigenvalue, × shear. At zero that Hessian and the
+ * contacts' go uncorrected. Tuned on the Müller waistcoat, MTOC lounge and CPG trousers against
+ * runs of 50 to 300 iterations a step, and on the drape test.
+ */
+interface Effort { readonly sew: number; readonly step: number; readonly drop: number; readonly floor: number }
+/**
+ * Sewing and taking its weight. An error in the first step is still there at rest, and a looser
+ * `drop` stops hanging cloth short of its drape. A low floor folds freely in few iterations.
+ */
+const HANGING: Effort = { sew: 25, step: 8, drop: 0.01, floor: 0.03 };
+/** Once it has hung. A lower floor lets contacts coming and going keep a coarse mesh from resting. */
+const SETTLING: Effort = { ...HANGING, drop: 0.1, floor: 0.3 };
+/**
+ * Until a turned lapel, collar or pleat lies down. The turn (`Drape.turn`) swings cloth over in
+ * one jump, partly through what is beneath: solved closely, or with the corrected Hessian, it
+ * closes on the tangle and keeps it.
+ */
+const LAYING: Effort = { sew: 8, step: 8, drop: 1, floor: 0 };
+const QUICK_LAYING: Effort = { ...LAYING, sew: 3, step: 2 };
+/** Seconds after sewing for a turned fold to lie down. */
+const LAY = 1;
+/** Seconds after the dressing guides let go for the cloth to find its hang. */
+const HANG = 2.6;
 /**
  * Rest angle, degrees, of cloth pressed flat on itself: a pressed crease from the start, and a
  * fold once turned (`Drape.turn`) — a lapel turned back onto the front, a collar's fall onto its
@@ -130,14 +151,14 @@ export const PLEAT_ANGLE = (175 * Math.PI) / 180;
  */
 const FOLD_STIFFNESS = 2000;
 const TOLERANCE = 1e-5;
-const PREVIEW_COMPRESSION = 1e-5;
+const FORM_COMPRESSION = 1e-5;
 /**
- * Preview only. Predicted decrease (-gradient · direction), J per vertex.
+ * Predicted decrease (-gradient · direction), J per vertex, below which a step stops.
  * Take the proposed step before stopping. Give larger corrections a second
  * iteration to catch contacts made by the first. These are empirical.
  */
-const PREVIEW_DROP = 1e-6;
-const PREVIEW_SECOND_DROP = 1e-5;
+const STEP_DROP = 1e-6;
+const SECOND_DROP = 3;
 /** The form's push, N/m³: times a vertex's area, the spring holding it out of the form. */
 const FORM_STIFFNESS = 1e7;
 /** Cloth on the form. */
@@ -199,20 +220,19 @@ export class NewtonMatrixCache {
     links: Uint32Array;
     hingeCount: number;
     backend: NewtonSetup['factorBackend'];
-    preview: boolean;
     matrix: BlockCholesky;
   } | undefined;
 
-  acquire(n: number, faces: Uint32Array, links: Uint32Array, hingeCount: number, backend: NewtonSetup['factorBackend'], preview = false) {
+  acquire(n: number, faces: Uint32Array, links: Uint32Array, hingeCount: number, backend: NewtonSetup['factorBackend']) {
     const spare = this.spare;
     this.spare = undefined;
     const same = (a: Uint32Array, b: Uint32Array) => a.length === b.length && a.every((v, i) => v === b[i]);
-    // Compare the exact inputs to symbolic elimination. In particular, preview
-    // and full solves can have identical faces but different hinge links.
-    const hit = spare && spare.n === n && spare.hingeCount === hingeCount && spare.backend === backend && spare.preview === preview &&
+    // Compare the exact inputs to symbolic elimination. The comparison mesh can
+    // have a full mesh's faces but different hinge links.
+    const hit = spare && spare.n === n && spare.hingeCount === hingeCount && spare.backend === backend &&
       same(spare.faces, faces) && same(spare.links, links) ? spare : undefined;
     if (!hit) spare?.matrix.dispose();
-    const entry = hit ?? { n, faces: faces.slice(), links, hingeCount, backend, preview, matrix: new BlockCholesky(n, faces, links, hingeCount, backend, preview, this.spawn) };
+    const entry = hit ?? { n, faces: faces.slice(), links, hingeCount, backend, matrix: new BlockCholesky(n, faces, links, hingeCount, backend, this.spawn) };
     // evaluate() clears all coefficients before assembly. The solve overwrites its RHS.
     entry.matrix.factorisations = 0;
     return {
@@ -228,7 +248,7 @@ export class NewtonMatrixCache {
 type Material = Pick<Cloth, 'density' | 'mu' | 'lm' | 'threads' | 'bend'>;
 
 export interface AdjustableDrape extends Drape {
-  /** Resume a dressed preview at rest, keeping pins and pressed folds. */
+  /** Resume a dressed garment at rest, keeping pins and pressed folds. */
   adjustCloth(material: Material): void;
 }
 
@@ -266,7 +286,7 @@ function checkPattern(setup: Pick<NewtonSetup, 'rest' | 'faces'>, time: number,
   schedule: Schedule, next: Float64Array) {
   // Both solvers can preview a cut from the current pose once sewing is over.
   // A full check still starts from a fresh drape when the gesture ends.
-  if (time < schedule.sew + schedule.release) throw new Error('Pattern edits require a dressed preview');
+  if (time < schedule.sew + schedule.release) throw new Error('Pattern edits require a dressed garment');
   if (next.length !== setup.rest.length || !next.every(Number.isFinite)) throw new Error('Invalid pattern coordinates');
   const { faces } = setup;
   for (let i = 0; i < faces.length; i += 3) {
@@ -282,6 +302,9 @@ function checkPattern(setup: Pick<NewtonSetup, 'rest' | 'faces'>, time: number,
 export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Schedule, timestep = NEWTON_TIMESTEP, onIterate?: (X: Float64Array) => void, cache?: NewtonMatrixCache, sewing?: SewingCache): NewtonDrape {
   const n = setup.start.length / 3;
   const N = 3 * n;
+  const turns = !!setup.faced || !!setup.pleatOf?.some(Boolean);
+  const laidAt = turns ? schedule.sew + LAY - 1e-6 : 0;
+  const hungAt = schedule.sew + 2 * schedule.release + HANG - 1e-6;
   const faces = setup.faces;
   const F = faces.length / 3;
   let rest = setup.rest;
@@ -473,8 +496,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const pinStiffness = new Float64Array(n);
   const freeLength = new Float64Array(n);
 
-  // In preview only stiff hinges need an explicit coupling between the opposite
-  // vertices. The other five pairs already belong to the two faces.
+  // Only stiff hinges need an explicit coupling between the opposite vertices.
+  // The other five pairs already belong to the two faces.
   const coupled = new Uint8Array(H);
   const basting = setup.support?.ventBasting ?? [];
   const links = [...stitches, ...ties, ...(setup.bracePairs ?? []).flat()];
@@ -487,7 +510,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     const stiff = (setup.faceBending?.[hingeFaces[2 * h]!] ?? 1) !== 1 ||
       (setup.faceBending?.[hingeFaces[2 * h + 1]!] ?? 1) !== 1;
     if (h >= seamStart) links.push(hinges[4 * h + 1]!, hinges[4 * h + 2]!, hinges[4 * h + 1]!, hinges[4 * h + 3]!);
-    if (h >= seamStart || !setup.settle || crease.has(key) || fold.has(key) || (stiff && !setup.quick)) {
+    if (h >= seamStart || crease.has(key) || fold.has(key) || (stiff && !setup.quick)) {
       coupled[h] = 1;
       links.push(hinges[4 * h]!, hinges[4 * h + 1]!);
     }
@@ -539,8 +562,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     }
   }
   const edges = Uint32Array.from(links);
-  let lease = cache?.acquire(n, faces, edges, H, setup.factorBackend, setup.settle);
-  let matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend, setup.settle);
+  let lease = cache?.acquire(n, faces, edges, H, setup.factorBackend);
+  let matrix = lease?.matrix ?? new BlockCholesky(n, faces, edges, H, setup.factorBackend);
   for (const { ids, slots } of curves) {
     for (let i = 1; i < 4; i++) for (let j = 0; j < i; j++) slots.push(matrix.slot(ids[i]!, ids[j]!));
   }
@@ -706,10 +729,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // Hessian. Project to within 10 µm of the clearance, keeping a
       // little compression for friction. Test the corrected energy and
       // fall back to ordinary unprojected backtracking on rejection.
-      if (!project || d >= HALF_CLOTH - PREVIEW_COMPRESSION) continue;
+      if (!project || d >= HALF_CLOTH - FORM_COMPRESSION) continue;
       formGradient(i, x, y, z);
       const gx = normal[i]!, gy = normal[i + 1]!, gz = normal[i + 2]!;
-      const r = (d - HALF_CLOTH + PREVIEW_COMPRESSION) / Math.max(0.25, gx * gx + gy * gy + gz * gz);
+      const r = (d - HALF_CLOTH + FORM_COMPRESSION) / Math.max(0.25, gx * gx + gy * gy + gz * gz);
       P[i] = x - r * gx;
       P[i + 1] = y - r * gy;
       P[i + 2] = z - r * gz;
@@ -725,6 +748,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     readonly guide: number;
     readonly divide: boolean;
     readonly friction: number;
+    readonly effort: Effort;
   }
 
   // A gradient-only evaluation must leave the existing factor intact.
@@ -755,6 +779,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     const stretch = assembly
       ? assembly.membrane(derivatives, assemble, cloth.mu, cloth.lm, cloth.threads ?? 0, THREAD_ONSET)
       : membrane(P, derivatives, assemble);
+    if (assemble && ph.effort.floor) correctMembrane(P, ph.effort.floor * cloth.mu);
     E += stretch;
 
     // Omitting nonnegative bending gives a lower bound even after rounding:
@@ -766,7 +791,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         skippedBending++;
         return E;
       }
-      contactEnergy = contact(P, false, false);
+      contactEnergy = contact(P, false, false, false);
       const lower = springs(E + contactEnergy, P, ph, false, false);
       if (lower > ceiling) {
         skippedBending++;
@@ -793,7 +818,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       }
     }
     E += assembly ? assembly.bending(derivatives, assemble) : bending(P, derivatives, assemble);
-    E += contactEnergy ?? contact(P, derivatives, assemble);
+    E += contactEnergy ?? contact(P, derivatives, assemble, ph.effort.floor > 0);
     return springs(E, P, ph, derivatives, assemble);
   }
 
@@ -1218,6 +1243,47 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     return E;
   }
 
+  /**
+   * Both backends assemble μI + λ dJ dJᵀ, which charges μ for turning or folding a triangle.
+   * Add pr·∂²J, whose eigenvalues are ±pr in the triangle's plane, and keep each part above
+   * the floor. Across the plane it is a 2×2 in the two deformation columns.
+   */
+  function correctMembrane(P: Float64Array, floor: number): void {
+    const { mu, lm } = cloth;
+    for (let t = 0; t < F; t += 1) {
+      const a = 3 * faces[3 * t]!, b = 3 * faces[3 * t + 1]!, c = 3 * faces[3 * t + 2]!;
+      const d00 = dinv[4 * t]!, d01 = dinv[4 * t + 1]!, d10 = dinv[4 * t + 2]!, d11 = dinv[4 * t + 3]!;
+      const ux = P[b]! - P[a]!, uy = P[b + 1]! - P[a + 1]!, uz = P[b + 2]! - P[a + 2]!;
+      const vx = P[c]! - P[a]!, vy = P[c + 1]! - P[a + 1]!, vz = P[c + 2]! - P[a + 2]!;
+      const fx = ux * d00 + vx * d10, fy = uy * d00 + vy * d10, fz = uz * d00 + vz * d10;
+      const gx = ux * d01 + vx * d11, gy = uy * d01 + vy * d11, gz = uz * d01 + vz * d11;
+      let nx = fy * gz - fz * gy, ny = fz * gx - fx * gz, nz = fx * gy - fy * gx;
+      const J = Math.max(Math.sqrt(nx * nx + ny * ny + nz * nz), 1e-10);
+      nx /= J; ny /= J; nz /= J;
+      const pr = lm * (J - 1) - mu;
+      const plus = Math.max(floor, mu + pr), minus = Math.max(floor, mu - pr);
+      const inPlane = (plus + minus) / 2, turn = (plus - minus) / 2;
+      const q = pr / J;
+      const a00 = mu + q * (gx * gx + gy * gy + gz * gz), a11 = mu + q * (fx * fx + fy * fy + fz * fz);
+      const a01 = -q * (fx * gx + fy * gy + fz * gz);
+      const mean = (a00 + a11) / 2, half = (a00 - a11) / 2, radius = Math.sqrt(half * half + a01 * a01);
+      const high = Math.max(floor, mean + radius), low = Math.max(floor, mean - radius);
+      const scale = radius > 0 ? (high - low) / (2 * radius) : 0;
+      const o00 = (high + low) / 2 + scale * half, o11 = (high + low) / 2 - scale * half, o01 = scale * a01;
+      beta[0] = -(d00 + d10); beta[1] = -(d01 + d11);
+      beta[2] = d00; beta[3] = d01; beta[4] = d10; beta[5] = d11;
+      const w = weight[t]!;
+      let slot = 6 * t;
+      for (let v = 0; v < 3; v += 1) for (let u = 0; u <= v; u += 1) {
+        const v0 = beta[2 * v]!, v1 = beta[2 * v + 1]!, u0 = beta[2 * u]!, u1 = beta[2 * u + 1]!;
+        const same = v0 * u0 + v1 * u1;
+        matrix.addPlane(faceSlots[slot++]!, w * (inPlane - mu) * same,
+          w * (o00 * v0 * u0 + o11 * v1 * u1 + o01 * (v0 * u1 + v1 * u0) - inPlane * same),
+          w * turn * (v0 * u1 - v1 * u0), nx, ny, nz);
+      }
+    }
+  }
+
   const hg = new Float64Array(12);
   const ids = new Uint32Array(4);
   function bending(P: Float64Array, derivatives: boolean, assemble: boolean): number {
@@ -1262,9 +1328,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   }
 
   const c4 = new Float64Array(4);
+  const n3: [number, number, number] = [0, 0, 0];
   const ids4 = new Uint32Array(4);
   /** Each contact contributes ½k·g² when signed separation falls short of the gap by g. */
-  function contact(P: Float64Array, derivatives: boolean, assemble: boolean): number {
+  function contact(P: Float64Array, derivatives: boolean, assemble: boolean, corrected: boolean): number {
     let E = 0;
     // The kernel handles vertex/face contacts. Edge contacts use the same
     // four-node penalty below on both backends.
@@ -1286,7 +1353,38 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         matrix.addContact(ids4[a]!, nn, kc * c4[a]! * c4[a]!);
       }
     }
+    if (assemble && corrected) boundContacts(P);
     return E;
+  }
+
+  /**
+   * The pairs left out above would hold a contact's four vertices together. Without them the
+   * blocks alone are too soft: each iteration overshoots and the next comes back. Raise each
+   * from c² to |c|·Σ|c|, the least diagonal that bounds the whole contact from above.
+   */
+  function boundContacts(P: Float64Array): void {
+    const bound = (v: number, gap: number) => {
+      let g = -gap;
+      for (let a = 0; a < 4; a += 1) for (let k = 0; k < 3; k += 1) g += c4[a]! * n3[k]! * P[3 * ids4[a]! + k]!;
+      if (g >= 0) return;
+      const kc = FORM_STIFFNESS * area[v]!;
+      const sum = Math.abs(c4[0]!) + Math.abs(c4[1]!) + Math.abs(c4[2]!) + Math.abs(c4[3]!);
+      for (let a = 0; a < 4; a += 1) matrix.addContact(ids4[a]!, n3, kc * Math.abs(c4[a]!) * (sum - Math.abs(c4[a]!)));
+    };
+    const hits = packedContacts;
+    if (hits && assembly) for (let i = 0; i < hits.length; i += CONTACT_STRIDE) {
+      const v = hits[i]!, t = 3 * hits[i + 1]!, wb = hits[i + 3]!, wc = hits[i + 4]!;
+      ids4[0] = v; ids4[1] = faces[t]!; ids4[2] = faces[t + 1]!; ids4[3] = faces[t + 2]!;
+      c4[0] = 1; c4[1] = -(1 - wb - wc); c4[2] = -wb; c4[3] = -wc;
+      n3[0] = hits[i + 5]!; n3[1] = hits[i + 6]!; n3[2] = hits[i + 7]!;
+      bound(v, hits[i + 2]!);
+    }
+    for (const { v, tri, w, n: nn, gap, edgeFraction = 0 } of contacts) {
+      ids4[0] = v; ids4[1] = tri[0]; ids4[2] = tri[1]; ids4[3] = tri[2];
+      c4[0] = 1 - edgeFraction; c4[1] = -w[0]; c4[2] = -w[1]; c4[3] = -w[2];
+      n3[0] = nn[0]; n3[1] = nn[1]; n3[2] = nn[2];
+      bound(v, gap);
+    }
   }
 
   // Hash each vertex once. A contact must lie in the prism obtained by
@@ -1458,7 +1556,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   // Only a step with no accepted iterate leaves a factor at the next
   // step's starting geometry, including its contact set and friction anchors.
   let factorPhase: Phase | undefined;
-  function resumePreview() {
+  function resume() {
     V.fill(0);
     maxSpeed = 0;
     stationary = false;
@@ -1476,9 +1574,9 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     const h = timestep;
     const t = (steps + 1) * h;
     const { sew, release } = schedule;
-    // Moving the panels onto the body sets the eventual hang. Only
-    // shorten steps and project trials once the stitches have drawn up.
-    const preview = setup.settle && steps * h >= sew;
+    // Moving the panels onto the body sets the eventual hang. Only stop
+    // early and project trials once the stitches have drawn up.
+    const sewn = steps * h >= sew;
     const ph: Phase = {
       h,
       // The stayed scye can pull the undersleeve through the body
@@ -1492,6 +1590,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // Friction comes in with gravity: while the stitches drag the panels together over the
       // form, it would hold the cloth wherever they left it.
       friction: FRICTION * smooth(sew, sew + release, t),
+      effort: steps * h < laidAt ? (setup.quick ? QUICK_LAYING : LAYING) : steps * h < hungAt ? HANGING : SETTLING,
     };
     for (let i = 0; i < N; i += 1) {
       previous[i] = X[i]!;
@@ -1508,7 +1607,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       factorPhase = undefined;
       lastIterations = 0;
     } else {
-      if (!solveStep(ph, !!preview, interactive)) {
+      if (!solveStep(ph, sewn, interactive)) {
         // Retry before advancing time, computing velocity or recording sewing.
         // Symbolic ordering and slots depend only on the unchanged mesh.
         X.set(previous);
@@ -1517,13 +1616,13 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         if (!assembly || setup.factorBackend) throw new Error('Unstable Newton step');
         matrix.dispose();
         lease = undefined; // never put the failed factor back in the cache
-        matrix = new BlockCholesky(n, faces, edges, H, 'typescript', setup.settle);
+        matrix = new BlockCholesky(n, faces, edges, H, 'typescript');
         assembly = undefined;
         search = undefined;
         grad = new Float64Array(N);
         trial = new Float64Array(N);
         retriedStep = steps + 1;
-        if (!solveStep(ph, !!preview, interactive)) {
+        if (!solveStep(ph, sewn, interactive)) {
           X.set(previous);
           samplesAtX = 'none';
           factorPhase = undefined;
@@ -1558,10 +1657,10 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     steps += 1;
   }
 
-  function solveStep(ph: Phase, preview: boolean, interactive: boolean): boolean {
+  function solveStep(ph: Phase, sewn: boolean, interactive: boolean): boolean {
     // Allow the incoming motion plus at least a full implicit gravity step
     // (39 cm at the standard timestep). Sewing can move whole unjoined panels.
-    const reach = preview ? maxSpeed * ph.h + Math.max(0.5, GRAVITY * ph.h * ph.h) : Number.MAX_VALUE;
+    const reach = sewn ? maxSpeed * ph.h + Math.max(0.5, GRAVITY * ph.h * ph.h) : Number.MAX_VALUE;
     findContacts(X);
     // Friction's normal force and direction, from where the step starts.
     probe(X, true);
@@ -1578,13 +1677,15 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     // Inertia and gravity change the gradient even at unchanged positions.
     // The timestep is fixed. All other stiffness changes invalidate factorPhase.
     const reuse = factorPhase && ph.stitch === factorPhase.stitch && ph.pin === factorPhase.pin
-      && ph.friction === factorPhase.friction && ph.guide === factorPhase.guide && ph.divide === factorPhase.divide;
+      && ph.friction === factorPhase.friction && ph.guide === factorPhase.guide && ph.divide === factorPhase.divide
+      && ph.effort === factorPhase.effort;
     factorPhase = undefined;
     let it = 0;
     // Return after one energy-checked correction while editing. The next
     // ordinary step resumes convergence with the latest targets.
     const limit = interactive && steps * ph.h >= schedule.sew + schedule.release ? 1
-      : setup.quick && setup.settle ? (preview ? 2 : 3) : MAX_ITERATIONS;
+      : sewn ? ph.effort.step : ph.effort.sew;
+    const drop = STEP_DROP * ph.effort.drop;
     iterations: for (; it < limit; it += 1) {
       const assemble = it !== 0 || !reuse;
       const E = evaluate(X, ph, assemble ? 'hessian' : 'gradient');
@@ -1611,9 +1712,9 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         for (let i = 0; i < N; i += 1) trial[i] = X[i]! + alpha * p[i]!;
         const ceiling = E + 1e-4 * alpha * slope;
         // Most full trials pass. Only pay for the extra bound after a rejection.
-        const Et = evaluate(trial, ph, 'energy', preview && alpha === 1, alpha < 1 ? ceiling : undefined);
+        const Et = evaluate(trial, ph, 'energy', sewn && alpha === 1, alpha < 1 ? ceiling : undefined);
         if (Et <= ceiling) {
-          // Only preview backtracks can skip sizes. Bisect the gap
+          // Only backtracks after sewing can skip sizes. Bisect the gap
           // on the original power-of-two grid, keeping a tested step
           // even when the contact energy is not monotone.
           let haveDistances = true;
@@ -1645,19 +1746,19 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
           // During sewing the line search can shrink a large direction to
           // almost no motion. Keep the accepted correction, but avoid another
           // factorisation for a sub-tolerance move with little energy gain.
-          const stalled = setup.settle && !preview && it > 0 && alpha * pmax < TOLERANCE
-            && -alpha * slope < n * PREVIEW_DROP;
-          if (stalled || (preview && -slope < n * (it === 0 ? PREVIEW_DROP : PREVIEW_SECOND_DROP))) {
+          const stalled = !sewn && it > 0 && alpha * pmax < TOLERANCE
+            && -alpha * slope < n * STEP_DROP;
+          if (stalled || (sewn && -slope < n * drop * (it === 0 ? 1 : SECOND_DROP))) {
             it += 1;
             break iterations;
           }
           break;
         }
         if (alpha < 1e-4) break iterations;
-        // Deep preview backtracks near contact often reject many
+        // Deep backtracks near contact often reject many
         // successive halvings. Retain the original minimum trial.
         rejected = alpha;
-        alpha = preview && alpha <= 1 / 8 ? Math.max(alpha / 16, 1 / 16384) : alpha / 2;
+        alpha = sewn && alpha <= 1 / 8 ? Math.max(alpha / 16, 1 / 16384) : alpha / 2;
       }
     }
     lastIterations = it;
@@ -1674,7 +1775,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         throw new Error('Figure adjustments require a dressed garment');
       distance = next;
       samplesAtX = 'none';
-      resumePreview();
+      resume();
     },
     adjustPattern(next) {
       if (released) throw new Error('Drape has been destroyed');
@@ -1684,11 +1785,11 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       uploadPattern();
       for (let h = 0; h < H; h++) hingeWeight[h] = baseBending(h) * reinforcement[h]!;
       hingesChanged = true;
-      resumePreview();
+      resume();
     },
     adjustCloth(material) {
-      if (released || !setup.settle || steps * timestep < schedule.sew + schedule.release) {
-        throw new Error('Cloth adjustments require a dressed preview');
+      if (released || steps * timestep < schedule.sew + schedule.release) {
+        throw new Error('Cloth adjustments require a dressed garment');
       }
       const { density, mu, lm, threads = 0, bend } = material;
       if (!(cloth.bend > 0 && bend > 0)) throw new Error('Cannot rescale zero bending rigidity');
@@ -1702,7 +1803,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         updateMass(density);
       }
       cloth = { ...cloth, density, mu, lm, threads, bend };
-      resumePreview();
+      resume();
     },
     pin(vertices, targets, stiffness, slackLengths) {
       stationary = false;
@@ -1974,9 +2075,9 @@ class BlockCholesky {
 
   private readonly kernel: ReturnType<typeof wasmFactor> | undefined;
 
-  constructor(n: number, faces: Uint32Array, links: Uint32Array, hingeCount: number, backend: NewtonSetup['factorBackend'], preview = false, spawn?: () => Worker) {
+  constructor(n: number, faces: Uint32Array, links: Uint32Array, hingeCount: number, backend: NewtonSetup['factorBackend'], spawn?: () => Worker) {
     this.n = n;
-    const { position, below } = eliminationPattern(n, faces, links, undefined, preview);
+    const { position, below } = eliminationPattern(n, faces, links);
     this.position = position;
     this.start = new Uint32Array(n + 1);
     const rows: number[] = [];
@@ -2123,6 +2224,22 @@ class BlockCholesky {
       L[t + stride] = L[t + stride]! + w * ((i === 1 ? diagonal : 0) + h * y + bb0 * K0[j + 1]! + bb1 * K1[j + 1]!);
       L[t + 2 * stride] = L[t + 2 * stride]! + w * ((i === 2 ? diagonal : 0) + h * z + bb0 * K0[j + 2]! + bb1 * K1[j + 2]!);
     }
+  }
+
+  /** Add s·I + p·n nᵀ + c·[n]×, transposed with the slot. */
+  addPlane(slot: number, s: number, p: number, c: number, x: number, y: number, z: number): void {
+    const L = this.values, t = 9 * (slot >> 2);
+    if (slot & 1) c = -c;
+    const xy = p * x * y, xz = p * x * z, yz = p * y * z;
+    L[t]! += s + p * x * x;
+    L[t + 1]! += xy + c * z;
+    L[t + 2]! += xz - c * y;
+    L[t + 3]! += xy - c * z;
+    L[t + 4]! += s + p * y * y;
+    L[t + 5]! += yz + c * x;
+    L[t + 6]! += xz + c * y;
+    L[t + 7]! += yz - c * x;
+    L[t + 8]! += s + p * z * z;
   }
 
   /** Accumulate a hinge's rank-one update directly in storage order. */

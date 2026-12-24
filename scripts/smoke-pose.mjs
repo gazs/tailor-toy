@@ -17,12 +17,8 @@ try {
   }, chest);
   await page.goto(new URL('/drape.html#muller-basic-waistcoat', process.env.BASE_URL ?? 'http://localhost:5173').href);
   await ready();
-  const toggle = () => page.locator('label').filter({ hasText: 'Fast preview' }).locator('input').evaluate(el => el.click());
-  await toggle();
   await apply('37');
   await wait('Full fit saved locally', 240000);
-  await toggle();
-  await wait('Saved full fit');
   await page.reload();
   await ready();
   await apply('38');
@@ -42,9 +38,9 @@ try {
   await wait('Adjusted in place');
   await quality('Refining');
   console.log('Refining the first edit');
-  const preview = await page.locator('#readout').textContent();
+  const shown = await page.locator('#readout').textContent();
   await page.waitForTimeout(500);
-  assert.equal(await page.locator('#readout').textContent(), preview);
+  assert.equal(await page.locator('#readout').textContent(), shown);
   await shear();
   assert.equal(await page.locator('#fit-quality').textContent(), 'Draping');
   await quality('Refining');
@@ -65,7 +61,7 @@ try {
   await click('#run');
   await wait('largest move');
   assert.deepEqual(errors, []);
-  console.log('Full fit, personal figure matching, preview adjustment, background cancellation, refinement, reload and fresh reset passed.');
+  console.log('Full fit, personal figure matching, in-place adjustment, background cancellation, refinement, reload and fresh reset passed.');
 } finally {
   await browser.close();
 }

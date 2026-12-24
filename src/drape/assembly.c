@@ -178,7 +178,7 @@ static inline __attribute__((always_inline)) double bending_loop(unsigned count,
             for (int i = 0; i < 3; ++i)
                 grad[3*id[a]+i] += w*d*g[a][i];
             if (!blocks) continue;
-            // Missing opposite pair (1,0) marks a preview hinge. Match the
+            // Missing opposite pair (1,0) marks an uncoupled hinge. Match the
             // positive edge approximation without touching the absent block.
             if (s[1] < 0) {
                 if (a >= 2) continue;

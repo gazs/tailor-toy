@@ -1,7 +1,7 @@
 /** Run with node scripts/drape-viewer-bench.mjs. Measures Run to settled
  * in Chromium, including the worker and viewer. Uses a fresh page per garment.
  * Append --profile to time the worker on three fresh pages per garment.
- * --search compares standard halving with accelerated preview backtracking.
+ * --search compares standard halving with accelerated backtracking.
  * --reuse compares one lagged Newton iteration after moves under 0.01
  * and 0.05 mm. Add --full-moves to test the less conservative policies.
  * Compare the position hashes across runs before interpreting timings.
@@ -23,9 +23,9 @@ const timers = {
     // Only try the old factor once. If it stalls or fails the line
     // search, retry with a fresh Hessian without spending an iteration.
     if (search) {
-      const hook = 'alpha = preview && alpha <= 1 / 8';
+      const hook = 'alpha = sewn && alpha <= 1 / 8';
       if (!code.includes(hook)) throw Error('Missing backtracking hook');
-      code = code.replace(hook, "alpha = globalThis.policy !== 'baseline' && preview && alpha <= 1 / 8");
+      code = code.replace(hook, "alpha = globalThis.policy !== 'baseline' && sewn && alpha <= 1 / 8");
     } else if (experiment) {
       code = code
       .replace('    iterations: for', '    let lag = false; const policy = globalThis.policy;\n    iterations: for')
@@ -41,7 +41,7 @@ const timers = {
       .replace('if (Et <= ceiling) {', `if (Et <= ceiling) {
         const ratio = (E-Et)/(-alpha*slope);
         if (stale && policy === 'full' && (alpha < 1 || ratio < 0.1)) { it--; continue iterations; }
-        if (preview && !stale) {
+        if (sewn && !stale) {
           if (policy === 'full' || policy === 'damped') lag = alpha === 1 && pmax < 0.005 && ratio > 0.3 && ratio < 0.7;
           if (typeof policy === 'number') lag = alpha*pmax < policy*TOLERANCE;
         }`)

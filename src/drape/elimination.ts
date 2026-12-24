@@ -111,7 +111,7 @@ function sparseGraph(n: number, degree: Int32Array) {
 }
 
 /** Cholesky column positions and their lower neighbours in original vertex IDs. */
-export function eliminationPattern(n: number, faces: Uint32Array, links: Uint32Array, bitBudget = 16 * 1024 * 1024, preview = false) {
+export function eliminationPattern(n: number, faces: Uint32Array, links: Uint32Array, bitBudget = 16 * 1024 * 1024) {
   const degree = new Int32Array(n);
   const stride = Math.ceil(n / 32);
   const { add, neighbours, remove, finish } = n * stride * 4 <= bitBudget
@@ -131,13 +131,13 @@ export function eliminationPattern(n: number, faces: Uint32Array, links: Uint32A
   // clique, d² - c² counts the remaining ordered pairs, including the diagonal.
   // This estimates fill without recounting edges between neighbours at each step.
   const clique = new Uint32Array(n);
-  // For the sparser preview stencil, weight the neighbours outside the
-  // clique more heavily. Blend the count of triangular updates outside it
+  // The stencil is sparse, so weight the neighbours outside the clique
+  // more heavily. Blend the count of triangular updates outside it
   // with 3*d*(d-c), an estimate that charges each such neighbour a full
   // column. Both terms vanish when the neighbourhood is already complete.
   const score = (v: number) => {
     const d = degree[v]!, c = clique[v]!;
-    return preview ? (d - c) * (4 * d + c + 1) : d * d - c * c;
+    return (d - c) * (4 * d + c + 1);
   };
   const heap = new MinHeap();
   for (let u = 0; u < n; u += 1) heap.push(score(u) * n + u);

@@ -3,12 +3,12 @@ import { createNewtonDrape, NEWTON_SCHEDULE } from '../../src/drape/newton';
 
 // A pin pulls a flat patch towards a plane halfway to the target. The first
 // correction gets close, then the line search shortens the next correction.
-function pullToPlane(backend: 'wasm' | 'typescript', settle: boolean, plane: number) {
+function pullToPlane(backend: 'wasm' | 'typescript', plane: number) {
   const s = 1 / 32;
   const patch = (z: number) => Float32Array.of(0, 0, z, s, 0, z, 0, s, z);
   const moves: number[] = [];
   const d = createNewtonDrape({
-    factorBackend: backend, settle,
+    factorBackend: backend,
     rest: Float64Array.of(0, 0, s, 0, 0, s), start: patch(0),
     faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
     stitches: [], pins: [], creaseEdges: [],
@@ -22,16 +22,13 @@ function pullToPlane(backend: 'wasm' | 'typescript', settle: boolean, plane: num
   return result;
 }
 
-it.each(['wasm', 'typescript'] as const)('keeps the tiny accepted sewing move and skips the next %s preview solve', backend => {
-  const preview = pullToPlane(backend, true, 0.005);
-  const full = pullToPlane(backend, false, 0.005);
-  expect(preview.moves).toHaveLength(2);
-  expect(preview.moves[1]! - preview.moves[0]!).toBeLessThan(1e-5);
-  expect(preview.moves).toEqual(full.moves);
-  expect(preview.factors).toBe(2);
-  expect(full.factors).toBe(3);
+it.each(['wasm', 'typescript'] as const)('keeps the tiny accepted sewing move and skips the next %s solve', backend => {
+  const { moves, factors } = pullToPlane(backend, 0.005);
+  expect(moves).toHaveLength(2);
+  expect(moves[1]! - moves[0]!).toBeLessThan(1e-5);
+  expect(factors).toBe(2);
   // A slightly farther plane allows a correction above the tolerance.
-  expect(pullToPlane(backend, true, 0.00501).factors).toBe(3);
+  expect(pullToPlane(backend, 0.00501).factors).toBe(3);
 });
 
 it.each(['wasm', 'typescript'] as const)('rejects costly %s backtracks before evaluating the hinge', factorBackend => {
@@ -52,19 +49,19 @@ it.each(['wasm', 'typescript'] as const)('rejects costly %s backtracks before ev
   expect(d.diagnostics().skippedBending).toBeGreaterThan(0);
   // Reference corrections from evaluating every trial in full.
   expect(accepted).toHaveLength(2);
-  expect(accepted[0]).toBeCloseTo(0.004990911234085779, 12);
-  expect(accepted[1]).toBeCloseTo(0.005000659203268941, 12);
+  expect(accepted[0]).toBeCloseTo(0.004991912346214109, 12);
+  expect(accepted[1]).toBeCloseTo(0.005001663449064702, 12);
   d.destroy();
 });
 
-it.each(['wasm', 'typescript'] as const)('refines deep preview backtracks on the original %s step grid', factorBackend => {
+it.each(['wasm', 'typescript'] as const)('refines deep backtracks on the original %s step grid', factorBackend => {
   // Gravity translates a free triangle by g*h². A capped distance field
   // has zero gradient deep inside, so projection cannot fix a full step.
   const h = 0.2, fall = 9.81 * h * h, s = 1 / 32;
   for (const divisor of [16, 32, 64, 128, 256, 1024, 16384]) {
     const accepted: number[] = [];
     const d = createNewtonDrape({
-      factorBackend, settle: true,
+      factorBackend,
       rest: Float64Array.of(0, 0, s, 0, 0, s),
       start: Float32Array.of(0, 0, 0, s, 0, 0, 0, 0, s),
       faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),

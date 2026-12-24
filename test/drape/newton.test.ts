@@ -181,10 +181,9 @@ describe('newton drape', () => {
     for (const i of [1, 4, 7]) expect(p[i]).toBeCloseTo(height, 9);
   });
 
-  it('catches new body contact on the preview step that crosses the form', async () => {
+  it('catches new body contact on the step that crosses the form', async () => {
     const drape = createNewtonDrape(
       {
-        settle: true,
         rest: Float64Array.of(0, 0, 0.01, 0, 0, 0.01),
         start: Float32Array.of(0, 0.005, 0, 0.01, 0.005, 0, 0, 0.005, 0.01),
         faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
@@ -213,7 +212,7 @@ describe('newton drape', () => {
     }
   });
 
-  it.each([false, true])('a pinned worsted square hangs without stretching (preview %s)', (settle) => {
+  it('a pinned worsted square hangs without stretching', () => {
     // 20cm square, 2cm mesh, top row pinned for good; worsted figures as the Drape page's.
     const m = 11;
     const h = 0.02;
@@ -229,7 +228,7 @@ describe('newton drape', () => {
       faces.push(a, a + 1, a + m + 1, a, a + m + 1, a + m);
     }
     const drape = createNewtonDrape(
-      { settle, rest: Float64Array.from(rest), start: Float32Array.from(start), faces: Uint32Array.from(faces), panelOf: new Uint16Array(m * m), stitches: [], pins: [], creaseEdges: [], distance: () => 1 },
+      { rest: Float64Array.from(rest), start: Float32Array.from(start), faces: Uint32Array.from(faces), panelOf: new Uint16Array(m * m), stitches: [], pins: [], creaseEdges: [], distance: () => 1 },
       { density: 0.3, mu: 30, lm: 6000, threads: 2000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
       { sew: 0, release: 0.2 },
     );
@@ -250,7 +249,7 @@ describe('newton drape', () => {
     });
   });
 
-  it.each([false, true])('a dropped sheet rests above a pinned sheet (preview %s)', async (settle) => {
+  it('a dropped sheet rests above a pinned sheet', async () => {
     // Two 10cm squares on 1cm meshes, the upper shifted half a cell so its vertices land on the
     // lower's triangles, 5mm above it. The lower is pinned flat; the upper falls.
     const m = 11;
@@ -269,7 +268,7 @@ describe('newton drape', () => {
       }
     }
     const drape = createNewtonDrape(
-      { settle, rest: Float64Array.from(rest), start: Float32Array.from(start), faces: Uint32Array.from(faces), panelOf: new Uint16Array(2 * m * m), stitches: [], pins: [], creaseEdges: [], distance: () => 1 },
+      { rest: Float64Array.from(rest), start: Float32Array.from(start), faces: Uint32Array.from(faces), panelOf: new Uint16Array(2 * m * m), stitches: [], pins: [], creaseEdges: [], distance: () => 1 },
       { density: 0.3, mu: 30, lm: 6000, threads: 2000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
       { sew: 0, release: 0.2 },
     );

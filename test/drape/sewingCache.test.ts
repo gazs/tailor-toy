@@ -24,7 +24,7 @@ it('replays only the matching sewing steps in a reset worker', async () => {
       type: 'init', key: 'muller-basic-waistcoat', girthScale: 1, schedule: NEWTON_SCHEDULE,
       cloth: { density: .3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 20000 },
       setup: {
-        settle: true, rest: Float64Array.of(0, 0, .02, 0, 0, .02, .02, .02),
+        rest: Float64Array.of(0, 0, .02, 0, 0, .02, .02, .02),
         start: Float32Array.of(0, 2, 0, .02, 2, 0, 0, 2, .02, .02, 2.005, .02),
         faces: Uint32Array.of(0, 1, 2, 2, 1, 3), panelOf: new Uint16Array(4),
         stitches: [], pins: [0, 1], creaseEdges: [],

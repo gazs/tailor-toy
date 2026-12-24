@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest';
 import { createNewtonDrape, NEWTON_SCHEDULE, type NewtonSetup } from '../../src/drape/newton';
 import { wasmFactor } from '../../src/drape/wasmFactor';
 
-function create(factorBackend: NewtonSetup['factorBackend'], settle: boolean, extra: Partial<NewtonSetup> = {}) {
+function create(factorBackend: NewtonSetup['factorBackend'], extra: Partial<NewtonSetup> = {}) {
   const setup: NewtonSetup = {
-    ...(factorBackend ? { factorBackend } : {}), settle,
+    ...(factorBackend ? { factorBackend } : {}),
     rest: Float64Array.of(0, 0, .02, 0, 0, .02, .02, .02),
     start: Float32Array.of(0, .01, 0, .02, .01, 0, 0, .01, .02, .02, .015, .02),
     faces: Uint32Array.of(0, 1, 2, 2, 1, 3),
@@ -18,29 +18,23 @@ function create(factorBackend: NewtonSetup['factorBackend'], settle: boolean, ex
 }
 
 it('matches TypeScript at every step with independent WASM matrices', async () => {
-  const pairs = [true, false].map(settle => ({
-    ts: create('typescript', settle), wasm: create('wasm', settle),
-  }));
+  const ts = create('typescript'), wasm = create('wasm');
   for (let step = 0; step < 8; step++) {
-    for (const { ts, wasm } of pairs) {
-      ts.step();
-      wasm.step();
-      const expected = await ts.positions();
-      expect(expected.every(Number.isFinite)).toBe(true);
-      expect(await wasm.positions()).toEqual(expected);
-    }
+    ts.step();
+    wasm.step();
+    const expected = await ts.positions();
+    expect(expected.every(Number.isFinite)).toBe(true);
+    expect(await wasm.positions()).toEqual(expected);
   }
-  for (const { ts, wasm } of pairs) {
-    ts.destroy();
-    wasm.destroy();
-  }
+  ts.destroy();
+  wasm.destroy();
 });
 
 it('falls back to TypeScript when the browser disables WASM', async () => {
-  const ts = create('typescript', false);
+  const ts = create('typescript');
   vi.stubGlobal('WebAssembly', undefined);
   try {
-    const automatic = create(undefined, false);
+    const automatic = create(undefined);
     ts.step();
     automatic.step();
     expect(await automatic.positions()).toEqual(await ts.positions());
@@ -71,9 +65,9 @@ it('solves multiple right-hand sides with one factor and a nonsymmetric off-diag
 
 it('applies canvas bending on the first step without setting the initial wrinkle', async () => {
   const faceBending = Float32Array.of(20, 50);
-  const plain = create('typescript', false);
-  const canvas = create('typescript', false, { faceBending });
-  const fused = create('typescript', false, { faceBending, fused: true });
+  const plain = create('typescript');
+  const canvas = create('typescript', { faceBending });
+  const fused = create('typescript', { faceBending, fused: true });
   for (const d of [plain, canvas, fused]) d.step();
   expect(await canvas.positions()).not.toEqual(await plain.positions());
   expect(await canvas.positions()).toEqual(await fused.positions());
@@ -85,8 +79,8 @@ it('matches WASM with turned folds and reinforced cloth', async () => {
     { foldEdges: [[1, 2]] as const, rollAngle: Float32Array.of(0, .6, .6, 0) },
     { faceBending: Float32Array.of(20, 35), faceStiffness: Float32Array.of(2, 1) },
   ]) {
-    const ts = create('typescript', false, extra);
-    const wasm = create('wasm', false, extra);
+    const ts = create('typescript', extra);
+    const wasm = create('wasm', extra);
     for (const d of [ts, wasm]) {
       d.step();
       if (extra.foldEdges) d.turn!(await d.positions(), Int8Array.of(-1));
@@ -104,9 +98,9 @@ it('matches WASM with turned folds and reinforced cloth', async () => {
 });
 
 it.each(['typescript', 'wasm'] as const)('shares nested target lists without dropping %s updates', backend => {
-  // The full hinge connects all four vertices. Columns of depths 3, 2, 1
+  // A creased hinge connects all four vertices. Columns of depths 3, 2, 1
   // visit 6 + 3 + 1 targets, all already present in the first column.
-  const d = create(backend, false);
+  const d = create(backend, { creaseEdges: [[1, 2]] });
   expect(d.diagnostics()).toMatchObject({ blockUpdates: 10, storedTargets: 6 });
   d.destroy();
 });
@@ -219,7 +213,7 @@ it.each([256, 257])('selects safe target offsets for a clique of %i vertices', n
   // the width limit from the WASM base table's separate space check.
   const ties: [number, number][] = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) ties.push([i, j]);
-  const d = create('typescript', false, {
+  const d = create('typescript', {
     rest: new Float64Array(2 * n), start: new Float32Array(3 * n),
     faces: new Uint32Array(), panelOf: new Uint16Array(n), ties,
   });

@@ -35,7 +35,7 @@ it('skips repeated stationary solves and wakes when the pin targets change', asy
     rest: Float64Array.of(0, 0, 0.01, 0, 0, 0.01), start,
     faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
     stitches: [], pins: [], creaseEdges: [], distance: (_, y) => { probes++; return y; },
-    quick: true, settle: true,
+    quick: true,
   }, { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
   { sew: 0, release: 0.2 });
   const pins = [0, 1, 2];

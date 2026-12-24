@@ -36,9 +36,9 @@ function mm(values: number[]) {
   return { rms: 1000 * Math.sqrt(values.reduce((s, v) => s + v * v, 0) / values.length), max: 1000 * Math.max(...values) };
 }
 
-async function run(settle: boolean, factorBackend: 'typescript' | 'wasm', cache?: NewtonMatrixCache) {
+async function run(factorBackend: 'typescript' | 'wasm', cache?: NewtonMatrixCache) {
   const begin = performance.now();
-  const d = createNewtonDrape({ ...setup, settle, factorBackend }, cloth, NEWTON_SCHEDULE, undefined, undefined, cache);
+  const d = createNewtonDrape({ ...setup, factorBackend }, cloth, NEWTON_SCHEDULE, undefined, undefined, cache);
   d.pin(neck.vertices, Float32Array.from(neck.targets, (v) => v * IN), 300);
   const ready = performance.now();
   const releaseAt = NEWTON_SCHEDULE.sew + NEWTON_SCHEDULE.release;
@@ -67,29 +67,22 @@ async function run(settle: boolean, factorBackend: 'typescript' | 'wasm', cache?
   if (still < 5) throw new Error('Did not settle in 100 steps');
   const seams = setup.stitches.map(([a, b]) => Math.hypot(...[0, 1, 2].map((k) => p[3 * a + k]! - p[3 * b + k]!)));
   const intrusion = Array.from(mesh.panelOf, (_, v) => Math.max(0, 0.0003 - setup.distance(p[3 * v]!, p[3 * v + 1]!, p[3 * v + 2]!)));
-  console.log(factorBackend, settle ? 'Preview' : 'Full', { vertices: p.length / 3, setupMs: ready - begin, reusedMatrix, steps, stepMs, factorisations, skippedBending, blockUpdates, storedTargets, targetBytes, seamGapMm: mm(seams), clearanceIntrusionMm: mm(intrusion) });
+  console.log(factorBackend, { vertices: p.length / 3, setupMs: ready - begin, reusedMatrix, steps, stepMs, factorisations, skippedBending, blockUpdates, storedTargets, targetBytes, seamGapMm: mm(seams), clearanceIntrusionMm: mm(intrusion) });
   return { p, stepMs, steps };
 }
 
 // Reverse the order on the second pass to balance warm-up effects.
-async function benchmark(settle: boolean) {
-  const ts = await run(settle, 'typescript');
-  const cache = new NewtonMatrixCache();
-  const wasm = await run(settle, 'wasm', cache);
-  const wasmSecond = await run(settle, 'wasm', cache);
-  const tsSecond = await run(settle, 'typescript');
-  for (const other of [wasm, wasmSecond, tsSecond]) {
-    const difference = mm(compare(ts.p, other.p));
-    if (difference.max !== 0 || ts.steps !== other.steps) {
-      throw new Error(`Backend results differ by ${difference.max} mm or step count`);
-    }
+const ts = await run('typescript');
+const cache = new NewtonMatrixCache();
+const wasm = await run('wasm', cache);
+const wasmSecond = await run('wasm', cache);
+const tsSecond = await run('typescript');
+for (const other of [wasm, wasmSecond, tsSecond]) {
+  const difference = mm(compare(ts.p, other.p));
+  if (difference.max !== 0 || ts.steps !== other.steps) {
+    throw new Error(`Backend results differ by ${difference.max} mm or step count`);
   }
-  const tsMs = (ts.stepMs + tsSecond.stepMs) / 2;
-  const wasmMs = (wasm.stepMs + wasmSecond.stepMs) / 2;
-  console.log(settle ? 'Preview mean' : 'Full mean', { tsMs, wasmMs, wasmSpeedup: tsMs / wasmMs });
-  return { p: wasm.p, stepMs: wasmMs };
 }
-
-const preview = await benchmark(true);
-const full = await benchmark(false);
-console.log({ speedup: full.stepMs / preview.stepMs, positionDifferenceMm: mm(compare(preview.p, full.p)) });
+const tsMs = (ts.stepMs + tsSecond.stepMs) / 2;
+const wasmMs = (wasm.stepMs + wasmSecond.stepMs) / 2;
+console.log('Mean', { tsMs, wasmMs, wasmSpeedup: tsMs / wasmMs });

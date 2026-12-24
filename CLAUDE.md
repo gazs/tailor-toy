@@ -258,7 +258,7 @@ A few drafts keep a bespoke `draft:table:<name>` script for arithmetic of their 
   The MTOC lounge uses the fixed p. 95 example on the p. 33 standard figure.
   See [Sytner’s inspection order](docs/sources/sytner/README.md). Compare each seam on the form against the pattern. The form is MakeHuman's man.
   Compare the same cut at a different girth on a second form. Newton defaults to a ½in mesh
-  for one figure. The quick comparison preview uses a coarser mesh and fewer iterations.
+  for one figure. The quick comparison preview uses a coarser mesh, solved as closely.
 - **Drape test** `/cusick.html` — the solver's cloth on Cusick's meter, a 30cm circle
   clamped on an 18cm disc; worsted suiting reads 30–40%. Figures from the query
   (`?mu=30&lm=6000&threads=2000&bend=0.000002&per=600&spacing=0.375&iterations=90`).

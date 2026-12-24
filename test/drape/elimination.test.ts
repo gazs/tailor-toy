@@ -24,23 +24,7 @@ it('breaks complete clique ties by vertex ID even at the sign bit', () => {
   expect(below.map(row => row.length)).toEqual(Array.from({ length: 64 }, (_, i) => 63 - i));
 });
 
-it('reduces preview updates on a triangulated cloth patch with either graph representation', () => {
-  const side = 32, n = side * side;
-  const faces = [];
-  for (let i = 0; i < n - side; i++) {
-    if (i % side !== side - 1) faces.push(i, i + 1, i + side, i + 1, i + side + 1, i + side);
-  }
-  const triangles = Uint32Array.from(faces), links = new Uint32Array();
-  const full = eliminationPattern(n, triangles, links);
-  const preview = eliminationPattern(n, triangles, links, undefined, true);
-  const sparse = eliminationPattern(n, triangles, links, 0, true);
-  const updates = (rows: number[][]) => rows.reduce((sum, row) => sum + row.length * (row.length + 1) / 2, 0);
-  expect(updates(preview.below)).toBeLessThan(updates(full.below));
-  expect(preview.position).toEqual(sparse.position);
-  expect(preview.below).toEqual(sparse.below.map(row => row.sort((a, b) => a - b)));
-});
-
-it('keeps full-solve subtrees contiguous and preserves the exact fill graph', () => {
+it('keeps subtrees contiguous and preserves the exact fill graph', () => {
   // Interleaved components with cycles, a branch and an isolated vertex.
   const n = 21;
   const links: number[] = [];

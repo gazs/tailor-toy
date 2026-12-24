@@ -63,7 +63,7 @@ it('retains the canvas mass when adjusting shell weight without adding membrane 
       rest: Float64Array.of(0, 0, 0.1, 0, 0, 0.1),
       start: Float32Array.of(0, 0, 0, 0.105, 0, 0, 0, 0.1, 0),
       faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
-      settle: true, interliningDensity: Float32Array.of(canvas),
+      interliningDensity: Float32Array.of(canvas),
       stitches: [], pins: [], creaseEdges: [], distance: () => 1,
     }, cloth, { sew: 0, release: 0 }, 0.01);
     try {

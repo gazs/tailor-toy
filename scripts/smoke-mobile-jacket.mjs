@@ -18,7 +18,7 @@ async function checkJacket(key) {
     };
   });
   await page.goto(new URL('/drape.html#' + key, process.env.BASE_URL ?? 'http://localhost:5173').href);
-  await page.waitForFunction(() => document.querySelector('#fit-quality')?.textContent === 'Preview',
+  await page.waitForFunction(() => document.querySelector('#fit-quality')?.textContent === 'Quick preview',
     null, { timeout: 180000 });
   const canvas = page.locator('#view');
   const settled = await canvas.screenshot();

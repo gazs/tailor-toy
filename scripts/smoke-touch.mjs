@@ -12,7 +12,7 @@ try {
     type, touchPoints: points.map(([x,y], id) => ({x,y,id})),
   });
   await page.goto(new URL('/drape.html#mtoc-lounge-jacket', process.env.BASE_URL ?? 'http://localhost:5173').href);
-  await page.waitForFunction(() => document.querySelector('#fit-quality')?.textContent === 'Preview', null, { timeout: 180000 });
+  await page.waitForFunction(() => document.querySelector('#fit-quality')?.textContent === 'Quick preview', null, { timeout: 180000 });
   const canvas = page.locator('#view');
   const a = [180,370], b = [245,415], c = [155,365], d = [269,432];
   const tap = point => page.touchscreen.tap(...point);

@@ -8,8 +8,7 @@ const cloth = { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, 
 const distance = () => 1;
 
 describe('torso dressing', () => {
-  const cases = [false, true].flatMap(settle => ['continuous', 'split', 'sewn', 'angle', 'reversed'].map(join => ({ settle, join })));
-  it.each(cases)('bends only across contiguous seams ($join, preview $settle)', async ({ settle, join }) => {
+  it.each(['continuous', 'split', 'sewn', 'angle', 'reversed'])('bends only across contiguous seams (%s)', async join => {
     // Two isometric triangles, folded along their duplicated, stitched edge.
     const start = Float32Array.of(
       0, 0, 0, 0, 0.01, 0, -0.008, 0, 0.006,
@@ -18,7 +17,7 @@ describe('torso dressing', () => {
     const stitches = [[0, 3], [1, 4]] as const;
     const restAngle = join === 'sewn' ? 'sewn' : join === 'angle' ? 0.45 : join === 'reversed' ? -0.45 : 0;
     const drape = createNewtonDrape({
-      start, settle, distance, stitches, pins: [], creaseEdges: [],
+      start, distance, stitches, pins: [], creaseEdges: [],
       rest: Float64Array.of(0, 0, 0, 0.01, -0.01, 0, 0, 0, 0, 0.01, 0.01, 0),
       faces: join === 'reversed' ? Uint32Array.of(0, 1, 2, 3, 4, 5) : Uint32Array.of(0, 1, 2, 4, 3, 5),
       panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1),
@@ -85,7 +84,7 @@ it('restricts longitudinal bending to the lounge back, excluding the collar', ()
   expect(strips[0]!.stripWidth).toBeCloseTo(0.00635 * 80);
 });
 
-it.each([false, true])('resists a kink along a seam only within a continuous run (preview %s)', async settle => {
+it('resists a kink along a seam only within a continuous run', async () => {
   // Two mirrored strips folded together at the middle stitch.
   const stitches = [[0, 4], [1, 5], [2, 6]] as const;
   async function kink(split: boolean) {
@@ -96,7 +95,7 @@ it.each([false, true])('resists a kink along a seam only within a continuous run
       rest: Float64Array.of(0, -0.01, 0, 0, 0, 0.01, -0.01, 0, 0, -0.01, 0, 0, 0, 0.01, 0.01, 0),
       faces: Uint32Array.of(0, 1, 3, 1, 2, 3, 5, 4, 7, 6, 5, 7),
       panelOf: Uint16Array.of(0, 0, 0, 0, 1, 1, 1, 1),
-      settle, distance, stitches, pins: [], creaseEdges: [],
+      distance, stitches, pins: [], creaseEdges: [],
       seamBending: (split ? [stitches.slice(0, 2), stitches.slice(1)] : [stitches])
         .map(pairs => ({ pairs, multiplier: 80, restAngle: 0, stripWidth: 0.00635 * 80 })),
     }, cloth, NEWTON_SCHEDULE);

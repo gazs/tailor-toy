@@ -15,7 +15,7 @@ export function waistcoatPanel(box: HTMLElement, change: () => void, switchMode:
       <button id="fit-view">View V</button></div></div>
     <div class="fit-measure" title="Greatest distance from the figure along each lower V edge, measured on the wearer’s left and right">V clearance <output aria-live="polite"></output></div>
     <div class="fit-actions"><button id="fit-undo">Undo</button><button id="fit-redo">Redo</button>
-      <button id="fit-original">Original</button><button id="fit-mode"></button></div>
+      <button id="fit-original">Original</button><button id="fit-mode">Full check</button></div>
     <details id="fit-pattern" open>
       <summary>Slash &amp; spread · Front</summary>
       <div class="fit-sheet">
@@ -226,7 +226,7 @@ export function waistcoatPanel(box: HTMLElement, change: () => void, switchMode:
   return {
     get traceDarts() { return trace.checked; },
     get values() { return history[index]!; },
-    configure(pattern: WaistcoatBlock | undefined, fast: boolean) {
+    configure(pattern: WaistcoatBlock | undefined) {
       preview = undefined;
       addTool.cancel();
       cancelDrag();
@@ -238,12 +238,11 @@ export function waistcoatPanel(box: HTMLElement, change: () => void, switchMode:
       }
       box.hidden = !block;
       showPattern();
-      button('mode').textContent = fast ? 'Full check' : 'Fast preview';
       measure.textContent = 'Run to measure';
     },
     measuring() { measure.textContent = 'Settling…'; },
-    result(gaps: number[], fast: boolean) {
-      measure.textContent = (fast ? 'Preview' : 'Full') + ' · L ' + gaps[0]!.toFixed(1) + ' / R ' + gaps[1]!.toFixed(1) + ' mm';
+    result(gaps: number[], kind: string) {
+      measure.textContent = kind + ' · L ' + gaps[0]!.toFixed(1) + ' / R ' + gaps[1]!.toFixed(1) + ' mm';
     },
   };
 }

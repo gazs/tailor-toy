@@ -12,18 +12,18 @@ const cloth = { density: .3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, s
 
 it('reuses only released matrices with matching topology and fresh coefficients', async () => {
   const cache = new NewtonMatrixCache();
-  const make = (settle: boolean, mu: number, faces = setup.faces.slice()) =>
-    createNewtonDrape({ ...setup, settle, faces }, { ...cloth, mu }, NEWTON_SCHEDULE, undefined, undefined, cache);
-  const a = make(true, 30);
+  const make = (mu: number, faces = setup.faces.slice()) =>
+    createNewtonDrape({ ...setup, faces }, { ...cloth, mu }, NEWTON_SCHEDULE, undefined, undefined, cache);
+  const a = make(30);
   a.step();
-  const concurrent = make(true, 30);
+  const concurrent = make(30);
   expect(concurrent.diagnostics().reusedMatrix).toBe(false);
   a.destroy();
-  const b = make(true, 80);
+  const b = make(80);
   expect(b.diagnostics()).toMatchObject({ reusedMatrix: true, factorisations: 0 });
   expect(() => a.step()).toThrow(/destroyed/);
   a.destroy();
-  const fresh = make(true, 80);
+  const fresh = make(80);
   expect(fresh.diagnostics().reusedMatrix).toBe(false);
   for (let i = 0; i < 5; i++) {
     b.step();
@@ -31,10 +31,10 @@ it('reuses only released matrices with matching topology and fresh coefficients'
     expect(await b.positions()).toEqual(await fresh.positions());
   }
   b.destroy();
-  const full = make(false, 80);
-  expect(full.diagnostics().reusedMatrix).toBe(false);
+  const full = make(80);
+  expect(full.diagnostics().reusedMatrix).toBe(true);
   full.destroy();
-  const flipped = make(false, 80, Uint32Array.of(0, 1, 3, 0, 3, 2));
+  const flipped = make(80, Uint32Array.of(0, 1, 3, 0, 3, 2));
   expect(flipped.diagnostics().reusedMatrix).toBe(false);
   for (const d of [concurrent, fresh, flipped]) d.destroy();
 });
@@ -79,12 +79,12 @@ it('hands an idle worker to a synchronous reset and cancels busy workers', async
   }
 });
 
-it.each(['wasm', 'typescript'] as const)('retunes a dressed %s preview without replaying sewing', async factorBackend => {
-  const garment = { ...setup, settle: true, factorBackend, foldEdges: [[1, 2]] as const, facingFaces: Uint8Array.of(1, 0) };
+it.each(['wasm', 'typescript'] as const)('retunes a dressed %s garment without replaying sewing', async factorBackend => {
+  const garment = { ...setup, factorBackend, foldEdges: [[1, 2]] as const, facingFaces: Uint8Array.of(1, 0) };
   const next = { ...cloth, density: .5, bend: 4e-6, mu: 55, lm: 4500, threads: 1800 };
   const warm = createNewtonDrape(garment, cloth, NEWTON_SCHEDULE);
   const reference = createNewtonDrape(garment, next, NEWTON_SCHEDULE);
-  expect(() => warm.adjustCloth(next)).toThrow(/dressed preview/);
+  expect(() => warm.adjustCloth(next)).toThrow(/dressed garment/);
   // Compare from exactly the same folded geometry, pin targets and schedule.
   for (const d of [warm, reference]) {
     for (let i = 0; i < 11; i++) d.step();
@@ -103,13 +103,6 @@ it.each(['wasm', 'typescript'] as const)('retunes a dressed %s preview without r
   expect(await warm.positions()).not.toEqual(setup.start);
   warm.destroy();
   reference.destroy();
-});
-
-it('keeps full drapes on the fresh solve path', () => {
-  const d = createNewtonDrape(setup, cloth, NEWTON_SCHEDULE);
-  for (let i = 0; i < 11; i++) d.step();
-  expect(() => d.adjustCloth(cloth)).toThrow(/dressed preview/);
-  d.destroy();
 });
 
 it.each(['wasm', 'typescript'] as const)('reuses a %s factor only while geometry and stiffness stay fixed', factorBackend => {
@@ -155,13 +148,12 @@ it('skips factorisation with an exactly zero force vector', () => {
   d.destroy();
 });
 
-it('keeps preview and full orders separate even with identical hinge links', () => {
+it('does not share a matrix between quick and full solves of a canvassed front', () => {
+  // The same faces, but only the full mesh couples the canvas hinge.
   const cache = new NewtonMatrixCache();
-  const make = (settle: boolean) => createNewtonDrape({
-    ...setup, settle, creaseEdges: [[1, 2]],
-  }, cloth, NEWTON_SCHEDULE, undefined, undefined, cache);
-  for (const [settle, reused] of [[true, false], [false, false], [false, true], [true, false]] as const) {
-    const d = make(settle);
+  for (const [quick, reused] of [[true, false], [false, false], [false, true], [true, false]] as const) {
+    const d = createNewtonDrape({ ...setup, quick, faceBending: Float32Array.of(3, 5) },
+      cloth, NEWTON_SCHEDULE, undefined, undefined, cache);
     expect(d.diagnostics().reusedMatrix).toBe(reused);
     d.destroy();
   }
@@ -169,16 +161,16 @@ it('keeps preview and full orders separate even with identical hinge links', () 
 
 it.each([
   ['wasm', true], ['typescript', true], ['wasm', false], ['typescript', false],
-] as const)('refits %s from its current pose with fresh rest geometry (preview %s)', (factorBackend, settle) => {
+] as const)('refits %s from its current pose with fresh rest geometry (quick %s)', (factorBackend, quick) => {
   const altered = setup.rest.slice();
   altered[6] = .022;
   altered[7] = .019;
   for (const folded of [false, true]) {
-    const cut = { ...setup, settle, factorBackend, faceBending: Float32Array.of(3, 5),
+    const cut = { ...setup, quick, factorBackend, faceBending: Float32Array.of(3, 5),
       facingFaces: Uint8Array.of(1, 0), foldEdges: folded ? [[1, 2] as const] : [] };
     const warm = createNewtonDrape(cut, cloth, NEWTON_SCHEDULE);
     const fresh = createNewtonDrape({ ...cut, rest: altered }, cloth, NEWTON_SCHEDULE);
-    expect(() => warm.adjustPattern(altered)).toThrow(/dressed preview/);
+    expect(() => warm.adjustPattern(altered)).toThrow(/dressed garment/);
     for (const d of [warm, fresh]) {
       for (let i = 0; i < 11; i++) d.step();
       // Give both cuts identical pose, folds, canvas stiffness and permanent pin.
@@ -220,10 +212,10 @@ it('queues only the last valid pattern before a worker step and accounts for its
     terminate = terminate;
   });
   try {
-    const d = newtonInWorker(1, 'test', { ...setup, settle: true }, cloth, NEWTON_SCHEDULE, vi.fn());
+    const d = newtonInWorker(1, 'test', { ...setup }, cloth, NEWTON_SCHEDULE, vi.fn());
     reply!({ type: 'ready' });
     const fit = d.fitting;
-    expect(() => fit.preview(setup.rest)).toThrow(/dressed preview/);
+    expect(() => fit.preview(setup.rest)).toThrow(/dressed garment/);
     const result = d.positions();
     const frame = { type: 'positions', positions: setup.start, time: 3, diagnostics: { maxSpeed: 0, vtPairs: 0, eePairs: 0 } } as const;
     reply!(frame);
@@ -252,7 +244,7 @@ it('queues only the last valid pattern before a worker step and accounts for its
 });
 
 it('wakes a settled garment on the new collision form without sewing again', () => {
-  const d = createNewtonDrape({ ...setup, settle: true }, cloth, NEWTON_SCHEDULE);
+  const d = createNewtonDrape({ ...setup }, cloth, NEWTON_SCHEDULE);
   expect(() => d.adjustForm(setup.distance)).toThrow(/dressed/);
   for (let i = 0; i < 15; i++) d.step();
   const before = d.snapshot(), time = d.time;
@@ -275,7 +267,7 @@ it('resumes a fitting cut with gravity active and dressing guides released', asy
 it('recomputes a finite runaway step without advancing time or poisoning the next solve', () => {
   const cache = new NewtonMatrixCache();
   const acquire = vi.spyOn(cache, 'acquire');
-  const input = { ...setup, quick: true, settle: true, alreadyDressed: true };
+  const input = { ...setup, quick: true, alreadyDressed: true };
   const frames: Float64Array[] = [];
   const live = createNewtonDrape(input, cloth, NEWTON_SCHEDULE, undefined, p => frames.push(p.slice()), cache);
   const reference = createNewtonDrape({ ...input, factorBackend: 'typescript' }, cloth, NEWTON_SCHEDULE);
