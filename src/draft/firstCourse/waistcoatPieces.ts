@@ -64,7 +64,7 @@ import {
 } from './waistcoatSeams';
 
 /**
- * Every edge carries ¼in — the repo's figure, and the tailor's.
+ * Shoulders, armholes and sides carry ¼in. The opening and hem are net.
  *
  * **This book never states a seam allowance for a draft**, as `docs/sources/first-course/README.md`
  * records, with one exception and it is on this very page: *"The dash line running above
@@ -84,8 +84,7 @@ const A = WAISTCOAT_SEAM_ALLOWANCE;
  * an argument about where a landmark is and not about a page in a book.
  *
  * The consequence for whoever cuts this: **the pattern is not a cut line all the way
- * round.** Everywhere but those two edges the drafted line is what you cut to; there it
- * is what you sew to.
+ * round.** Add any required turnings outside the net edges.
  */
 const NET = 0;
 
@@ -153,7 +152,7 @@ function backOutline(p: FcWaistcoatPoints, edges: Record<string, Path>): Allowed
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       // Net: 0 is the nape, and a landmark cannot have a turning inside it.
       { segments: edges['centre back seam']!.segments, by: NET },
     ],
@@ -178,13 +177,13 @@ function forepartOutline(
       { segments: edges['forepart shoulder']!.segments, by: A },
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: hemToDart.segments, by: A },
+      { segments: hemToDart.segments, by: 0 },
       // The dart is cloth taken out of the middle of the piece, not an edge of it, so
       // it is NET — insetting it would draw a sewing line round a shape that already is
       // one. Same reasoning as every other dart here.
       { segments: fish.segments, by: NET },
-      { segments: dartToEnd.segments, by: A },
-      { segments: reverseRun(edges['front edge']!).segments, by: A },
+      { segments: dartToEnd.segments, by: 0 },
+      { segments: reverseRun(edges['front edge']!).segments, by: 0 },
     ],
   };
 }

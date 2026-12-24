@@ -107,7 +107,7 @@ function backOutline(p: PanelJacketPoints, edges: Readonly<Record<string, Path>>
   return {
     start: copy(p['0']),
     stretches: [
-      stretch(edges, 'back neck'),
+      { ...stretch(edges, 'back neck'), by: FINISHED_EDGE },
       stretch(edges, 'back shoulder'),
       stretch(edges, 'back scye'),
       stretch(edges, 'back side seam'),
@@ -160,8 +160,8 @@ function frontPanelOutline(p: PanelJacketPoints, edges: Readonly<Record<string, 
       { ...stretch(edges, 'front edge'), by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
       { ...stretch(edges, 'lapel top edge'), by: FINISHED_EDGE },
-      stretch(edges, 'gorge'),
-      stretch(edges, 'front neck'),
+      { ...stretch(edges, 'gorge'), by: FINISHED_EDGE },
+      { ...stretch(edges, 'front neck'), by: FINISHED_EDGE },
     ],
   };
 }

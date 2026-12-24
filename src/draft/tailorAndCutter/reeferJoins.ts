@@ -127,8 +127,8 @@ export function reeferJoinSet(
       // `reeferSeams.ts#backNeck` leaves O horizontally. That check is worth keeping whether
       // or not there is any stitching.
       sides: (() => {
-        // Net, so the corner is 0 in from the centre back and ¼in in from the neck.
-        const withCorner = cornerOf({ ...spine.onto, body: p['SL'] }, edge('back neck'), 0, A);
+        // Both lines meet at the nape without an inset.
+        const withCorner = cornerOf({ ...spine.onto, body: p['SL'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),

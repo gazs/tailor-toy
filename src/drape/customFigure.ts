@@ -62,6 +62,10 @@ export type FigureInput = Partial<FigureValues> & { chart?: 'mtoc' | DraftFigure
 export function figureTitle(chart: FigureInput['chart']) {
   switch (chart) {
     case 'women': return 'Women’s · 36″ bust';
+    case 'corpulentWaistcoat': return 'Corpulent waistcoat · 44″ waist';
+    case 'corpulentDress': return 'Corpulent dress coat · 42″ waist';
+    case 'corpulentMorning': return 'Corpulent morning coat and Chesterfield · 42″ waist';
+    case 'corpulentJacket': return 'Corpulent jacket · 44″ waist';
     case 'corpulent': return 'Corpulent · 48″ waist';
     case 'mtoc': return 'MTOC · 36″';
     default: return 'Standard';
@@ -97,6 +101,16 @@ function draftDefaults(source: FigureInput['chart'], overrides: FigureInput): Fi
     return { chest, ...proportions, height: 65, chestDepth: -1.25, neck: 13,
       scyeDepth: 8, shoulderWidth: -0.5, acrossChest: 6.75,
       thigh: 20.9 * proportions.seat / 38, seatShape: -0.5 };
+  }
+  if (source === 'corpulentDress' || source === 'corpulentMorning') {
+    // Diagrams 29, 31 and 44. The latter two use the same wearer.
+    return { chest: 40, waist: 42, seat: 42, naturalWaist: source === 'corpulentDress' ? 17 : 17.25, abdomen: 0.625 };
+  }
+  if (source === 'corpulentJacket' || source === 'corpulentWaistcoat') {
+    // Diagrams 11 and 17. Infer the waistcoat seat from p. 12. Keep the 42″ column for the frame and limbs.
+    // MTOC pp. 26–27. Most growth is in front, with some at the sides.
+    // The fitted ⅝″ depth adjustment is an estimate, separate from girth.
+    return { chest: 42, waist: 44, seat: 44, naturalWaist: source === 'corpulentWaistcoat' ? 18 : 17.5, abdomen: 0.625 };
   }
   if (source === 'corpulent') {
     // CPG p. 12 supplies the column by seat. Diagram 2 supplies the
@@ -321,11 +335,18 @@ export function customFigure(input: FigureInput) {
   const tailored = input.chart === 'mtoc';
   const seatLine = tailored ? hipLine : seat;
   const knots = tailored ? levels.map(y => y === seat ? seatLine : y) : levels;
-  const seatY = mix(leg, belt, (seatLine - fork) / (waist - fork));
+  // The 40″ and 42″ columns have different rises. Keep the 9″ seat
+  // drop of Diagrams 17 and 44 on the examples and scale with the rise.
+  const jacket = input.chart === 'corpulentJacket' || input.chart === 'corpulentWaistcoat'
+    || input.chart === 'corpulentMorning' || input.chart === 'corpulentDress';
+  const seatY = jacket ? mix(leg, belt, 1 - 9 / (input.chart === 'corpulentMorning' || input.chart === 'corpulentDress' ? 13 : 13.5))
+    : mix(leg, belt, (seatLine - fork) / (waist - fork));
   // Ankle and foot sizes stay fixed. Knot heights above the fork follow
   // the supplied vertical measurements independently of horizontal scale.
   function height(y: number) {
     if (y <= fork) return (y * leg) / fork;
+    if (jacket && y <= seatLine) return mix(leg, seatY, (y - fork) / (seatLine - fork));
+    if (jacket && y <= waist) return mix(seatY, belt, (y - seatLine) / (waist - seatLine));
     if (y <= waist) return mix(leg, belt, (y - fork) / (waist - fork));
     if (y <= chest) return mix(belt, top - m.scyeDepth, (y - waist) / (chest - waist));
     if (y <= nape) return top + ((y - nape) * m.scyeDepth) / (nape - chest);
@@ -333,6 +354,8 @@ export function customFigure(input: FigureInput) {
   }
   function source(y: number) {
     if (y <= leg) return (y * fork) / leg;
+    if (jacket && y <= seatY) return mix(fork, seatLine, (y - leg) / (seatY - leg));
+    if (jacket && y <= belt) return mix(seatLine, waist, (y - seatY) / (belt - seatY));
     if (y <= belt) return mix(fork, waist, (y - leg) / (belt - leg));
     if (y <= top - m.scyeDepth) return mix(waist, chest, (y - belt) / (top - m.scyeDepth - belt));
     if (y <= top) return nape + ((y - top) * (nape - chest)) / m.scyeDepth;
@@ -432,7 +455,7 @@ export function customFigure(input: FigureInput) {
     while (i < knots.length - 2 && y > knots[i + 1]!) i++;
     const t = clamp((y - knots[i]!) / (knots[i + 1]! - knots[i]!));
     // Round the abdomen into the seat and ribs without a ridge at the belt.
-    const blend = input.chart === 'corpulent' && y >= seatLine && y <= chest ? smooth(t) : t;
+    const blend = (input.chart === 'corpulent' || jacket) && y >= seatLine && y <= chest ? smooth(t) : t;
     const at = (v: number[]) => mix(v[i]!, v[i + 1]!, blend);
     const centre = base.centres(y).at(-1)!;
     const upper = smooth((y - chest) / (blade - chest)) * smooth((nape - y) / (nape - blade));
@@ -761,6 +784,11 @@ export function dressFigure(form: Form, settings: FormSettings) {
 let bookFigure: ReturnType<typeof customFigure> | undefined;
 export function mtocStandard() {
   return (bookFigure ??= customFigure({ chart: 'mtoc', chest: 36 }));
+}
+
+export function draftLandmarks(chart: DraftFigure) {
+  const { marks, tapes } = draftFigure(chart);
+  return { marks, tapes };
 }
 
 const draftFigures = new Map<DraftFigure, ReturnType<typeof customFigure>>();

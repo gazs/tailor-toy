@@ -1,0 +1,24 @@
+7.00 s simulated, 7693 mesh points
+Naval Officer’s Reefer Jacket · example measures, body basted on cut edges. Diagram 15 sleeve fitted on ¼″ stitching lines with estimated pitch, length and widths. Estimated collar, canvas and fastenings. Hidden pleat cloth and separate belts omitted.
+
+seam                           pattern      hung      gap
+shoulder seam back–forepart     6 5/8"    6 3/8"       0"
+side seam back–forepart            17"       17"       0"
+collar collar–back              3 1/2"   3 9/16"       0"
+collar collar–forepart        3 15/16"    4 1/8"       0"
+gorge collar–forepart           1 7/8"  1 13/16"       0"
+centre back seam back          30 1/4"  30 5/16"       0"
+centre back seam collar             3"        3"       0"
+dart forepart                 2 15/16"    2 7/8"       0"
+vent tack back–forepart           7/8"      7/8"    1/16"
+fastening forepart                   ·         ·    1/16"
+neck point, left back: 1 7/16" from its mark, 11/16" behind, 1 1/16" above
+neck point, left forepart: 1 7/16" from its mark, 11/16" behind, 1 1/16" above
+neck point, right back mirrored: 1 7/16" from its mark, 13/16" behind, 1 1/16" above
+neck point, right forepart mirrored: 1 7/16" from its mark, 13/16" behind, 1 1/16" above
+lowest point 30 15/16" above the floor
+stitches gaping over 1/2": 0, widest 1/16"
+points inside the figure: 0, deepest 0"
+largest move this step: 3/128", on the collar, 60 1/4" up
+Auto collar · 2.5 mm extra fall at widest point · Universal bias undercollar
+settled: no point moved 1/32" in 5 steps

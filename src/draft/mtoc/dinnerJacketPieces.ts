@@ -47,7 +47,7 @@ import { frontEdge, gorge, lapelTop } from './dinnerJacketSeams';
 
 /**
  * Every seam carries ¼in — Ch X, p. 94, for the whole chapter. The finished edges — the
- * front edge, and the hem where the book takes the length bare — are net:
+ * front edge, neck curves and hem — are net:
  * `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
@@ -143,10 +143,10 @@ function forepartOutline(p: JacketPoints, edges: Record<string, Path>): AllowedR
       // of the armhole, not a turning of its own.
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: edges['forepart hem']!.segments, by: A },
+      { segments: edges['forepart hem']!.segments, by: 0 },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel top']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

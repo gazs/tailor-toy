@@ -90,7 +90,7 @@ export const NORMAL_TROUSER_POINTS: readonly PointDef[] = [
   {
     id: 'O',
     part: 'topside',
-    book: '(the origin)',
+    book: 'O',
     reading: 'The origin, on the fork line. Every other point hangs off it.',
     resolve: () => at(0, 0),
   },
@@ -212,16 +212,16 @@ export const NORMAL_TROUSER_POINTS: readonly PointDef[] = [
   {
     id: 'A',
     part: 'topside',
-    book: '(marked A on Diagram 1, not in the text)',
-    reading: 'Up 1in from 10, on the leg centre line. The high point of the curved topside bottom.',
+    book: 'A',
+    reading: 'Marked only on the plate. Up 1in from 10, on the leg centre line. The high point of the curved topside bottom.',
     resolve: (c) => up(c.p('10'), 1),
   },
   {
     id: 'B',
     part: 'underside',
-    book: '(marked B on Diagram 1 — barely legible — and not in the text)',
+    book: 'B',
     reading:
-      'Down ½in from 10, on the leg centre line: the low point of the curved underside bottom, and the counterpart to A. Together they slant the hem — topside shorter at the centre, underside longer — which is the **military hem**, cut so the trouser sits over the shoe with minimal break.',
+      'Barely legible on the plate and absent from the text. Down ½in from 10, on the leg centre line: the low point of the curved underside bottom, and the counterpart to A. Together they slant the hem — topside shorter at the centre, underside longer — which is the **military hem**, cut so the trouser sits over the shoe with minimal break.',
     resolve: (c) => down(c.p('10'), 0.5),
   },
 

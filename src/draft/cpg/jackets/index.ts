@@ -1,3 +1,4 @@
+import { coatLines } from '../bodySeams';
 import { component } from './components';
 import type { DraftModule, DraftField } from '../../registry';
 import { CPG18_SB_JACKET_MODULE as shared } from '../../cpg18/sbJacketModule';
@@ -13,7 +14,13 @@ const buttonThree: DraftModule<Measures> = {
   points: (m) =>
     shared.points(m).map((point) => ({
       ...point,
-      book: point.book.replace('28 from 27', '26 from 27').replace('off at the seam', 'off of the seam'),
+      book: point.book
+        .replace('(the origin)', 'O')
+        .replace('28 from 27', '26 from 27')
+        .replace('3 ins.,', '3ins.,')
+        .replace('2¾ins. over', '2¾in.over')
+        .replace('2ins. for the position', '2ins for the position')
+        .replace('off at the seam', 'off of the seam'),
       reading:
         point.id === '28'
           ? 'The plate labels the front shoulder 28. The printed 26 is already the back shoulder. Drop half an inch square to the guide.'
@@ -115,7 +122,12 @@ function jacket(
       return errors;
     },
     open: [
-      'Working draft. The outline between constructed points, dart ends, pocket positions where unspecified and lapel shaping are guesses from the plate. Darts are marked. Seam allowances and joins have not been verified.',
+      ...(n === 18 ? ['12–13 defaults to 3″ as a probable correction. Enter 2″ to follow p. 46 literally.'] : []),
+      n === 17
+        ? 'The break, peak, buttons, breast welt, cut positions at 41 and 43 and gorge dart dimensions are estimated from p. 45. The fitting closes the hem wedge and gorge dart. The pocket and underarm cuts are marked. Check allowances and balance before cutting.'
+        : n === 60
+        ? 'Page 130 includes ⅜″ body seams. The gorge dart dimensions, lapel corner, pocket height and quarter shaping are estimates from p. 131. Check the shoulder and side seams before cutting.'
+        : 'Working draft. The outline between constructed points, dart ends, pocket positions where unspecified and lapel shaping are guesses from the plate. Darts are marked. Seam allowances and joins have not been verified.',
       ...(direct ? ['The overshoulder crossing on the back shoulder is estimated from the illustration.'] : []),
       ...(n === 26
         ? ['The pivot sleeve and collar shaping are provisional. Check the cuff size and neck run.']
@@ -123,7 +135,12 @@ function jacket(
     ],
     points: (m) => build(m).table,
     skeleton: (m) => build(m).annotations,
-    draft: (m) => build(m),
+    draft(m) {
+      const cut = build(m);
+      return n === 16 || n === 17 || n === 29 || n === 31 || n === 60
+        ? { ...cut, sewingLines: coatLines(n, cut.paths, cut.armEnd, cut.waistCuts?.forepart.mouthA) }
+        : cut;
+    },
   };
 }
 

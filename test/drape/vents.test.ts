@@ -28,6 +28,20 @@ it('keeps the hacking slits at the seat and closes them for a centre vent or pla
   expect(tacks(centre, 'centreBackSeam')[0]).toBeCloseTo(tacks(plain, 'centreBackSeam')[0]! - 11, 1);
 });
 
+it.each([0.5, 'comparison'] as const)('starts both No. 1 vent covers outside their underlaps at %s spacing', spacing => {
+  const g = drapeGarment('cpg-army-no1-jacket');
+  const mesh = buildMesh(g.plan, g.creases, spacing, g.folds);
+  const { start } = dress(g.family, mesh, g.form, g.waist);
+  const radius = (v: number) => Math.hypot(start[3 * v]!, start[3 * v + 2]! - g.form.levels.chest.z);
+  expect(mesh.vents).toHaveLength(2);
+  for (const { edge, underlap } of mesh.vents!) {
+    // Both the tack and hem must start on the outside. Once the layers
+    // cross, temporary basting can trap the facing behind a puckered fold.
+    expect(radius(edge[0]!)).toBeGreaterThan(radius(underlap[0]!));
+    expect(radius(edge.at(-1)!)).toBeGreaterThan(radius(underlap.at(-1)!));
+  }
+});
+
 it('folds the patrol vents on the sidebody and tacks the forepart underneath', () => {
   const g = drapeGarment('mtoc2-no1-dress-jacket');
   const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
@@ -52,7 +66,7 @@ it('folds the patrol vents on the sidebody and tacks the forepart underneath', (
 it('opens the marked overcoat vent by default', () => {
   const coat = drapeGarment('mtoc-db-overcoat');
   expect(coat.vent).toBe('centre');
-  expect(tacks(coat, 'centreBackSeam')[0]).toBeCloseTo(46 - 17.5, 1);
+  expect(tacks(coat, 'centreBackSeam')[0]).toBeCloseTo(46.25 - 17.5, 1);
 });
 
 it('opens both Müller back seams in inches without disturbing the front side panel joins', () => {
@@ -195,7 +209,7 @@ it.each(['side', 'centre', 'none'] as const)('sews both hacking jacket darts acr
 
 it('opens the morning coat tails at the fashion waist and sews both waist sections to each skirt', () => {
   const g = drapeGarment('mtoc-morning-coat');
-  expect(tacks(g, 'centreBackSeam')[0]).toBeCloseTo(17.5, 1);
+  expect(tacks(g, 'centreBackSeam')[0]).toBeCloseTo(17.75, 1);
   for (const side of ['', ' mirrored']) {
     const waist = g.plan.seams.filter(s => s.join === 'waistSeam' && s.b === 'skirt' + side);
     expect(waist.map(s => s.a)).toEqual(['sidebody' + side, 'forepart' + side]);

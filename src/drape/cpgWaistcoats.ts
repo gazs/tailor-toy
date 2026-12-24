@@ -1,11 +1,13 @@
+import { waistcoatAllowance } from '../draft/cpg/bodySeams';
 import {
-  backlessDetails,
+  dressWaistcoatDetails,
   DB_WAIST_INTAKE,
   dbWaistcoatDetails,
   SB_FRONT_LENGTH,
   WAISTCOATS,
   sbWaistcoatDetails,
 } from '../draft/cpg/waistcoats';
+import { draftLandmarks } from './customFigure';
 import { garmentSewingPlan, type PieceRun } from '../draft/sewingPlan';
 import { flipRing, FLIP } from '../draft/pieces';
 import { applyToPath } from '../geom/mat';
@@ -43,13 +45,14 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
     entries[mod.key] = {
       family: 'torso',
       figures: sb ? [frontLength] : [],
-      form: () => (corp ? 'corpulent' : 'plain'),
+      form: () => (corp ? 'corpulentWaistcoat' : 'plain'),
+      ...(corp && { landmarks: () => draftLandmarks('corpulentWaistcoat') }),
       drafted: (t) =>
         mod.source.at +
         ' · ' +
         (corp ? 'worked example' : 'figure measures') +
         (sb ? ' · front length ' + tuned(frontLength, t) + ' in (book example 25½ in)' : '') +
-        ' · provisional dart, button positions and seam allowances',
+        (corp ? ' · net neck and hem · estimated button row and wedge' : ' · provisional dart, button positions and seam allowances'),
       build(t) {
         const length = sb ? tuned(frontLength, t) : (example.length ?? 25.5);
         const measures = corp ? example : hisWaistcoatMeasures(example.opening ?? 12, length, t);
@@ -59,7 +62,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
         const paths: Record<string, Path> = {};
         const rings: Record<string, AllowedRing> = {};
         const cut = p(strap || db ? 'cut' : corp ? 32 : dress ? 35 : 34);
-        const dartWidth = corp ? 1 : dress ? 0.25 : DB_WAIST_INTAKE;
+        const dartWidth = corp ? dist(p(22), p(23)) : dress ? 0.25 : DB_WAIST_INTAKE;
         const dbDetails = db ? dbWaistcoatDetails(p(10), p(11), cut) : undefined;
         const details = sb ? sbWaistcoatDetails(p(10), p(11), cut) : dbDetails;
         const dartTip = strap
@@ -74,10 +77,11 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
           const label = piece.label === 'neck strap' ? 'back' : piece.label!;
           const path = applyToPath(FLIP, piece.path);
           const stretches: AllowedRing['stretches'][number][] = [];
-          const push = (s: Segment) => stretches.push({ by: strap ? 0 : 0.25, segments: [s] });
           const segs = [...path.segments];
           for (let i = 0; i < segs.length; i++) {
             const seg = segs[i]!;
+            const by = strap ? 0 : waistcoatAllowance(label, i, segs.length);
+            const push = (s: Segment) => stretches.push({ by, segments: [s] });
             if (label === 'forepart' && dist(seg.to, cut) < 1e-6) {
               // Open the marked hem cut into two lips, closing to the pocket on 11.
               const right = along(cut, segs[i - 1]!.to, dartWidth / 2);
@@ -112,9 +116,9 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
         const centre = p(corp ? 21 : dress ? 21 : 11);
         // Six buttons as in the measurement illustration on p. 9. Estimate
         // equal spacing inside the two ends of the stand (26 and 27).
-        const strapDetails = strap ? backlessDetails(centre) : undefined;
-        const row = strapDetails
-          ? strapDetails.buttons
+        const dressFront = dress ? dressWaistcoatDetails(centre) : undefined;
+        const row = dressFront
+          ? dressFront.buttons
           : dbDetails
             ? dbDetails.eyes
             : sb
@@ -123,7 +127,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
                     last = p(27).y + 0.25;
                   return { x: centre.x, y: first + ((last - first) * i) / 5 };
                 })
-              : (dress ? [1, 0.05, -0.9] : [4.8, 3.2, 1.6, 0, -1.6]).map((dy) => ({
+              : [4.8, 3.2, 1.6, 0, -1.6].map((dy) => ({
                   x: centre.x,
                   y: centre.y + dy,
                 }));
@@ -177,13 +181,14 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
         return {
           plan,
           waist: p(2).y,
-          ...(strapDetails && {
-            pockets: { style: 'welts' as const, hip: strapDetails.welt },
+          ...(dressFront && {
+            pockets: { style: 'welts' as const, hip: dressFront.welt },
             draftPrint: {
-              forepart: annotations.filter((a) => a.kind === 'guide' && 'detail' in a && a.detail !== 'buckle'),
-              'waist strap': annotations.filter(
+              forepart: annotations.filter((a) => a.kind === 'guide' &&
+                ('detail' in a ? a.detail !== 'buckle' : a.role === 'marking')),
+              ...(strap && { 'waist strap': annotations.filter(
                 (a) => a.kind === 'guide' && 'detail' in a && a.detail === 'buckle',
-              ),
+              ) }),
             },
           }),
           buttonMarks: h.singleBreasted(row, row.length),

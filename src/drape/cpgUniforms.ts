@@ -1,5 +1,8 @@
+import { wholeBack } from './wholeBack';
+import { tuned, type SeamFigure } from '../draft/figures';
+import { defaultStandHeight, fittedStandCollar } from '../draft/mtoc2/standCollar';
 import { peakCollarTip } from './peakCollar';
-import { navalPleat, rafPleat, skirtInlay, pleatDepth } from '../draft/cpg/uniforms/backPleat';
+import { armyPleat, navalPleat, rafPleat, skirtInlay, pleatDepth } from '../draft/cpg/uniforms/backPleat';
 import { OVERCOAT_BUTTON_DIAMETER } from '../draft/cpg/overcoats/drawing';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
 import { sleeve as overcoatSleeve } from '../draft/cpg/overcoats/sleeves';
@@ -43,7 +46,7 @@ function ring(path: Path, by = 0) {
 // depth to the style, then walk the neckline before marking the shoulder.
 export function turnedCoatCollar(
   shoulder: number, span: number, width: number, gorgeLength = 0,
-  style: 'plain' | 'mess' | 'blazer' | 'hacking' | 'semiHacking' | 'raf' | 'dinner' | 'shawl' | { peak: Point; notch: Point; gorgeFrom: Point } = 'plain',
+  style: 'plain' | 'lounge' | 'peak' | 'blazer' | 'hacking' | 'semiHacking' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' | { peak: Point; notch: Point; gorgeFrom: Point } = 'plain',
   rising?: { gorge: Path; point: Point; departure?: Point; stand?: number },
 ) {
   const [depth] = blankPoint(0, 1);
@@ -83,7 +86,7 @@ export function turnedCoatCollar(
   const back = trimRun(neck.start, neck.segments, 0, edgeLength(neck) - shoulder);
   const front = trimRun(neck.start, neck.segments, shoulder, 0);
   const end = front.segments.at(-1)!.to;
-  const stand = rising?.stand ?? (style === 'mess' ? 1 : 1.125);
+  const stand = rising?.stand ?? (style === 'peak' || style === 'lounge' ? 1 : 1.125);
   const roll = Array.from({ length: 19 }, (_, i) => {
     const u = i / 18;
     const t = Math.max(0, (u * span - shoulder) / (span - shoulder));
@@ -93,8 +96,8 @@ export function turnedCoatCollar(
   // Estimate the angle for each style. Walk the seam from the turned
   // front, excluding the dart mouth on the mess jacket.
   const raf = style === 'raf';
-  const hacking = style === 'hacking' || style === 'semiHacking';
-  const gorgeAngle = typeof style === 'object' ? 47 : raf ? 40 : style === 'dinner' || hacking ? 20 : 35;
+  const shortPoint = style === 'hacking' || style === 'semiHacking' || style === 'lounge';
+  const gorgeAngle = typeof style === 'object' ? 47 : raf ? 40 : style === 'morning' ? 28 : style === 'dinner' || shortPoint ? 20 : 35;
   const angle = gorgeAngle * Math.PI / 180;
   const notch = { x: end.x + gorgeLength * Math.cos(angle), y: end.y + gorgeLength * Math.sin(angle) };
   const gorge: Path = { start: end, segments: gorgeLength ? [line(notch)] : [] };
@@ -116,11 +119,11 @@ export function turnedCoatCollar(
         c2: { x: join.x + 1.55, y: join.y - 0.12 }, to: join },
       ...fall.segments.slice(8),
     ];
-  } else if (style === 'blazer' || hacking) {
-    // Set the point square to the notch on Diagram 24 and ¼″ ahead
+  } else if (style === 'blazer' || shortPoint) {
+    // Set the point square on the lounge and Diagram 24, and ¼″ ahead
     // on Diagram 23. Keep both stitched sections of the gorge intact.
-    const tip = hacking
-      ? { x: notch.x + (style === 'semiHacking' ? 0 : 0.25), y: notch.y + 1.5 }
+    const tip = shortPoint
+      ? { x: notch.x + (style === 'hacking' ? 0.25 : 0), y: notch.y + 1.5 }
       : { x: notch.x + 0.75, y: notch.y + 1.625 };
     const join = point(fall, 6);
     peakEnd = { start: notch, segments: [line(tip)] };
@@ -133,13 +136,25 @@ export function turnedCoatCollar(
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(7)];
   } else if (rising) {
     const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, width * 2 / 3, rising.departure);
-    // On the mess and dinner fronts the handles would cross near the
+    // On the peaked jacket fronts the handles would cross near the
     // point. Fair the fall from the shoulder to keep the edge smooth.
-    const blend = style === 'dinner' || style === 'mess' ? 8 : gorgeLength ? 2 : 4;
+    const blend = style === 'morning' || style === 'dinner' || style === 'peak' ? 8 : gorgeLength ? 2 : 4;
     const join = point(fall, blend);
     peakEnd = { start: notch, segments: [line(tip)] };
     finish = [line(tip), { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y + 0.25 },
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(blend)];
+  } else if (style === 'army') {
+    // The 1940 Pattern photograph shows a broad, softly rounded end.
+    // Carry the fall out across the chest, leaving an open lapel notch.
+    const join = point(fall, 7);
+    const tip = { x: notch.x + 1.125, y: notch.y + 3.25 };
+    finish = [
+      line({ x: tip.x - 0.1875, y: tip.y - 0.54 }),
+      { kind: 'cubic', c1: { x: tip.x - 0.0625, y: tip.y - 0.18 },
+        c2: { x: tip.x - 0.1875, y: tip.y + 0.0125 }, to: { x: tip.x - 0.5625, y: tip.y + 0.0375 } },
+      { kind: 'cubic', c1: { x: tip.x - 2.25, y: tip.y + 0.15 },
+        c2: { x: join.x + 2, y: join.y }, to: join }, ...fall.segments.slice(7),
+    ];
   } else if (raf) {
     // Extend the RAF fall into a rounded point above the open notch.
     // Blend back into the measured blank behind the shoulder.
@@ -159,11 +174,17 @@ export function turnedCoatCollar(
   return { path, roll, back, front, gorge, peakEnd };
 }
 
-function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
+const standHeight: SeamFigure = {
+  key: 'cpgStandHeight', label: 'Stand collar height', unit: 'in',
+  min: 1.75, max: 2.25, step: 0.125, value: defaultStandHeight, basis: 'guessed',
+  why: 'CPG fitting height within the range in MTOC Vol. II, Diagram 71, Section A.',
+};
+
+function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: number) {
   const m = mod.exampleMeasures;
   const number = Number(/^Diagrams? (\d+)/.exec(mod.source.at)![1]);
   const draft = uniform(number, m);
-  const { pieces, table, darts, patches, buttons: showButtons, rows, armEnd, turnIndex, backEndIndex } = draft;
+  const { pieces, table, darts, patches, hipWelt, breastWelt, buttons: showButtons, rows, armEnd, turnIndex, backEndIndex } = draft;
   const points = new Map(table.map((t) => [t.id, t.at]));
   const at = (id: string) => points.get(id)!;
   const waist = at('2').y;
@@ -171,14 +192,18 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
   const hunt = key === 'cpg-hunt-tail-coat';
   const patrol = key === 'cpg-patrol-jacket';
   const mess = key === 'cpg-mess-jacket';
+  const reefer = number === 50;
+  const service = number === 54;
   const raf = key === 'cpg-raf-greatcoat';
   const naval = key === 'cpg-naval-greatcoat';
   const great = key.endsWith('greatcoat');
   const clerical = number === 47;
-  const highNeck = clerical || patrol || key === 'cpg-army-no1-jacket';
+  const longArmy = number === 53;
+  const army = number === 52;
+  const highNeck = clerical || patrol || army;
   const paths = new Map(pieces.map((q) => [q.label, h.mapPath(q.path, flipPoint)]));
   // Fold the two short cuts between 27 and 28 as one step at the
-  // sleeve pitch. The blade seam ends at 27 on both panels.
+  // blade join. The blade seam ends at 27 on both panels.
   const panel = paths.get(S);
   const side = mess && panel ? { ...panel, segments: [
     panel.segments[0]!, ...panel.segments.slice(2),
@@ -208,17 +233,24 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
           line({ x: waistFront.x, y: waistFront.y - 9 }),
           rounded,
           { ...hem, c1: { x: rounded.to.x - 4, y: rounded.to.y - 1 } },
-          skirt.segments[4]!,
+          ...skirt.segments.slice(4),
         ],
       };
   }
   let back = paths.get(B)!,
     front = paths.get(F)!;
-  // Only the Army cut still uses its pressed centre line.
   const sideCount = raf ? 5 : 3;
-  const jacket = !great && !skirt;
   const backSide = backEndIndex + (!raf && !side ? 1 : 0);
   const backHem = backSide + sideCount;
+  if (reefer) {
+    // Fold both slit facings away. Keep tack and foot as separate vertices.
+    back = { ...back, segments: [...back.segments.slice(0, backHem - 1), ...back.segments.slice(backHem + 1)] };
+    front = { ...front, segments: [...front.segments.slice(0, -6), ...front.segments.slice(-4)] };
+  }
+  if (service) {
+    // Walk the fold 7–tack. openVent adds the return to the underlap only.
+    back = { ...back, segments: [...back.segments.slice(0, backHem + 1), ...back.segments.slice(backHem + 3)] };
+  }
   if (raf) {
     // Open the internal slit marked on 56. Separate its two edges by a
     // sixteenth for triangulation, stopping just short of the waist tack.
@@ -231,18 +263,6 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
       line({ x: mouth.x, y: mouth.y + 1 / 16 }),
       ...back.segments.slice(cut),
     ] };
-  }
-  if (great && !naval && !raf) {
-    const foot = point(back, backHem);
-    back = {
-      start: back.start,
-      segments: [
-        ...back.segments.slice(0, backHem),
-        line({ x: 0, y: foot.y }),
-        line({ x: 0.5, y: waist }),
-        line(back.start),
-      ],
-    };
   }
   // Keep both sides of the cut above 14. The temporary 53–56
   // bridge becomes a sewn wedge after inserting the waist dart.
@@ -299,10 +319,10 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
   }
   // The short flats at the side seam are net steps. Exclude them
   // from both the sleeve measurement and the side seam.
-  const sideScyeStart = mess ? 2 : 1;
-  const sideHead = mess ? 4 : jacket || clerical || hunt ? 3 : 2;
-  const frontHead = front.segments.length - (!raf && (!skirt || clerical || hunt) ? 1 : 0);
-  const panelSideCount = patrol ? 3 : 2;
+  const sideScyeStart = mess || skirt ? 2 : 1;
+  const sideHead = sideScyeStart + 2;
+  const frontHead = front.segments.length - (raf ? 0 : 1);
+  const panelSideCount = army ? 4 : patrol ? 3 : 2;
   const hemIndex = frontHead - (side ? panelSideCount : sideCount) - 1;
   const hem = cutWedge(
     darts.find((d) => d.kind === 'waist'),
@@ -330,15 +350,17 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     // junction so the panel with the shorter lower edge cannot steal pitch.
     pair('sideSeam', on(B, slice(back, 3, 4)), on(S, slice(side, 1, 0)));
     pair('sideSeam', on(B, slice(back, 4, bladeEnd)), on(S, slice(side, side.segments.length, sideHead + panelSideCount + 1)));
-    pair('sideSeam', on(S, slice(side, sideHead, sideHead + panelSideCount)), on(F, slice(front, frontHead, frontHead - panelSideCount)));
+    // D52 leaves the last two stretches (tack to hip and hip to hem) free.
+    const sewnCount = army ? 2 : panelSideCount;
+    pair('sideSeam', on(S, slice(side, sideHead, sideHead + sewnCount)), on(F, slice(front, frontHead, frontHead - sewnCount)));
     centre = bladeEnd + 1;
     if (skirt) {
-      rings.skirt = ring(skirt);
       // The tail hangs from the skirt seam. Stop the centre-back join
       // at the waist, leaving its vent free below.
       centre = hunt ? 8 : 9;
       const sideWaist = slice(side, sideHead + panelSideCount + 1, sideHead + panelSideCount);
       const frontWaist = hem.slice().reverse().map(run => on(F, reverseRun(run)));
+      rings.skirt = ring(skirt);
       const skirtWaist = slice(skirt, 0, 1);
       if (clerical) {
         // The long seam is buried in the pleat. Catch the head from
@@ -347,18 +369,32 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
         pair('centreFold', on(B, slice(back, 6, 7)), on(K, slice(skirt, 10, 9)));
         pair('centreFold', on(K, slice(skirt, 7, 8)), on(K, slice(skirt, 9, 8)));
       } else {
-        pair('sideSeam', on(B, slice(back, centre - 2, centre - 1)), on(K, slice(skirt, skirt.segments.length, -1)));
+        pair('sideSeam', on(B, slice(back, centre - 2, centre - 1)), on(K, slice(skirt, skirt.segments.length, -2)));
       }
-      if (clerical || hunt) {
-        // Walk from the front corner to the dart without ease. Put
-        // skirt fullness around the side seam, clear of the fastening.
-        const outer = frontWaist[1]!;
-        const split = edgeLength(skirtWaist) - edgeLength(outer.run);
-        chain('waistSeam', [on(S, sideWaist), frontWaist[0]!], [on(K, h.head(skirtWaist, split))]);
-        pair('waistSeam', outer, on(K, h.tail(skirtWaist, split)));
+      // Walk the button stand to the front dart without any gathering.
+      const outer = frontWaist[1]!;
+      const split = edgeLength(skirtWaist) - edgeLength(outer.run);
+      const inner = frontWaist[0]!;
+      const rear = edgeLength(sideWaist);
+      const surplus = split - rear - edgeLength(inner.run);
+      if (number === 46 && surplus > 0.25) {
+        // Close a skirt dart at the side seam. Leave ⅛″ ease at
+        // the waist and release the full paper width over the hip.
+        const before = h.head(skirtWaist, rear + 0.0625);
+        const after = h.tail(skirtWaist, split - edgeLength(inner.run) - 0.0625);
+        const a = before.segments.at(-1)!.to, b = after.start;
+        const tip = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 5 };
+        rings.skirt = { ...rings.skirt, stretches: [
+          ...ring(before).stretches,
+          { by: 0, dart: 'wedge', segments: [line(flipPoint(tip)), line(flipPoint(b))] },
+          ...ring(after).stretches, ...rings.skirt.stretches.slice(1),
+        ] };
+        pair('waistSeam', on(S, sideWaist), on(K, before));
+        pair('waistSeam', inner, on(K, h.head(after, edgeLength(inner.run) + 0.0625)));
       } else {
-        chain('waistSeam', [on(S, sideWaist), ...frontWaist], [on(K, skirtWaist)]);
+        chain('waistSeam', [on(S, sideWaist), inner], [on(K, h.head(skirtWaist, split))]);
       }
+      pair('waistSeam', outer, on(K, h.tail(skirtWaist, split)));
       if (hunt) {
         const extension = slice(front, hemIndex, hemIndex - 1);
         const edge = slice(skirt, 1, 2);
@@ -372,8 +408,8 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
       }
     }
   } else {
-    const onto = on(B, slice(back, backSide, backHem));
-    const moving = on(F, slice(front, frontHead, frontHead - sideCount));
+    const onto = on(B, slice(back, backSide, reefer ? backHem - 1 : backHem));
+    const moving = on(F, slice(front, frontHead, frontHead - sideCount + (reefer ? 1 : 0)));
     if (raf) seams.push({ join: 'sideSeam', onto, moving, marks: [at('balance mark (back)').y], construction: { kind: 'pressedOpen' } });
     else pair('sideSeam', onto, moving);
     centre = backHem + 1;
@@ -392,7 +428,18 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     const head = slice(back, centre + 6, centre + 7);
     const half = edgeLength(head) / 2;
     pair('centreFold', on(B, h.head(head, half)), on(B, reverseRun(h.tail(head, half))));
-  } else mirrors.push({ join: 'centreBackSeam', edge: on(B, reverseRun(slice(back, centre))) });
+  } else if (longArmy) {
+    // Sew the buried return and the short centre seam down to the vent.
+    for (const i of [2, 4])
+      mirrors.push({ join: 'centreBackSeam', edge: on(B, slice(back, centre + i + 1, centre + i)) });
+    for (const i of [3, 5]) {
+      const edge = slice(back, centre + i, centre + i + 1);
+      const half = edgeLength(edge) / 2;
+      pair('centreFold', on(B, h.head(edge, half)), on(B, reverseRun(h.tail(edge, half))));
+    }
+  } else if (army) {
+    mirrors.push({ join: 'centreFold', edge: on(B, slice(back, centre)) });
+  } else mirrors.push({ join: 'centreBackSeam', edge: on(B, reverseRun(slice(back, service ? centre + 1 : centre))) });
 
   const backScye = slice(back, 2, backEndIndex);
 
@@ -420,6 +467,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     frontX: at('front pitch').x,
     backY: at(raf ? 'S' : 'back pitch').y,
   }) : undefined;
+  let messPitch: Point | undefined;
   let sleeveMatch: { piece: string; at: Point };
   if (setIn) {
     const coat = overcoatSleeve(34, { chest: m.chest, forearm: 19, cuff: 14, scye: setIn.scye }, setIn);
@@ -427,18 +475,15 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     Object.assign(rings, fitted.rings);
     sleeveMatch = fitted.sleeveMatch;
   } else {
-    // Diagram 15 for the jacket cuts. On 48, transfer 22 to the half-depth line at 17, above the blade seam.
+    // Transfer Diagram 14's 22 to the level of 17 on the mess jacket.
+    // Diagram 15 takes the shoulder distance on paper and the sleeve
+    // walk on the inset scye. Both stop short of the blade seam at 27.
     if (!side) rings.back = closeBackStep(rings.back!, backEndIndex);
-    if (mess) {
-      // Fold both net steps so the blade and side seams reach the scye
-      // at 28 and 26 even before the undersleeve is set in.
-      const blade = closeBackStep(rings.sidebody!, 1);
-      rings.sidebody = closeBackStep(blade, sideScyeStart + 1);
-    }
+    if (mess || skirt) rings.sidebody = closeBackStep(rings.sidebody!, 1);
     const station = point(front, turnIndex);
     const sewnBack = sewnScye(rings, B, 2, backEndIndex);
-    const at17 = (run: Path) => h.crossing(run, at('17'), {x: at('17').x + 1, y: at('17').y});
-    const rear = mess ? at17(sewnBack.run) : side ? point(back, 3) : { x: point(back, backEndIndex).x, y: chest / 2 };
+    if (mess) messPitch = h.crossing(sewnBack.run, at('17'), { x: at('17').x + 1, y: at('17').y });
+    const rear = messPitch ?? (side ? point(back, 3) : { x: point(back, backEndIndex).x, y: chest / 2 });
     const x = station.x - 0.625;
     const sleeve = fitCpgSleeve(h, {
       front: sewnFront!,
@@ -448,7 +493,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
       pitch: h.crossing(slice(front, turnIndex, 0), { x, y: 0 }, { x, y: 1 }),
       rear, depth: rear.y - chest, rise: station.y - chest,
       frontTo29: edgeLength(slice(front, armEnd, turnIndex)),
-      backTo22: mess ? h.lengthTo(backScye, at17(backScye)) : side ? edgeLength(backScye) : h.lengthTo(backScye, rear),
+      backTo22: mess ? h.lengthTo(backScye, at('BP')) : side ? edgeLength(backScye) : h.lengthTo(backScye, rear),
     });
     Object.assign(rings, sleeve.rings);
     seams.push(...sleeve.seams);
@@ -470,26 +515,25 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     ] };
   }
   const gorge = hunt ? undefined : darts.find((d) => d.kind === 'gorge');
-  // Diagram 53 puts half the mouth on the free lapel. Only the first
-  // stretch, up to the inside leg, belongs to the collar stand.
-  const neckRuns =
-    raf ? [frontNeck] : key === 'cpg-army-greatcoat' ? cutWedge(gorge, slice(front, 4, 6), 4).slice(0, 1) : cutWedge(gorge, frontNeck, neckStart);
+  const neckRuns = raf || longArmy ? [frontNeck] : cutWedge(gorge, frontNeck, neckStart);
   // On the peaked fronts the curved neck ends where the straight gorge begins.
   // Only the curved part is sewn to the stand. The rest joins the fall.
-  const peaked = hunt || mess || naval || key === 'cpg-naval-reefer-jacket';
-  let collarRuns = peaked ? [slice(front, neckStart, neckStart + 1)] : neckRuns;
-  let lapelRuns = peaked ? [h.tail(neckRuns[0]!, edgeLength(collarRuns[0]!)), ...neckRuns.slice(1)] : [];
-  const rafFoot = raf ? at('break') : undefined;
-  if (rafFoot && gorge) {
-    // Use the actual break below 19. Close the dart down from 28
-    // before walking the fall, excluding its mouth from the seam.
-    const split = h.lengthTo(frontNeck, h.crossing(frontNeck, at('30'), rafFoot));
+  const peaked = hunt || mess || naval || reefer;
+  const notched = service || number === 46;
+  let collarRuns = peaked || notched ? [slice(front, neckStart, neckStart + 1)] : neckRuns;
+  let lapelRuns = peaked || notched ? [h.tail(neckRuns[0]!, edgeLength(collarRuns[0]!)), ...neckRuns.slice(1)] : [];
+  const coatFoot = raf || longArmy ? at('break') : undefined;
+  if (coatFoot && gorge) {
+    // On 53 the neck dart straddles 28. Keep the roll clear of both legs.
+    // On 56 the dart starts at 28, beyond the curved gorge.
+    const half = longArmy ? gorge.width / 2 : 0;
+    const split = h.lengthTo(frontNeck, h.crossing(frontNeck, at(longArmy ? 'roll' : '30'), coatFoot));
     const stand = h.head(frontNeck, split);
-    const curve = h.tail(frontNeck, split);
+    const curve = h.tail(half ? h.head(frontNeck, edgeLength(frontNeck) - half) : frontNeck, split);
     // The extra sewn length past 28 is estimated from the photograph.
     const peakEdge = slice(front, 5, 6);
-    const inset = 1.5;
-    const straight = h.head(h.tail(peakEdge, gorge.width), inset);
+    const inset = longArmy ? 2 : 1.5;
+    const straight = h.head(h.tail(peakEdge, gorge.width - half), inset);
     collarRuns = [stand];
     lapelRuns = [curve, straight];
     // Retain exact roll and notch vertices when the rim is resampled.
@@ -499,7 +543,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
       ...ring(stand).stretches, ...ring(curve).stretches,
       { by: 0, dart: 'wedge', segments: [line(flipPoint(gorge.tipDown)), line(flipPoint(straight.start))] },
       ...ring(straight).stretches,
-      ...ring(h.tail(peakEdge, inset + gorge.width)).stretches,
+      ...ring(h.tail(peakEdge, inset + gorge.width - half)).stretches,
       ...rim.stretches.slice(6),
     ] };
   }
@@ -525,9 +569,9 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
   const free = slice(front, frontNeck.segments.length + neckStart + (hunt ? 1 : 0), frontHead - sideCount);
   // Walk the roll to the same point on the forepart and on the stand.
   const y = hunt ? rows[2]!.y + 0.75 : chest - (great ? 1.25 : 2.5);
-  const foot = highNeck ? undefined : naval ? at('break') : rafFoot ??
-    (mess ? at('44') : h.crossing(free, { x: 0, y }, { x: 1, y }));
-  const roll = foot && (peaked || raf ? collarRuns[0]!.segments.at(-1)!.to
+  const foot = highNeck ? undefined : service ? at('46') : naval ? at('break') : coatFoot ??
+    (mess || reefer ? at('44') : number === 46 ? free.segments[1]!.to : h.crossing(free, { x: 0, y }, { x: 1, y }));
+  const roll = foot && (peaked || coatFoot || notched ? collarRuns[0]!.segments.at(-1)!.to
     : h.crossing(frontNeck, foot, { x: frontNeck.start.x + 1, y: frontNeck.start.y }));
   // The mess revers curves into its point. Match the tangent at the
   // gorge and use the full chord only to size the end.
@@ -537,21 +581,8 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     ? { gorge: frontNeck, point: hunt
         ? { x: topEdge.to.x + at('53').x - at('56').x, y: topEdge.to.y } : topEdge.to,
         ...(topEdge.kind === 'cubic' && { departure: topEdge.c1 }) } : undefined;
-  const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, raf ? 'raf' : mess ? 'mess' : 'plain', rising);
-  // The three upright uniforms have a stand only.
-  const cb = { x: 0, y: 0 };
-  // Keep the raised clerical stand the same sewn length as 19–55–54.
-  const standEnd = clerical ? shoulder + Math.sqrt((span - shoulder) ** 2 - 0.375 ** 2) : span;
-  const collar: Path = turned?.path ?? {
-    start: cb,
-    segments: [
-      line({ x: shoulder, y: 0 }),
-      line({ x: standEnd, y: 0.375 }),
-      line({ x: standEnd - 0.25, y: 1.875 }),
-      line({ x: 0, y: 1.5 }),
-      line(cb),
-    ],
-  };
+  const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, number === 46 ? 'hacking' : service ? 'blazer' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
+  const collar = turned?.path ?? fittedStandCollar(span, shoulder, height);
   rings.collar = ring(collar);
   pair('collar', on('collar', turned?.back ?? slice(collar, 0, 1)), on(B, neck));
   chain(
@@ -559,7 +590,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     [on('collar', turned?.front ?? slice(collar, 1, 2))],
     collarRuns.map((run) => on(F, run)),
   );
-  if ((hunt || mess) && turned?.peakEnd) {
+  if ((hunt || mess || reefer) && turned?.peakEnd) {
     // Sew up the rising edge of the revers, leaving the outer
     // point free. Leave ⅛″ of collar beyond the last stitch.
     const sewn = edgeLength(turned.peakEnd) - 0.125;
@@ -583,9 +614,9 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
       return on(label, reverseRun(joined));
     };
     const corner = collar.segments.findIndex(s => s.to === turned.peakEnd!.start) + 1;
-    // Cutting the mess gorge dart replaces one stretch with two legs
+    // Cutting the mess or reefer gorge dart replaces one stretch with two legs
     // of the gorge and the wedge between them.
-    const peakIndex = peakStart + (mess ? 2 : 0);
+    const peakIndex = peakStart + (mess || reefer ? 2 : 0);
     pair('gorge', split('collar', corner, turned.peakEnd), split(F, peakIndex, peak));
   }
   if (lapelRuns.length && turned) {
@@ -593,7 +624,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     chain('gorge', [on('collar', reverseRun(turned.gorge))], lapelRuns.reverse().map(r => on(F, reverseRun(r))));
   }
   mirrors.push({ join: 'centreBackSeam', edge: on('collar', slice(collar, collar.segments.length, -1)) });
-  if (patrol || clerical) mirrors.push({ join: 'fastening', edge: on('collar', slice(collar, 2, 3)) });
+  if (highNeck) mirrors.push({ join: 'fastening', edge: on('collar', slice(collar, 2, 3)) });
   const folds = turned ? h.pressed('collar', turned.roll) : {};
   let crease: readonly [Point, Point] | undefined;
   let facing: FacingCut | undefined;
@@ -620,48 +651,56 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
                 : '14',
   ).x;
   const spacing = 2.5;
-  const buttons = patrol || clerical ? showButtons : mess ? [{ x: centreX - 0.625, y: waist + 0.75 }, { x: centreX - 0.875, y: waist - 1.5 }] : [
+  const buttons = army || service || patrol || clerical || number === 46 ? showButtons : mess ? [{ x: centreX - 0.625, y: waist + 0.75 }, { x: centreX - 0.875, y: waist - 1.5 }] : [
     { x: centreX, y: waist + spacing },
     { x: centreX, y: waist },
   ];
-  const double = hunt || great || key === 'cpg-naval-reefer-jacket';
-  const sewn = garmentSewingPlan(rings, {
+  const double = hunt || great || reefer;
+  const sampled = garmentSewingPlan(rings, {
     seams, mirrors, ties: double ? [] : [{ piece: F, at: buttons }],
     ...(raf && { skipNotchDarts: [B] }),
   });
-  if (mess) {
-    // The plan samples about every quarter inch. Put the shared BP stitch
-    // on the exact half-depth line, retaining the separate blade corner.
-    for (const suffix of ['', ' mirrored']) {
-      const back = sewn.panels.find(p => p.label === B + suffix)!;
-      const cap = sewn.seams.find(s => s.a === back.label && s.b === 'topsleeve' + suffix)!;
-      const i = cap.pairs.at(-1)![0];
-      const q = back.points[i]!, before = back.points[i-1]!;
-      const y = -at('17').y;
-      const t = (y - q.y) / (before.y - q.y);
-      Object.assign(q, { x: q.x + t*(before.x-q.x), y });
-    }
-  }
+  // Keep the pitch on the actual offset curve instead of rounding it
+  // to the nearest quarter-inch sample. Both sleeve halves share it.
+  const bp = messPitch;
+  const sewn = bp ? { ...sampled, panels: sampled.panels.map(panel => {
+    if (panel.label !== B && panel.label !== B + ' mirrored') return panel;
+    const lower = sampled.seams.find(s => s.a === panel.label && s.b.startsWith('undersleeve'))!;
+    const i = lower.pairs[0]![0];
+    const points = panel.points.slice();
+    points[i] = { x: panel.label === B ? bp.x : -bp.x, y: -bp.y };
+    return { ...panel, points };
+  }) } : sampled;
   const drafted = underarm ? h.joinDartToScye(sewn, underarm.tipUp) : sewn;
-  const shell = skirt ? openVent(drafted, 'centre', m.fullLength! - m.naturalWaist - 1, 1.25, hunt ? { hook: 1 } : undefined) : drafted;
+  const shell = army && side ? openVent(wholeBack(drafted), 'side', 0, 1, {
+    coverPiece: S, back: point(side, sideHead + panelSideCount), front: point(front, frontHead - panelSideCount), rise: 0.25,
+  }) : reefer ? openVent(drafted, 'side', 0, 1.25, { back: at('back hem'), front: at('front hem'), rise: 0.25 })
+    : service ? openVent(drafted, 'centre', 0, 1.5, { back: at('7'), front: at('7'), rise: 0.25 })
+    : skirt ? openVent(drafted, 'centre', m.fullLength! - m.naturalWaist - 1, 1.25, hunt ? { hook: 1 } : undefined) : drafted;
   const creases = clerical && skirt ? {
     ...h.pressed(B, [at('34'), { x: at('34').x, y: at('4').y }]),
     ...h.pressed(K, flatten(slice(skirt, 7, 5), 0.005).map(q => ({ x: q.x + skirtInlay - pleatDepth, y: q.y }))),
   } : {};
   const inner = centreX - 2.5,
     outer = centreX + 2.5;
-  const lapelEyes = naval ? 2 : raf ? 1 : 0;
+  const lapelEyes = naval || longArmy ? 2 : raf ? 1 : 0;
   const frontTies = rows.slice(lapelEyes).map(({ x, y }) =>
     [{ x, y: -y }, { x: x - 2 * centreX, y: -y }] as const);
-  if (hunt) {
-    // Inside jigger opposite the bottom working button.
-    const [eye, button] = frontTies[0]!;
+  if (hunt || reefer) {
+    // Keep the jigger at the waist on 50 and at the bottom row on 45.
+    const [eye, button] = frontTies[reefer ? 2 : 0]!;
     frontTies.push([{ x: -button.x, y: button.y }, { x: -eye.x, y: eye.y }]);
   }
   const plan = double
     ? {
         ...shell,
         ...(hunt && { seams: shell.seams.map(s => s.b.startsWith('skirt') ? { ...s, evenStitches: true } : s) }),
+        ...(longArmy && { mirrorGrid: true, backPleat: {
+          start: 0, top: armyPleat.top, hem: armyPleat.ventDepth, length: -at('4').y,
+          waist: -waist, waistPleat: at('waist pleat').x - armyPleat.intake / 2,
+          waistLength: armyPleat.waistLength, intake: armyPleat.intake,
+          shortReturn: { chest: -chest, suppression: at('7').x, end: -at('pleat end').y, vent: -at('vent').y },
+        } }),
         ...(raf && { mirrorGrid: true, backPleat: {
           start: 0, top: rafPleat.top, hem: rafPleat.hem, length: -at('4').y,
           waist: -waist, waistPleat: (at('2').x + at('13').x - rafPleat.intake) / 2,
@@ -678,7 +717,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
             a: F,
             b: 'forepart mirrored',
             // Below the break each eye works to its opposite button.
-            at: hunt || lapelEyes ? frontTies : [
+            at: hunt || reefer || lapelEyes ? frontTies : [
               [
                 { x: outer, y: -waist },
                 { x: -inner, y: -waist },
@@ -694,10 +733,15 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
     : shell;
   // The slanting rows on the mess fronts are decorative. The concealed
   // centre fastening must not pull the two rows together.
-  const buttonMarks = hunt || lapelEyes ? rows.flatMap(({ x, y }, i) => [
-    { x: 2 * centreX - x, y, mirrored: i < lapelEyes },
-    { x, y, mirrored: false, buttonhole: true, holeOnly: i < lapelEyes },
-  ]) : mess
+  const buttonMarks = hunt || reefer || lapelEyes ? rows.flatMap(({ x, y }, i) => {
+    const show = longArmy && i < lapelEyes;
+    const button = show ? at(i ? 'lapel button' : 'collar button') : { x: 2 * centreX - x, y };
+    return [
+      ...(show ? [{ ...button, mirrored: false }] : []),
+      { ...button, mirrored: i < lapelEyes },
+      { x, y, mirrored: false, buttonhole: true, holeOnly: i < lapelEyes },
+    ];
+  }) : mess
     ? showButtons.flatMap(q => [{ ...q, mirrored: false }, { ...q, mirrored: true }])
     : double
       ? (great ? rows.map(q => q.y) : [waist + spacing, waist, waist - spacing]).flatMap((y) => [
@@ -706,17 +750,25 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers) {
         ])
       : h.singleBreasted(buttons, buttons.length);
   return {
-    plan: rising ? { ...plan, peakedLapel: true, collarOverShoulders: true } : plan,
+    plan: {
+      ...plan,
+      ...(facing && { lapelPoint: facing.point }),
+      ...(rising && { peakedLapel: true, collarOverShoulders: true }),
+    },
     creases,
     waist,
     folds,
     buttonMarks,
+    ...(hipWelt && { pockets: { style: 'welts' as const,
+      hip: hipWelt.map((q, i) => [q, hipWelt[(i + 1) % hipWelt.length]!] as const) } }),
+    ...(breastWelt && { pockets: { style: 'jets' as const, hip: [], breast: breastWelt } }),
     ...(patches && { pockets: {
       style: 'patch' as const,
       hip: patches.hip.map((p, i, outline) => [p, outline[(i + 1) % outline.length]!] as const),
+      ...(patches.pleat && { pleat: patches.pleat }), ...(patches.flapButtons && { flapButtons: patches.flapButtons }),
       patchFlap: patches.hipFlap, breast: patches.breast, breastFlap: patches.breastFlap,
     } }),
-    ...((raf || naval) && { pockets: { style: 'flap' as const,
+    ...(great && { pockets: { style: 'flap' as const,
       hip: flapRun({ back: at('pocket back'), front: at('pocket front') },
         { depth: naval ? 3 : 2.5, frontRound: naval ? 0 : 0.125, backKick: 0, sides: 'plumb' }) } }),
     ...(facing && { facing }),
@@ -732,15 +784,16 @@ export function cpgUniformPlans(h: SewingHelpers): Record<string, DrapeEntry> {
       {
         family: 'torso',
         ...(mod.key.endsWith('-greatcoat') && { frontButtonDiameter: OVERCOAT_BUTTON_DIAMETER }),
-        figures: [],
+        figures: mod.exampleMeasures.standHeight ? [standHeight] : [],
         form: () => 'plain' as const,
-        build: () => build(mod, h),
+        build: (t) => build(mod, h, tuned(standHeight, t)),
         drafted: () =>
           mod.name +
           ' · example measures, body basted on cut edges. ' +
           (mod.key.endsWith('greatcoat') ? 'Diagram 34 overcoat sleeve with estimated pitch, length and widths.' : 'Diagram 15 sleeve fitted on ¼″ stitching lines with estimated pitch, length and widths.') +
-          ' Estimated collar, canvas and fastenings.' +
-          (mod.key === 'cpg-clerical-frock-coat' ? ' Estimated tail pleats with waist tacks and a separate centre vent.' : ['cpg-naval-greatcoat', 'cpg-raf-greatcoat'].includes(mod.key) ? ' Folded back with waist tacks and a surface-mounted half-belt.' : ' Hidden pleat cloth and separate belts omitted.') +
+          (mod.exampleMeasures.standHeight ? ' MTOC Diagram 71 Section A stand fitted to the neckline. Estimated canvas and fastenings.' : ' Estimated collar, canvas and fastenings.') +
+          (mod.key === 'cpg-clerical-frock-coat' ? ' Estimated tail pleats with waist tacks and a separate centre vent.' : mod.key.endsWith('-greatcoat') ? ' Folded back with waist tacks and a surface-mounted half-belt.' : ' Hidden pleat cloth and separate belts omitted.') +
+          (mod.key === 'cpg-army-greatcoat' ? ' Diagram 53 turnback cuffs and buttoned shoulder straps.' : '') +
           (mod.key === 'cpg-hunt-frock-coat' ? ' Rounded front hem as indicated on Diagram 46.' : ''),
       } satisfies DrapeEntry,
     ]),

@@ -15,8 +15,10 @@ it.each([13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 60])(
     const front = mod.draft(m).pieces.find((piece) => piece.label === 'forepart')!.path;
     const neck = front.segments[0]!;
     if (neck.kind !== 'cubic') throw Error('Expected front neck curve');
-    const end = n === 18 ? p[45]! : n === 20 ? p[43]! : notch;
-    if (n === 18 || n === 20) expect(dist(end, notch)).toBeCloseTo(0.75);
+    const peakNotch: Record<number, number> = { 16: 40, 17: 47, 18: 45, 20: 43, 28: 50, 29: 57, 30: 55, 31: 57 };
+    const id = peakNotch[n];
+    const end = id ? p[id]! : notch;
+    if (id) expect(dist(end, notch)).toBeCloseTo(0.75);
     expect(neck.to).toEqual({ x: end.x, y: -end.y });
     expect(neck.c1.y).toBeGreaterThan(front.start.y);
     if (n === 25) {

@@ -1,3 +1,4 @@
+import { guardsBelt } from '../uniforms/backPleat';
 import { overcoatFront } from './scye';
 import { jacketBackHead, jacketPitch } from '../../cpg18/sbJacketSeams';
 import type { Point } from '../../../geom/types';
@@ -110,9 +111,9 @@ export function body(id: Body, m: Measures) {
   const front = A + m.chest / 2 + 5,
     drop = hem - 0.75;
   const nx = fx + s / 6 + (rag ? 1 : stout ? 0.5 : 0.75);
-  const neckHeight = db || split ? 0 : chest + m.chest / 4 + (rag || guards || stout ? 0.5 : 0.75);
+  const neckHeight = db || split ? 0 : chest + m.chest / 4 + (rag || guards || ulster || stout ? 0.5 : 0.75);
   const n = at(s / 6 + 0.375, 0.75),
-    shoulder = at(rx + (stout || split || deep ? 0.75 : 1), chest / 4 + 0.75);
+    shoulder = at(rx + (stout || split || deep || guards ? 0.75 : 1), chest / 4 + 0.75);
   const frontNeck = at(nx, neckHeight);
   const reach = along(frontNeck, at(rx, chest / 4 - 0.75), dist(n, shoulder) - 0.375);
   if (!j) {
@@ -121,11 +122,11 @@ export function body(id: Body, m: Measures) {
     p(
       half + 1,
       at(0, chest / 4),
-      half + 1 + ' is half O to ' + half + '.',
+      guards ? '9 from O equals half O to 8.' : deep ? '5 from O equals half O to 4.' : half + 1 + ' is half O to ' + half + '.',
       'Halve again above the across-back line.',
     );
     const guide = stout ? 28 : coat ? 25 : ulster ? 22 : split ? 19 : 20;
-    const guideQuote = guide + ' and ' + (guide + 1) + ' are each ¾in. from ' + (guide - 1) + '.';
+    const guideQuote = deep ? '20 and 21 from 19 are each ¾in.' : guide + ' and ' + (guide + 1) + ' are each ¾in. from ' + (guide - 1) + '.';
     p(db ? 26 : guide, at(rx, chest / 4 + 0.75), guideQuote, 'Above the quarter-depth construction.');
     p(db ? 25 : guide + 1, at(rx, chest / 4 - 0.75), guideQuote, 'Below the quarter-depth construction.');
     d.guides.push([String(half), String(guide - 2)], [String(half + 1), String(guide - 1)]);
@@ -185,7 +186,9 @@ export function body(id: Body, m: Measures) {
         coat
           ? stout
             ? '30 from 28 equals ¾in.'
-            : '27 from 26 equals 1in.'
+            : guards
+              ? '27 from 25 equals ¾in.'
+              : '27 from 26 equals 1in.'
           : ulster
             ? '24 from 23 equals 1in.'
             : split
@@ -193,7 +196,7 @@ export function body(id: Body, m: Measures) {
               : deep
                 ? '22 from 21 equals ¾in.'
                 : '22 from 20 equals 1in.',
-        'Out from upper shoulder guide.',
+        guards ? 'Extend ¾in. from the upper guide at 25.' : 'Out from upper shoulder guide.',
       );
   if (!j) {
     p(
@@ -215,7 +218,7 @@ export function body(id: Body, m: Measures) {
     p(
       mid,
       at(middle, chest),
-      mid + ' from ' + first + ' equals one-fourth of half chest.',
+      id === 37 ? '9 is one-fourth of half chest from 8.' : mid + ' from ' + first + ' equals one-fourth of half chest.',
       'Second chest division.',
     );
     p(last, at(fx, chest), last + ' from ' + mid + ' equals 4ins.', 'Advance to the front scye station.');
@@ -234,25 +237,32 @@ export function body(id: Body, m: Measures) {
       'Measure back from the front scye line.',
     );
     const next = rear + 1;
+    const upRule = db ? 'Square to 23 and 24.'
+      : deep || stout ? 'Square up from ' + rear + ' to ' + next + ' and ' + (next + 1) + '.'
+      : 'Square up to ' + next + ' and ' + (next + 1) + '.';
     p(
       next,
       at(rx, chest / 2),
-      'Square up to ' + next + ' and ' + (next + 1) + '.',
+      upRule,
       'Half the depth of scye above chest.',
     );
     p(
       next + 1,
       at(rx, chest / 4),
-      'Square up to ' + next + ' and ' + (next + 1) + '.',
+      upRule,
       'Quarter depth below the top line.',
     );
     d.guides.push([String(rear), String(next + 1)]);
     if (!split) {
       const w = centre + 1;
+      const downRule = stout ? 'Square down to 16.'
+        : guards ? 'Square down to 16, 17 and 18.'
+        : db ? 'Square down from 15 to 16, 17 and 18.'
+        : ulster ? 'Square down from 13 to 14 and 15.' : 'Square down from 11 to 12 and 13.';
       p(
         w,
         at(front, waist),
-        stout ? 'Square down to 16.' : 'Square down to ' + w + ' and ' + (w + 1) + '.',
+        downRule,
         'Waist on centre line.',
       );
       if (!stout) {
@@ -260,13 +270,13 @@ export function body(id: Body, m: Measures) {
           p(
             17,
             at(front, seat),
-            'Square down from 15 to 16, 17 and 18.',
+            downRule,
             'Square through to seat on centre line.',
           );
         p(
           coat ? 18 : w + 1,
           at(front, hem),
-          coat ? 'Square down from 15 to 16, 17 and 18.' : 'Square down to ' + w + ' and ' + (w + 1) + '.',
+          downRule,
           'Square down to the hem at centre front.',
         );
       }
@@ -287,7 +297,7 @@ export function body(id: Body, m: Measures) {
         db
           ? '21 from 20 equals O to 1.'
           : ulster
-            ? '18 from 17 equals one-fourth of chest plus ¾in.'
+            ? '18 from 17 equals one-fourth of chest plus ½in.'
             : split
               ? '15 from 14 equals O to 1.'
               : stout
@@ -295,7 +305,7 @@ export function body(id: Body, m: Measures) {
                 : guards
                   ? '21 from 13 equals one-fourth of chest plus ½in.'
                   : '16 from 15 equals one-fourth of chest plus ½in.',
-        'Rise at front neck station.',
+        ulster ? 'Rise a quarter chest plus ½in. from 17.' : 'Rise at front neck station.',
       );
   const tip = j
     ? p(11, shift(j['28'], -0.5, 0), '11 from R equals ½in.', 'Extend front shoulder to the left.')
@@ -332,7 +342,7 @@ export function body(id: Body, m: Measures) {
       );
   const dartHead = db
     ? p(41, shift(scye, -2, 0), '41 from 32 equals 2ins.', 'Base of the scye above the underarm dart.')
-    : undefined;
+    : stout ? p(50, shift(scye, -3, 0), '50 from 34 equals 3ins.', 'Head of the underarm cut.') : undefined;
   const pitch = at(scye.x, chest + (db ? 1 : 0.75));
   if (!j) {
     const pitchId = stout ? 33 : coat ? 30 : ulster ? 27 : split ? 26 : 25;
@@ -422,6 +432,15 @@ export function body(id: Body, m: Measures) {
   let bh = at(centreX + 2, hem),
     fh = at(centreX - 2.5, hem);
   let bs: Point | undefined, fs: Point | undefined;
+  let belt: Point[] | undefined, buckle: Point[] | undefined;
+  let breast: Point[] | undefined, patchFlap: Point[] | undefined;
+  let hemWedge: { mouthA: Point; mouthB: Point; tip: Point } | undefined;
+  const waistDarts: { piece: 'forepart' | 'back'; belly: Point; tipUp: Point; tipDown: Point; width: number }[] = [];
+  const hipPocket: [Point, Point][] = [];
+  function pocketOutline(points: Point[]) {
+    points.forEach((q, i) => hipPocket.push([q, points[(i + 1) % points.length]!]));
+    d.mark(...points, points[0]!);
+  }
   let frontHem = at(front, drop),
     edgeX = front + (sac || stout ? 2.25 : 4.25);
   let frontBreak = at(edgeX, sac || stout ? chest - (deep || id === 37 ? 0 : 4) : ulster ? waist + 3 : waist);
@@ -514,6 +533,11 @@ export function body(id: Body, m: Measures) {
       d.mark(lower, other, shift(other, 0.625, 4.25), shift(other, 0.25, 0), lower);
       const centre = at(fx + 0.125, chest - 12);
       d.mark(shift(centre, -3.25, 0), centre, shift(centre, 3.25, 0));
+    } else if (stout) {
+      const leg = p(51, at(cut.x, waist), 'Mark ¼in. from the dart at 51 and continue down to 52.', 'Square down from point 50 to the waist.');
+      p(52, mouth, 'Mark ¼in. from the dart at 51 and continue down to 52.', 'Estimate 3½″ below waist and ½″ forward from the plate.');
+      d.mark(mouth, leg, cut, shift(leg, 0.25, 0), mouth);
+      waistDarts.push({ piece: 'forepart', belly: shift(leg, 0.125, 0), width: 0.25, tipUp: cut, tipDown: mouth });
     } else {
       d.mark(mouth, at(cut.x, waist), cut, at(cut.x + excess / 3, waist), mouth);
       d.mark(mouth, shift(mouth, 7, 0));
@@ -534,9 +558,20 @@ export function body(id: Body, m: Measures) {
       );
       const half = p(21, lerp(h, out, 0.5), '21 is midway 19 to 20.', 'Halve the projected flare.');
       frontHem = p(22, shift(half, 0, -0.75), '22 from 21 equals ¾in.', 'Drop front below hem baseline.');
-      const pocket = shift(mouth, 7, 0),
-        width = half.x - h.x;
-      d.mark(at(pocket.x - width / 2, hem), pocket, at(pocket.x + width / 2, hem));
+      const pocket = p(53, shift(mouth, 7, -0.25), 'Mark the pocket mouth 7ins. to 53.', 'Estimate ¼″ fall to the front.');
+      d.mark(mouth, pocket);
+      // Square 53 to the actual bottom run. The bow has linear x and a
+      // quadratic vertical displacement with ⅛″ (approximately) at centre.
+      const bottom = (x: number) => {
+        const t = (x - fh.x) / (frontHem.x - fh.x);
+        return at(x, fh.y + (frontHem.y - fh.y) * t - 0.48 * t * (1 - t));
+      };
+      const width = half.x - h.x;
+      const rule = 'Take from the corpulent cut from 54 to 55, the quantity 19 to 21.';
+      const mouthA = p(55, bottom(pocket.x - width / 2), rule, 'Half the reduction behind 53.');
+      const mouthB = p(54, bottom(pocket.x + width / 2), rule, 'Half the reduction ahead of 53.');
+      hemWedge = { mouthA, mouthB, tip: pocket };
+      d.mark(mouthA, pocket, mouthB);
     }
   } else if (guards || ulster) {
     if (guards) {
@@ -552,14 +587,12 @@ export function body(id: Body, m: Measures) {
         [4.5, 0.75],
         [-3, 1],
       ] as const) {
-        const t = shift(bw, x, 0);
-        d.mark(
-          shift(t, 0, 5.5),
-          shift(t, width / 2, 0),
-          shift(t, 0, -6),
-          shift(t, -width / 2, 0),
-          shift(t, 0, 5.5),
-        );
+        const belly = p(x > 0 ? 37 : 38, shift(bw, x, 0),
+          x > 0 ? 'Mark out ¾in. in the dart at 37, 4½ins. from 34.' : 'Mark out 1in. in the dart at 38, 3ins. from 34.',
+          'Measure along the waist from the side seam. Estimate both dart ends from the plate.');
+        const tipUp = shift(belly, 0, 5.5), tipDown = shift(belly, 0, -6);
+        waistDarts.push({ piece: x > 0 ? 'forepart' : 'back', belly, width, tipUp, tipDown });
+        d.mark(tipUp, shift(belly, width / 2, 0), tipDown, shift(belly, -width / 2, 0), tipUp);
       }
     } else {
       fw = p(33, at(centreX - 0.625, waist), '33 from 31 equals ⅝in.', 'Left of waist centre for forepart.');
@@ -572,16 +605,24 @@ export function body(id: Body, m: Measures) {
       );
       fh = p(35, shift(bh, -3.5, 0), '35 from 34 equals 3½ins.', 'Forepart side seam at hem.');
     }
-    const beltEnd = guards ? at(bw.x - 4, waist) : at(edgeX, waist);
-    const half = guards ? 1.25 : 1;
+    const beltEnd = guards ? at(guardsBelt.beltHalf, waist) : at(edgeX, waist);
+    const half = guards ? guardsBelt.beltWidth / 2 : 1;
+    if (guards) d.mark(at(guardsBelt.button - 1.125, waist), at(guardsBelt.button, waist));
     d.mark(
       shift(backWaist, 0, half),
       shift(beltEnd, 0, half),
       shift(beltEnd, 0, -half),
       shift(backWaist, 0, -half),
     );
-    if (!guards)
+    if (ulster) {
+      // Diagram 42. The frame straddles the two-inch strap at centre front.
+      belt = [at(backWaist.x, waist + half), at(edgeX, waist + half),
+        at(edgeX, waist - half), at(backWaist.x, waist - half)];
+      buckle = [at(front - 1, waist + 1.25), at(front + 1, waist + 1.25),
+        at(front + 1, waist - 1.25), at(front - 1, waist - 1.25)];
+      d.mark(...buckle, buckle[0]!);
       d.piece('belt', at(edgeX + 2, 0), at(edgeX + 4, 0), at(edgeX + 4, -front * 2), at(edgeX + 2, -front * 2));
+    }
   } else {
     const w = at(centreX, waist);
     p(
@@ -766,11 +807,11 @@ export function body(id: Body, m: Measures) {
     const start = stout ? 43 : db ? 46 : guards ? 39 : ulster ? 38 : split ? 33 : deep ? 36 : 30;
     const q = guards || ulster ? at(front, neck.y) : shift(neck, s / 6 + 0.5, 0);
     const first = ulster
-      ? 'Square up from 13 to 38.'
+      ? '39 from 38 equals one-sixth scale plus ½in.'
       : guards
         ? 'Square up from 15 to 39.'
         : start + ' from ' + (stout ? 24 : db ? 21 : split ? 15 : 16) + ' equals one-sixth scale plus ½in.';
-    p(start, q, first, 'Top of the gorge construction line.');
+    p(start, q, first, ulster ? 'Square up from 13 to neck level as drawn on the plate.' : 'Top of the gorge construction line.');
     const depth = s / 6 + (split ? 0 : db || ulster || guards ? 0.5 : 0.25);
     throat = p(
       start + 1,
@@ -853,18 +894,21 @@ export function body(id: Body, m: Measures) {
   const fixedPitch = db ? at(pitch.x - 0.625, chest) : undefined;
   const round = sac ? undefined : overcoatFront(frontEnd, pitch, low, actualFront, fixedPitch);
   if (round) {
-    const P = p('P', fixedPitch ?? jacketPitch({ start: frontEnd, segments: round }, pitch), 'Diagram 34A, p. 78.',
+    const P = p('P', fixedPitch ?? jacketPitch({ start: frontEnd, segments: round }, pitch), '2 is squared from the pitch P.',
       db ? 'Front pitch on the breast line, ⅝ inch behind 14.' : 'Estimate P on the lower round ⅝ inch behind the front scye line.');
     d.mark(P, along(P, scye, 0.1875));
     d.mark(scyeBack, shift(scyeBack, -0.1875, 0));
     if (db) d.guides.push(['30', '32'], ['25', '21'], ['26', '27']);
   }
   // The edge bows out to breast level and rolls over a soft peak.
+  const topEdge = id === 37
+    ? p(32, at(edgeX, throat.y), 'Add 2¼ins. for the front edge at 32, 33 and 34.', 'Square out level with the throat at 31.')
+    : at(edgeX, throat.y);
   const outer = db ? [
     curve(shift(frontBreak, 0, 5), shift(lapel, 1.25, -3.5), shift(lapel, 0.25, -0.25)),
     curve(shift(lapel, 0.2, -0.08), shift(lapel, 0.12, 0), lapel),
     curve(shift(lapel, -0.25, 0), shift(notch, 0.4, 0.65), notch),
-  ] : rag ? [at(edgeX, throat.y)] : [lapel, ...(notch === throat ? [] : [notch])];
+  ] : rag ? [topEdge] : [lapel, ...(notch === throat ? [] : [notch])];
   const run = (gorgeCut ?? throat).x - frontHorn.x;
   const depth = frontHorn.y - (gorgeCut ?? throat).y;
   const hollow = rag
@@ -905,7 +949,10 @@ export function body(id: Body, m: Measures) {
     d.mark(rollMark, frontBreak);
   }
   const buttonX = stout ? front + 1.25 : sac ? front : front - 3.5;
-  for (let i = 0; i < 3; i++) {
+  // Page 85 shows five holes, the first just below 32 and the
+  // second beside 33. Estimate the spacing from the waist level.
+  const raglanSpacing = (topEdge.y - 1.25 - waist) / 2.125;
+  for (let i = 0; i < (id === 37 ? 5 : 3); i++) {
     if (db) {
       // The high pair spreads beyond the two parallel fastening rows.
       const b = at(front - (i === 0 ? 4.5 : 3.25), waist + (1 - i) * 5.75);
@@ -913,14 +960,18 @@ export function body(id: Body, m: Measures) {
       if (i > 0) d.mark(at(2 * front - b.x - OVERCOAT_BUTTON_DIAMETER - 0.125, b.y), at(2 * front - b.x, b.y));
       continue;
     }
-    const b = at(buttonX, frontBreak.y + (db || guards || jacket ? 1 - i : -i) * 5);
+    const b = at(buttonX, id === 37 ? topEdge.y - 1.25 - i * raglanSpacing
+      : frontBreak.y + (guards || jacket ? 1 - i : -i) * 5);
     d.buttons.push(b);
     d.mark(at(edgeX - 1.75, b.y), at(edgeX - 0.5, b.y));
   }
   if (db || guards || jacket) {
     const a = db ? at(fx + 1.625, chest + 1) : shift(pitch, 1.25, 0.25),
       b = shift(a, db ? 4.125 : 4, -0.75);
-    d.mark(a, b, shift(b, 0, -0.875), shift(a, 0, -0.875), a);
+    const height = guards ? 1 : 0.875;
+    const welt = [a, b, shift(b, 0, -height), shift(a, 0, -height)];
+    d.mark(...welt, a);
+    if (guards) breast = welt;
   }
   if (!(db || stout)) {
     const corner = at(fx + (split ? 1 : deep ? 0.75 : -0.5), chest - (guards ? 11.5 : split ? 9.5 : 11));
@@ -928,13 +979,29 @@ export function body(id: Body, m: Measures) {
       p(39, at(fx + 1, chest), '39 from 10 equals 1in.', 'Forward from the front scye.');
       p(40, corner, 'Go down 9½ins. to 40 for the welt pocket mark.', 'Vertical to top of pocket.');
     }
-    if (split || deep)
+    if (split) {
+      // The long sloping side, not the short top, is the opening.
+      pocketOutline([corner, shift(corner, -1, -7), shift(corner, 0.5, -7.25), shift(corner, 1.5, -0.25)]);
+    } else if (deep)
       d.mark(corner, shift(corner, 1.5, -0.25), shift(corner, 0.5, -7.25), shift(corner, -1, -7), corner);
     else {
       const a = shift(corner, -3, 0),
         b = shift(corner, 4, 0);
-      d.mark(a, b, shift(b, 0, -1.5), shift(a, 0, -1.5), a);
-      if (ulster || rag) d.mark(a, shift(a, 0, -8), shift(b, 0, -8), b);
+      if (ulster || rag) {
+        // Inset flap and rounded bottom corners on pp. 85 and 95.
+        const outline = [a, b];
+        for (const side of [1, -1]) {
+          const centre = shift(side === 1 ? b : a, -side * 0.75, -7.25);
+          for (let i = 0; i <= 6; i++) {
+            const angle = (side === 1 ? i : 12 - i) * Math.PI / 12;
+            outline.push(shift(centre, 0.75 * Math.cos(angle), -0.75 * Math.sin(angle)));
+          }
+        }
+        pocketOutline(outline);
+        patchFlap = [shift(a, 0.5, -0.5), shift(b, -0.5, -0.5), shift(b, -0.5, -2.5), shift(a, 0.5, -2.5)];
+        d.mark(...patchFlap, patchFlap[0]!);
+      } else if (guards) pocketOutline([a, b, shift(b, 0, -2.5), shift(a, 0, -2.5)]);
+      else d.mark(a, b, shift(b, 0, -1.5), shift(a, 0, -1.5), a);
     }
   }
   return {
@@ -942,6 +1009,7 @@ export function body(id: Body, m: Measures) {
     waist,
     chest,
     centreFront: frontHem.x,
+    hipPocket, patchFlap, breast, belt, buckle, waistDarts, hemWedge,
     cb,
     bh,
     vent,

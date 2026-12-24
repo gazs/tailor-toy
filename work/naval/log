@@ -1,0 +1,100 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/draft/cpgOvercoats.test.ts (33 tests) 2033ms
+   ✓ Overcoat from Jacket Block 332ms
+   ✓ One-Piece Raglan Pivot Sleeve 331ms
+ ✓ test/draft/cpgUniforms.test.ts (59 tests) 2532ms
+   ✓ Army Officer’s No. 1 Jacket > closes and winds each piece without crossing it at the example and changed sizes 326ms
+   ✓ Army Officer’s Greatcoat > closes and winds each piece without crossing it at the example and changed sizes 767ms
+ ✓ test/drape/cpgOvercoats.test.ts (31 tests) 19343ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-block-overcoat 1629ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-db-chesterfield 1408ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-overcoat-sleeve 1178ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-split-sac-overcoat 2308ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-split-sleeve 4008ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-raglan-overcoat 874ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-three-piece-raglan-sleeve 589ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-two-piece-raglan-sleeve 574ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-deep-scye-raglan 715ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-pivot-raglan-sleeve 832ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-db-ulster 872ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-guards-coat 1555ms
+   ✓ bastes the coat, vent and paired sleeves of cpg-corpulent-chesterfield 1683ms
+   ✓ sizes the fronts of civilian and service overcoats at 40 ligne, including sleeve previews 734ms
+ ✓ test/drape/cpgUniforms.test.ts (18 tests) 21565ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-tail-coat 912ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-frock-coat 1052ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-clerical-frock-coat 555ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-mess-jacket 893ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-patrol-jacket 720ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-reefer-jacket 2459ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-greatcoat 5107ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-no1-jacket 604ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-greatcoat 1858ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-service-jacket 775ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 2373ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-naval-greatcoat 922ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-raf-greatcoat 1666ms
+   ✓ keeps the naval pleat cloth in the mesh and tacks the small pleat only at the waist 1324ms
+ ✓ test/drape/buttons.test.ts (35 tests) 25567ms
+   ✓ mtoc-db-dinner-jacket shows working, undone and decorative front buttons 1342ms
+   ✓ mtoc-shawl-dinner-jacket shows working, undone and decorative front buttons 1496ms
+   ✓ mtoc-dinner-jacket shows working, undone and decorative front buttons 784ms
+   ✓ mtoc-reefer-jacket shows working, undone and decorative front buttons 1021ms
+   ✓ mtoc-db-overcoat shows working, undone and decorative front buttons 6237ms
+   ✓ mtoc-lounge-jacket shows working, undone and decorative front buttons 1284ms
+   ✓ mtoc-west-end-sb-lounge shows working, undone and decorative front buttons 566ms
+   ✓ mtoc-hacking-jacket shows working, undone and decorative front buttons 821ms
+   ✓ muller-two-button-jacket-sleeved shows working, undone and decorative front buttons 632ms
+   ✓ muller-three-button-jacket shows working, undone and decorative front buttons 404ms
+   ✓ defaults No. 1 Dress to brass with five front buttons, two pocket buttons and plain cuffs 437ms
+   ✓ cpg-normal-trousers centres the braid on both outseams and keeps the inseams clear 443ms
+   ✓ muller-one-pleat-trousers centres the braid on both outseams and keeps the inseams clear 1244ms
+   ✓ keeps both Müller buttonholes outside while only the loose button follows the underlap 834ms
+   ✓ unbuttons the lounge onto the underlap and leaves the holes on the overlap 1027ms
+   ✓ adds four buttons to each sleeve of mtoc-lounge-jacket and carries them with the cloth 630ms
+   ✓ adds four buttons to each sleeve of cpg18-sb-jacket and carries them with the cloth 550ms
+   ✓ fastens Diagram 39 at the single break button and bastes both front panels to the chest 1341ms
+   ✓ mtoc-morning-coat places the working fastenings at the displayed button marks 311ms
+   ✓ cpg18-sb-jacket places the working fastenings at the displayed button marks 377ms
+   ✓ first-course-lounge-jacket places the working fastenings at the displayed button marks 326ms
+   ✓ vincent-lounge-jacket places the working fastenings at the displayed button marks 453ms
+   ✓ closes the patrol stand edge to edge independently of the five buttons (0.5) 405ms
+   ✓ matches each lounge button to its slit and can fasten the normally loose bottom one 371ms
+   ✓ leaves the show buttons and internal tie alone when opening one overcoat button 815ms
+ ✓ test/drape/facing.test.ts (30 tests) 29486ms
+   ✓ cpg-mess-jacket cuts each facing along the curved edge and matches the front at chest level 780ms
+   ✓ cpg-hacking-jacket cuts each facing along the curved edge and matches the front at chest level 1823ms
+   ✓ cpg-morning-coat cuts each facing along the curved edge and matches the front at chest level 875ms
+   ✓ cpg-db-roll-collar-tuxedo cuts each facing along the curved edge and matches the front at chest level 5000ms
+   ✓ first-course-lounge-jacket cuts each facing along the curved edge and matches the front at chest level 3110ms
+   ✓ vincent-lounge-jacket cuts each facing along the curved edge and matches the front at chest level 1222ms
+   ✓ muller-basic-jacket cuts each facing along the curved edge and matches the front at chest level 894ms
+   ✓ cpg18-sb-jacket cuts each facing along the curved edge and matches the front at chest level 1376ms
+   ✓ mtoc-morning-coat cuts each facing along the curved edge and matches the front at chest level 950ms
+   ✓ mtoc2-sb-panel-jacket cuts each facing along the curved edge and matches the front at chest level 1579ms
+   ✓ srjm-jacket cuts each facing along the curved edge and matches the front at chest level 868ms
+   ✓ mtoc-db-dinner-jacket cuts each facing along the curved edge and matches the front at chest level 1249ms
+   ✓ mtoc-db-overcoat cuts each facing along the curved edge and matches the front at chest level 2307ms
+   ✓ muller-two-button-jacket-sleeved cuts each facing along the curved edge and matches the front at chest level 436ms
+   ✓ rounds both collar edges through the original stitches and updates the rim with the cloth 796ms
+   ✓ cpg-naval-reefer-jacket faces both turned fronts through to the lapel points 311ms
+   ✓ cpg-raf-service-jacket faces both turned fronts through to the lapel points 394ms
+   ✓ cpg-naval-greatcoat faces both turned fronts through to the lapel points 655ms
+   ✓ cpg-army-greatcoat faces both turned fronts through to the lapel points 747ms
+   ✓ cpg-raf-greatcoat faces both turned fronts through to the lapel points 654ms
+   ✓ cpg-block-overcoat faces both turned fronts through to the lapel points 358ms
+   ✓ cpg-db-chesterfield faces both turned fronts through to the lapel points 385ms
+   ✓ cpg-corpulent-chesterfield faces both turned fronts through to the lapel points 477ms
+   ✓ cpg-db-ulster faces both turned fronts through to the lapel points 373ms
+   ✓ cpg-guards-coat faces both turned fronts through to the lapel points 427ms
+   ✓ cpg-split-sac-overcoat faces both turned fronts through to the lapel points 369ms
+   ✓ cpg-overcoat-sleeve faces both turned fronts through to the lapel points 382ms
+   ✓ cpg-split-sleeve faces both turned fronts through to the lapel points 387ms
+
+ Test Files  6 passed (6)
+      Tests  206 passed (206)
+   Start at  20:23:28
+   Duration  37.07s (transform 7.94s, setup 0ms, collect 29.22s, tests 100.52s, environment 2ms, prepare 1.37s)
+

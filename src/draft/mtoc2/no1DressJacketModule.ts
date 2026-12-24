@@ -10,7 +10,7 @@ import { NO1_DRESS_POINTS, NO1_DRESS_STYLE_FIGURES, draftNo1DressJacket, underAr
 import { NO1_DRESS_FIGURES } from './no1DressJacketSeams';
 import { draftNo1DressPieces, no1DressEase, no1DressSeamPairs } from './no1DressJacketPieces';
 import { no1DressJoins } from './no1DressJacketJoins';
-import { draftNo1DressAnnotations } from './no1DressJacketAnnotations';
+import { standCollarPaper } from './standCollarPaper';
 
 const at = (m: UniformJacketMeasures, id: No1DressPointId) => draftNo1DressJacket(m).points[id];
 
@@ -33,6 +33,7 @@ export const MTOC2_NO1_DRESS_JACKET_MODULE: DraftModule<UniformJacketMeasures> =
     { key: 'xBack', label: 'Across back', hint: 'Half the across-back. Plus ¼ for 8' },
     { key: 'toElbow', label: 'To elbow', hint: "The sleeve's. The jacket does not use it" },
     { key: 'toCuff', label: 'To cuff', hint: "The sleeve's. The jacket does not use it" },
+    { key: 'standHeight', label: 'Stand height', hint: 'Section A, 1¾″ to 2¼″ at the centre back fold.' },
     { key: 'neck', label: 'Neck', hint: 'The LINEN COLLAR size. The back neck width may be ⅙ of it + ¾, and 31 and the neck length at 32 come off it' },
   ],
   exampleMeasures: NO1_DRESS_EXAMPLE_MEASURES,
@@ -72,6 +73,7 @@ export const MTOC2_NO1_DRESS_JACKET_MODULE: DraftModule<UniformJacketMeasures> =
     { label: 'the side seam\'s two edges', drafted: (m) => no1DressSeamPairs(m)[2]!.a, plate: () => no1DressSeamPairs()[2]!.b },
   ],
   open: [
+    'Section A, p. 232. Cut A1–A2 on the fold and add turnings when cutting. A4 and the curves are inferred from the plate. Walk the net collar against the closed neck dart before cutting.',
     'THE FOREPART LOOKS NARROW OVERALL (the tailor). The finished chest has 2.98in ease and the waist 0.38 (Diagram 15\'s lounge 4.49 and 3.14); 21 stays at ½ chest + 2½, the tailor\'s reading. Two places it could come from. The plate draws 8 at 7.68 and 16 at 8.53, drafted 8.00 and 9.00: 8 as the bare across back moves the side seam ¼in back, the forepart ¼in wider all the way down, the back and side body ¼in narrower, the girth unchanged. And the waist: Diagram 15\'s ½ waist + 2½ is laid across every piece, so its pieces sum to it less the front dart; here E→B goes to 27 and the under-arm dart, and the patrol seam\'s 1in, N\'s ½ and the ½ at K come on top — the pieces sum to 17.19 a side against E\'s 18.75. Which is it?',
     'THE FRONT DART AT K. The waist takes the plate\'s proportions — ½ of E → B at the side seam, ¼ in the under-arm dart — and the ½in single-seam dart at K the tailor asked for, which the plate draws with no width: it finishes at 32.4in on the 32 waist, 33.4 without the dart at K. Does the dart at K stay?',
     '32 AND THE NECK. "measure from 0 to 7 on the back neck, place this amount at 23 and continue to 32, half the neck measure plus 1″ … allowing for a ½″ dart" — drafted literally, 32 lands 0.27in short of the centre line. The plate\'s neck is 1.3in shorter: its 32 is 3.1in from 31, and it is its 33 that the stated length reaches. Is the length taken to 33, or does the collar stand take the difference?',
@@ -83,12 +85,17 @@ export const MTOC2_NO1_DRESS_JACKET_MODULE: DraftModule<UniformJacketMeasures> =
   ],
   draft: (m, tuning) => {
     const { pieces, annotations, rings } = draftNo1DressPieces(m, tuning);
-    return { pieces, annotations, sewingLines: sewingLinesOf(rings) };
+    const collar = standCollarPaper(m.neck, m.standHeight);
+    return {
+      pieces: [...pieces, collar.piece],
+      annotations: [...annotations, ...collar.annotations],
+      sewingLines: sewingLinesOf(rings),
+    };
   },
-  skeleton: (m) => {
-    const { points, edges } = draftNo1DressPieces(m);
-    return draftNo1DressAnnotations(points, edges);
-  },
-  points: (m) => describePoints(NO1_DRESS_POINTS, draftNo1DressJacket(m).points),
+  skeleton: (m) => [...draftNo1DressPieces(m).annotations, ...standCollarPaper(m.neck, m.standHeight).annotations],
+  points: (m) => [
+    ...describePoints(NO1_DRESS_POINTS, draftNo1DressJacket(m).points),
+    ...standCollarPaper(m.neck, m.standHeight).table,
+  ],
   joins: (m) => no1DressJoins(m),
 };

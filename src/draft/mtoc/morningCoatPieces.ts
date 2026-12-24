@@ -92,8 +92,7 @@ import {
  * Every seam carries ¼in. Ch X, p. 94: *"In all the drafts shown throughout this section
  * allowance is made for ¼″ seams, except where otherwise stated."*
  *
- * The finished edges — the front edge and the lapel above it, and the hem where the
- * book takes the full length bare — are net: `allowances.ts#FINISHED_EDGE`.
+ * The finished edges — the front edge and the lapel above it, neck curves and hem — are net: `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
 
@@ -230,12 +229,12 @@ export function backOutline(p: MorningPoints, edges: Record<string, Path>): Allo
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['blade seam']!.segments, by: A },
       { segments: edges['back below waist']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
   };
@@ -299,7 +298,7 @@ export function forepartOutline(p: MorningPoints, edges: Record<string, Path>): 
         { segments: edges['lapel top']!.segments, by: FINISHED_EDGE },
         { segments: edges['chest dart']!.segments, by: A },
       ]),
-      { segments: edges['gorge']!.segments, by: A },
+      { segments: edges['gorge']!.segments, by: 0 },
     ],
   };
 }

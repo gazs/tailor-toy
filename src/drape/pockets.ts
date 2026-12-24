@@ -7,6 +7,8 @@ export interface CoatPockets {
   readonly patrol?: ReturnType<typeof import('../draft/mtoc2/no1DressJacketAnnotations').patrolPockets>;
   readonly style: 'flap' | 'patch' | 'jets' | 'welts';
   readonly hip: readonly (readonly [Point, Point])[];
+  readonly pleat?: readonly Point[];
+  readonly flapButtons?: readonly Point[];
   readonly patchFlap?: readonly Point[];
   readonly breastFlap?: readonly Point[];
   readonly belt?: readonly Point[];
@@ -101,9 +103,10 @@ export function pocketTexture(pockets: CoatPockets, metric: boolean, mesh: Drape
   const jets = pockets.style === 'jets';
   for (const side of [0, 1]) {
     ctx.setTransform(scale, 0, 0, -scale, side * width - left * scale, top * scale);
-    draw((jets ? hip.slice(0,-1) : hip).map(([p]) => p), jets ? hip.at(-1)! : hip[0]!, raised);
+    if (hip.length) draw((jets ? hip.slice(0,-1) : hip).map(([p]) => p), jets ? hip.at(-1)! : hip[0]!, raised);
     if (pockets.patchFlap) draw(pockets.patchFlap, pockets.patchFlap.slice(2));
     if ((side === 0 || breastFlap || pockets.patrol || pockets.style === 'welts') && breast) draw(breast, breast.slice(0,2));
+    if (pockets.pleat) draw(pockets.pleat, []);
     if (breastFlap && pockets.style === 'flap') {
       if (side === 0) draw(breastFlap, breastFlap.slice(0, 2), raised);
     } else if (breastFlap) draw(breastFlap, breastFlap.slice(2));

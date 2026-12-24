@@ -72,7 +72,7 @@ describe.each(DRAPE_KEYS.map((key) => ({ key })))('dressing $key', ({ key }) => 
    * back's worst edge when it did). The wrap itself reaches 6½%, where a centre back drafted
    * as an S is held on the figure's centre. 10% on any edge.
    */
-  const knownStretch: Record<string, number> = { 'vincent-single-breasted-waistcoat': 0.110944 };
+  const knownStretch: Record<string, number> = { 'vincent-single-breasted-waistcoat': 0.113262 };
   it.runIf(g.family !== 'trousers')(knownStretch[key] ? 'records the provisional starting stretch' : 'starts every edge within 10% of its length on the pattern', () => {
     let worst = 0;
     for (let f = 0; f < mesh.faces.length; f += 3) {

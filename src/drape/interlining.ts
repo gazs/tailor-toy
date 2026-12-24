@@ -69,14 +69,19 @@ export function backNeckStay(mesh: DrapeMesh, width: number) {
 
 /** Divide the draw-in over the whole back scye on each side, including
  * both sleeve runs. Only the body tape is cut short. */
-export function backScyeStay(mesh: DrapeMesh, width: number, drawIn: number, throughSidebody = false) {
-  const band = backStay(mesh, width, 'armhole', throughSidebody);
+export function backScyeStay(mesh: DrapeMesh, width: number, drawIn: number) {
+  const band = backStay(mesh, width, 'armhole');
   if (!band) return;
   const scale = mesh.panels.map(() => 1);
-  for (const suffix of ['', ' mirrored']) {
-    const panels = ['back','sidebody'].map(name => mesh.panels.indexOf(name+suffix));
-    const length = panels.reduce((sum,p) => sum + (band.lengths.get(p) ?? 0), 0);
-    for (const p of panels) if (band.lengths.has(p) && length > drawIn) scale[p] = 1 - drawIn / length;
+  // Each half has one tape, even when it crosses a blade seam. An
+  // unfolded back carries both armholes on the same panel.
+  const whole = !mesh.panels.includes('back mirrored');
+  for (const mirrored of [false, true]) {
+    if (whole && mirrored) continue;
+    const panels = [...band.lengths.keys()].filter(i => whole || mesh.panels[i]!.endsWith(' mirrored') === mirrored);
+    const length = panels.reduce((sum, i) => sum + band.lengths.get(i)!, 0);
+    const take = whole ? 2 * drawIn : drawIn;
+    if (length > take) for (const panel of panels) scale[panel] = 1 - take / length;
   }
   return { ...band, scale };
 }
@@ -134,10 +139,10 @@ function openBackEdges(mesh: DrapeMesh, join: 'collar' | 'armhole', piece = 'bac
   const starts = new Set<number>(), end = new Set<number>(), sewn = new Set<number>();
   const target = join === 'collar' ? 'centreBackSeam' : 'sideSeam';
   for (const s of mesh.seams) {
-    if (piece === 'sidebody' && s.join === 'sideSeam' && unmirrored(s.a) === 'back' && unmirrored(s.b) === piece) {
-      // Walk only from the upper blade junction, never the hem.
+    if (piece !== 'back' && s.join === 'sideSeam' && unmirrored(s.a) === 'back' && unmirrored(s.b) === piece) {
+      // Only the upper end of the blade seam can lead into the scye.
       starts.add(s.pairs[0]![1]);
-      for (const [,b] of s.pairs) sewn.add(b);
+      for (const [, v] of s.pairs) sewn.add(v);
       continue;
     }
     const vertices = s.join === target ? end : s.join === 'shoulderSeam' ? starts : sewn;
@@ -164,20 +169,26 @@ function openBackEdges(mesh: DrapeMesh, join: 'collar' | 'armhole', piece = 'bac
   return edges;
 }
 
-function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole', throughSidebody = false) {
+function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole') {
   if (width <= 0) return;
   const margin = new Float64Array(mesh.panelOf.length).fill(-Infinity);
   const lengths = new Map<number, number>();
+  const pieces = new Set(['back']);
+  // A side panel can also be a front panel on a four-piece jacket.
+  // Only follow a panel sewn directly to the back.
+  if (join === 'armhole') for (const s of mesh.seams) {
+    const piece = unmirrored(s.b);
+    if (s.join === 'sideSeam' && unmirrored(s.a) === 'back' && (piece === 'sidebody' || piece === 'side panel'))
+      pieces.add(piece);
+  }
   const edges: number[][] = [];
   for (const seam of mesh.seams) {
     if (seam.join !== join || seam.pairs.length < 2 || (join === 'armhole' && !coatArmhole(seam))) continue;
-    const lip = unmirrored(seam.b) === 'back' ? 1 :
-      unmirrored(seam.a) === 'back' || (throughSidebody && unmirrored(seam.a) === 'sidebody') ? 0 : undefined;
+    const lip = pieces.has(unmirrored(seam.b)) ? 1 : pieces.has(unmirrored(seam.a)) ? 0 : undefined;
     if (lip === undefined) continue;
     edges.push(seam.pairs.map(pair => pair[lip]));
   }
-  const open = edges.length ? [] : openBackEdges(mesh, join);
-  if (!edges.length && throughSidebody) open.push(...openBackEdges(mesh, join, 'sidebody'));
+  const open = edges.length ? [] : [...pieces].flatMap(piece => openBackEdges(mesh, join, piece));
   for (const edge of [...edges, ...open]) {
     const panel = mesh.panelOf[edge[0]!]!;
     let length = lengths.get(panel) ?? 0;
@@ -199,7 +210,7 @@ function backStay(mesh: DrapeMesh, width: number, join: 'collar' | 'armhole', th
 // astride the finished pleat line, plus a 1″ stay across the back.
 // Whife p. 112 leaves the front inlay as a turning down the cutaway.
 function tailcoatBands(mesh: DrapeMesh, key: string) {
-  if (!['cpg-hunt-tail-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'].includes(key)) return;
+  if (!['cpg-hunt-tail-coat', 'cpg-morning-coat', 'cpg-corpulent-morning-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'].includes(key)) return;
   const margin = new Float64Array(mesh.panelOf.length).fill(-1);
   const turning = new Float64Array(mesh.panelOf.length).fill(-1);
   const boundary = boundaryNeighbours(mesh, 'skirt');

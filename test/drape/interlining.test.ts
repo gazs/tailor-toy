@@ -324,7 +324,9 @@ it.each(['muller-basic-jacket', 'mtoc-morning-coat', 'vincent-lounge-jacket'])(
       const length = scye.lengths.get(panel)!;
       expect(length).toBeGreaterThan(2);
       expect(length).toBeLessThan(10);
-      expect((1 - scye.scale[panel]!) * length).toBeCloseTo(0.25, 6);
+      const side = label.replace('back', mesh.panels.includes('sidebody') ? 'sidebody' : 'side panel');
+      const fullLength = length + (scye.lengths.get(mesh.panels.indexOf(side)) ?? 0);
+      expect((1 - scye.scale[panel]!) * fullLength).toBeCloseTo(0.25, 6);
     }
     const p = new Float32Array(3 * mesh.panelOf.length);
     const view = canvasView(mesh, g, undefined, undefined, neck, scye)(p);
@@ -358,7 +360,7 @@ it('works length out of both lounge chest pieces without shortening the lapel or
   expect(peak.get('forepart')).toBeCloseTo(peak.get('forepart mirrored')!, 3);
 });
 
-it.each(['cpg-hunt-tail-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'])(
+it.each(['cpg-hunt-tail-coat', 'cpg-morning-coat', 'cpg-corpulent-morning-coat', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'mtoc-evening-dress-coat'])(
   'stays both tail seams and turns the skirt edges of %s', key => {
     const g = drapeGarment(key);
     const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);

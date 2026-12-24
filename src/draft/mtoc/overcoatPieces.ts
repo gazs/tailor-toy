@@ -80,8 +80,7 @@ import {
  * This can be done when drafting on the cloth"* — is a **making-up instruction and not
  * drafting evidence**; the tell is the tense, and `docs/mistakes.md` §12b is the entry.
  *
- * The finished edges — the front edge and the lapel above it, and the hem where the
- * book takes the full length bare — are net: `allowances.ts#FINISHED_EDGE`.
+ * The finished edges — the front edge and the lapel above it, neck curves and hem — are net: `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
 
@@ -196,14 +195,14 @@ export function backOutline(p: OvercoatPoints, edges: Record<string, Path>): All
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // The step is NET: it is not a seam, it is the ¼in the side seam's allowance stands
       // proud of the armhole, and a turning inside a turning is not a thing.
       { segments: edges['back step']!.segments, by: 0 },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
   };
@@ -225,11 +224,11 @@ export function forepartOutline(p: OvercoatPoints, edges: Record<string, Path>):
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: edges['forepart hem']!.segments, by: A },
+      { segments: edges['forepart hem']!.segments, by: 0 },
       { segments: edges['front edge']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel top']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

@@ -128,14 +128,14 @@ function backOutline(p: FcJacketPoints, edges: Readonly<Record<string, Path>>): 
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // The step is NET. It is not a seam: it is the ¼in the side seam's allowance stands
       // proud of the armhole, and a turning inside a turning is not a thing.
       { segments: edges['back step']!.segments, by: 0 },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       // The one net edge on either piece: "the centre seam is sewn in the mark".
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
@@ -157,10 +157,10 @@ function forepartOutline(p: FcJacketPoints, edges: Readonly<Record<string, Path>
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: edges['forepart hem']!.segments, by: A },
+      { segments: edges['forepart hem']!.segments, by: 0 },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

@@ -1,3 +1,4 @@
+import { draftLandmarks } from './customFigure';
 import { turnedCoatCollar } from './cpgUniforms';
 import { body, example, type Body } from '../draft/cpg/overcoats/body';
 import { sleeve, type Sleeve } from '../draft/cpg/overcoats/sleeves';
@@ -10,7 +11,9 @@ import type { Path, Point, Segment } from '../geom/types';
 import type { GarmentJoins, PieceRun, SewnJoin } from '../draft/sewingPlan';
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { openVent } from './vents';
-import { paperRings } from './cpgJackets';
+import { coatRings } from '../draft/cpg/bodySeams';
+import { flipPoint } from '../draft/pieces';
+import { paperRings, stitchRuns } from './cpgJackets';
 import { garmentSewingPlan } from '../draft/sewingPlan';
 import { setInSleeves } from './cpgSetIn';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
@@ -60,27 +63,48 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     for (const { onto, moving } of h.sewRound(bodyRuns, cap))
       pair('armhole', onto.piece, onto.run, moving.piece, moving.run);
   };
-  const fit = arm === 34 ? measureSetIn(frontScye, backScye) : undefined;
-  const sleeves = sleeve(arm, { ...sleeveExample(arm), chest: m.chest, ...(fit && { scye: fit.scye }) }, fit);
-  const fitted = fit ? setInSleeves(h, sleeves, fit, seams) : undefined;
+  let fit = arm === 34 ? measureSetIn(frontScye, backScye) : undefined;
   if (fit) {
     // Keep P as a vertex between the two lower front runs.
     paths.forepart = { start: forepart.start, segments: [
       ...forepart.segments.slice(0, frontStart), ...fit.upperFront.segments,
       ...fit.lowerFront.segments, ...forepart.segments.slice(frontSide - step),
     ] };
-  } else if (arm === 39 || arm === 41) {
+  }
+  const coat = id === 44 ? coatRings(44, { back, forepart }) : undefined;
+  const sewn = coat && stitchRuns(coat);
+  if (sewn && fit) {
+    // Project P onto a shared stitch. Splitting between samples would
+    // shift some of the crown fullness below the front pitch.
+    const front = sewn('forepart', frontStart, frontSide - step);
+    const pitch = fit.frontPitch;
+    const gap = (q: Point) => Math.hypot(q.x - pitch.x, q.y - pitch.y);
+    const i = front.segments.reduce((k, s, j) => gap(s.to) < gap(front.segments[k]!.to) ? j : k, 0) + 1;
+    const upperFront = edge(front, 0, i), lowerFront = edge(front, i);
+    const upperBack = sewn('back', 2, 3), lowerBack = sewn('back', 3, 4);
+    const under = edgeLength(lowerFront) + edgeLength(lowerBack);
+    const copy = (run: Path) => ({ start: run.start, segments: [...run.segments] });
+    fit = { upperFront: copy(upperFront), lowerFront: copy(lowerFront),
+      upperBack: copy(upperBack), lowerBack: copy(lowerBack), under,
+      frontShoulder: upperFront.start, backShoulder: upperBack.start,
+      front: sewn('forepart', frontStart + 1, frontStart + 2).start,
+      frontPitch: lowerFront.start, backPitch: lowerBack.start,
+      scye: edgeLength(upperFront) + edgeLength(upperBack) + under };
+  }
+  const sleeves = sleeve(arm, { ...sleeveExample(arm), chest: m.chest, ...(fit && { scye: fit.scye }), ...(arm === 36 && { scye: edgeLength(frontScye) + edgeLength(backScye) }) }, fit);
+  let fitted = fit ? setInSleeves(h, sleeves, fit, seams) : undefined;
+  if (arm === 39 || arm === 41) {
     // The dressing code wraps two halves between the two long seams.
     // Split the pivot on its centre line purely for the mesh and sew that
     // line back together. The seam from notch to neck is the real dart.
     let f: Path, b: Path;
     if (arm === 41) {
       const full = sleeves.outline('pivot sleeve');
-      const wrist = vertex(full, 9);
-      f = { start: full.start, segments: [...edge(full, 0, 3).segments, line(wrist), ...edge(full, 9).segments] };
+      const wrist = vertex(full, 10); // point 10 between the two shaped cuff runs
+      f = { start: full.start, segments: [...edge(full, 0, 3).segments, line(wrist), ...edge(full, 10).segments] };
       b = {
         start: vertex(full, 6),
-        segments: [...edge(full, 6, 3).segments, line(wrist), ...edge(full, 9, 6).segments],
+        segments: [...edge(full, 6, 3).segments, line(wrist), ...edge(full, 10, 6).segments],
       };
     } else {
       f = sleeves.outline('front sleeve');
@@ -89,15 +113,17 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     paths[top] = f;
     paths[under] = b;
     const cuff = arm === 41 ? 4 : 5;
-    pair('forearmSeam', top, edge(f, cuff + 2, cuff + 1), under, edge(b, cuff + 2, cuff + 1));
+    // The forearm half of 41 includes 13 and 19, the back half only 18.
+    const seamEnd = (p: Path) => p.segments.length - 1;
+    pair('forearmSeam', top, edge(f, seamEnd(f), seamEnd(f) - 1), under, edge(b, seamEnd(b), seamEnd(b) - 1));
     pair('hindarmSeam', top, edge(f, 2, cuff), under, edge(b, 2, cuff));
     const crown = (p: Path) => ({
       start: vertex(p, 1),
-      segments: [...edge(p, 1, 0).segments, ...edge(p, cuff + 3, cuff + 2).segments],
+      segments: [...edge(p, 1, 0).segments, ...edge(p, p.segments.length, seamEnd(p)).segments],
     });
     pair('armhole', 'forepart', frontScye, top, crown(f));
     pair('armhole', 'back', backScye, under, crown(b));
-  } else {
+  } else if (!fit) {
     const lower = sleeves.outline(under);
     paths[under] = lower;
     // Pre-join the split top along A–B. Both jaws carry an overlap,
@@ -112,10 +138,10 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       segments: [...edge(front, 0, 2).segments, line(hind.start), ...joined, ...edge(front, 5).segments],
     };
     paths[top] = upper;
-    pair('forearmSeam', top, edge(upper, 0, 2), under, edge(lower, 0, 2));
-    pair('hindarmSeam', top, edge(upper, 5, 3), under, edge(lower, 5, 3));
-    const underside = span(under, edge(lower, 5));
     if (arm === 38) {
+      pair('forearmSeam', top, edge(upper, 0, 2), under, edge(lower, 0, 2));
+      pair('hindarmSeam', top, edge(upper, 5, 3), under, edge(lower, 5, 3));
+      const underside = span(under, edge(lower, 5));
       // Rear horn 6–7–8, shoulder cut 8–9–10, front horn 10–11–12.
       // The sewing plan closes the two lips of 8–9–10 as a dart.
       armhole(
@@ -123,10 +149,24 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
         [span(top, edge(upper, 11)), span(under, reverse(underside.run)), span(top, edge(upper, 5, 7))],
       );
     } else {
-      armhole(
-        [span('back', backScye), span('forepart', reverse(frontScye))],
-        [span(top, edge(upper, 6, 5)), underside, span(top, edge(upper, upper.segments.length, 6))],
-      );
+      // Diagram 36 shares the set-in seam allowances. Keep P and R
+      // fixed so the crown fullness cannot migrate into the underscye.
+      const pitch = (path: Path, mark: string) => {
+        const at = h.lengthTo(path, d.points.find(q => q.id === mark)!.at);
+        return [h.head(path, at), h.tail(path, at)] as const;
+      };
+      const [upperFront, lowerFront] = pitch(frontScye, 'P');
+      const [upperBack, lowerBack] = pitch(backScye, 'R');
+      paths.forepart = { start: forepart.start, segments: [
+        ...forepart.segments.slice(0, frontStart), ...upperFront.segments,
+        ...lowerFront.segments, ...forepart.segments.slice(frontSide),
+      ] };
+      paths.back = { start: back.start, segments: [
+        ...back.segments.slice(0, rearStart), ...upperBack.segments,
+        ...lowerBack.segments, ...back.segments.slice(backSide),
+      ] };
+      fitted = setInSleeves(h, { outline: name => paths[name]! },
+        { upperFront, lowerFront, upperBack, lowerBack }, seams);
     }
   }
   // Diagram 58, p.126. Use the cut neck walk in place of a second
@@ -137,6 +177,10 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   if (arm === 38) neck.push(span(top, edge(paths[top]!, 7, 8)), span(top, edge(paths[top]!, 10, 11)));
   if (arm === 39 || arm === 41) neck.push(span(under, edge(paths[under]!, 1, 2)), span(top, edge(paths[top]!, 2, 1)));
   neck.push(span('forepart', edge(forepart, frontNeck, frontNeck - 1)));
+  if (sewn) {
+    neck[0] = span('back', sewn('back', 0, 1));
+    neck[1] = span('forepart', reverse(sewn('forepart', 6, 7)));
+  }
   const peaked = id === 32 || id === 42 || id === 43 || id === 44;
   let rollEnd = shift(cut.neck, 1.25, 0);
   const makeCollar = () => {
@@ -144,14 +188,18 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       // Split the hollow at the roll line 48–44. The fall continues
       // down the last part of the hollow and along 51–47–50.
       const hollow = neck[1]!.run;
-      const split = h.lengthTo(hollow, h.crossing(hollow, rollEnd, cut.frontBreak));
+      const cross = h.crossing(hollow, rollEnd, cut.frontBreak);
+      // Share one actual neckline stitch between the fall and stand.
+      const distance = (q: Point) => Math.hypot(q.x - cross.x, q.y - cross.y);
+      const match = sewn ? hollow.segments.reduce((a, b) => distance(a.to) < distance(b.to) ? a : b).to : cross;
+      const split = h.lengthTo(hollow, match);
       const stand = h.head(hollow, split);
       const tail = h.tail(hollow, split);
       rollEnd = tail.start;
       // Guards and corpulent coats continue one stretch beyond the throat.
       const notch = frontNeck - (id === 33 ? 3 : id === 43 || id === 44 ? 2 : 1);
       const gorge = { start: rollEnd, segments: [
-        ...tail.segments, ...edge(forepart, frontNeck - 1, notch).segments,
+        ...tail.segments, ...(sewn ? reverse(sewn('forepart', 5, 6)) : edge(forepart, frontNeck - 1, notch)).segments,
       ] };
       const front = paths.forepart!;
       paths.forepart = { start: front.start, segments: [
@@ -173,18 +221,18 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       });
       // Continue past 50 along the rising lapel, leaving the peak free.
       const peak = edge(forepart, frontNeck - 3, frontNeck - 4);
-      const sewn = 1.875;
-      const lapelEnd = h.head(peak, sewn);
-      const collarEnd = h.head(turned.peakEnd!, sewn);
+      const sewnLength = 1.875;
+      const lapelEnd = h.head(peak, sewnLength);
+      const collarEnd = h.head(turned.peakEnd!, sewnLength);
       const rim = paths.forepart;
       paths.forepart = { start: rim.start, segments: [
-        ...rim.segments.slice(0, frontNeck - 4), ...reverse(h.tail(peak, sewn)).segments,
+        ...rim.segments.slice(0, frontNeck - 4), ...reverse(h.tail(peak, sewnLength)).segments,
         ...reverse(lapelEnd).segments, ...rim.segments.slice(frontNeck - 3),
       ] };
       const corner = turned.path.segments.findIndex(s => s.to === turned.peakEnd!.start) + 1;
       paths.collar = { start: turned.path.start, segments: [
         ...turned.path.segments.slice(0, corner), ...collarEnd.segments,
-        ...h.tail(turned.peakEnd!, sewn).segments, ...turned.path.segments.slice(corner + 1),
+        ...h.tail(turned.peakEnd!, sewnLength).segments, ...turned.path.segments.slice(corner + 1),
       ] };
       pair('collar', 'collar', turned.back, 'back', neck[0]!.run);
       pair('collar', 'collar', turned.front, 'forepart', stand);
@@ -205,10 +253,12 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       pair('collar', 'collar', { start: mark, segments: [line(next)] }, run.piece, run.run);
       mark = next;
     }
-    const peak = shift(mark, 0.5, fall);
+    // The closed raglan roll stays at stand height to the front.
+    // Measure its fall from the roll, as at centre back.
+    const peak = shift(mark, 0.5, id === 37 ? stand + fall : fall);
     collar.push(
       line(peak),
-      { kind: 'cubic', c1: shift(peak, -2, stand * 0.75), c2: shift(outer, 3, 0), to: outer },
+      { kind: 'cubic', c1: shift(peak, -2, id === 37 ? 0 : stand * 0.75), c2: shift(outer, 3, 0), to: outer },
       line(ridge),
       line(centre),
     );
@@ -220,15 +270,37 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   const buttons = d.buttons;
   const db = id === 32 || id === 33 || id === 42 || id === 43;
   const eyes = buttons.map((q) => ({ x: 2 * centreFront - q.x, y: q.y }));
-  const base = garmentSewingPlan({ ...paperRings(paths), ...fitted?.rings }, {
+  const rings = { ...paperRings(paths), ...coat };
+  if (cut.hemWedge) {
+    const { mouthA, mouthB, tip } = cut.hemWedge;
+    const hem = edge(forepart, 0, 1);
+    const before = h.head(hem, h.lengthTo(hem, mouthA)), after = h.tail(hem, h.lengthTo(hem, mouthB));
+    const rim = rings.forepart!, by = rim.stretches[0]!.by;
+    rings.forepart = { ...rim, stretches: [
+      { by, segments: h.mapPath(before, flipPoint).segments },
+      { by: 0, dart: 'wedge', segments: [line(flipPoint(tip)), line(flipPoint(after.start))] },
+      { by, segments: h.mapPath(after, flipPoint).segments },
+      ...rim.stretches.slice(1),
+    ] };
+  }
+  for (const dart of cut.waistDarts) {
+    if (sewn) dart.tipUp = h.crossing(sewn('forepart', 8, 11), dart.tipUp, dart.tipDown);
+    const { piece } = dart;
+    const hem = piece === 'back' ? locate(bh) : 0;
+    rings[piece] = h.forepartWithDartList(rings[piece]!, [dart], vertex(paths[piece]!, hem), hem);
+  }
+  const fastened = id === 37 ? buttons.length : 2;
+  const base = garmentSewingPlan({ ...rings, ...fitted?.rings }, {
     seams,
     mirrors: [
       { join: 'centreBackSeam', edge: span('back', reverse(edge(back, locate(vent)))) },
       { join: 'centreBackSeam', edge: span('collar', edge(paths.collar!, count, count - (id === 33 || peaked ? 1 : 2))) },
     ],
-    ties: db ? [] : [{ piece: 'forepart', at: buttons.slice(0, 2) }],
+    ties: db ? [] : [{ piece: 'forepart', at: buttons.slice(0, fastened) }],
   });
-  const opened = openVent({ ...base, mirrorGrid: true }, 'centre', 0, 1.5, { back: cb, front: cb });
+  const joined = sewn ? h.joinDartToScye(base, cut.waistDarts[0]!.tipUp) : base;
+  const foot = sewn ? sewn('back', 9, 10).start : cb;
+  const opened = openVent({ ...joined, mirrorGrid: true }, 'centre', 0, 1.5, { back: foot, front: foot });
   const tie = (a: Point, b: Point) =>
     [
       { x: a.x, y: -a.y },
@@ -249,13 +321,21 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     : opened;
   const buttonMarks = db
     ? [...buttons, ...eyes.map((q, i) => id === 33 && i === 0 ? { ...buttons[0]!, mirrored: true } : { ...q, buttonhole: true })]
-    : h.singleBreasted(buttons, 2);
+    : h.singleBreasted(buttons, fastened);
   const crease = [cut.frontBreak, rollEnd] as const;
   return {
-    plan: peaked ? { ...plan, peakedLapel: true, collarOverShoulders: true } : plan,
+    plan: peaked ? { ...plan, peakedLapel: true, collarOverShoulders: true }
+      : id === 37 ? { ...plan, collarOverShoulders: true } : plan,
     ...(fitted && { sleeveMatch: fitted.sleeveMatch }),
     waist,
     buttonMarks,
+    ...(cut.hipPocket.length > 0 && { pockets: {
+      style: cut.patchFlap ? 'patch' as const : cut.breast ? 'flap' as const : 'welts' as const,
+      hip: cut.hipPocket,
+      ...(cut.patchFlap && { patchFlap: cut.patchFlap }),
+      ...(cut.breast && { breast: cut.breast }),
+      ...(cut.belt && cut.buckle && { belt: cut.belt, buckle: cut.buckle }),
+    } }),
     ...(cut.lapel && { facing: { piece: 'forepart', point: cut.lapel, chest } }),
     canvas: h.mtocCanvas(plan, waist, chest, raglan ? undefined : crease),
     folds: { ...roll, ...(!raglan && h.pressed('forepart', crease)) },
@@ -281,7 +361,8 @@ export function cpgOvercoatPlans(h: SewingHelpers): Record<string, DrapeEntry> {
       frontButtonDiameter: OVERCOAT_BUTTON_DIAMETER,
       family: 'torso',
       figures: [],
-      form: () => (id === 44 ? 'corpulent' : 'plain'),
+      form: () => (id === 44 ? 'corpulentMorning' : 'plain'),
+      ...(id === 44 && { landmarks: () => draftLandmarks('corpulentMorning') }),
       build: () => sew(h, id, arm),
       drafted: () =>
         'CPG 17th · example measures · overcoat ' +
@@ -290,7 +371,7 @@ export function cpgOvercoatPlans(h: SewingHelpers): Record<string, DrapeEntry> {
         arm +
         (arm === 34 ? ' · set-in sleeve walked on the coat scye, finished wrist' : ' · temporary basting on cut edges') +
         ' · estimated pitch and collar from Diagram 58' +
-        (id === 42 ? ' · separate belt omitted' : ''),
+        (id === 42 ? ' · surface belt with estimated buckle' : ''),
     };
   }
   for (const [id, arm] of matches) {

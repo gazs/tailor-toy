@@ -135,7 +135,7 @@ it('places Diagram 33 steps, lower vent, waist suppression and fastening rows', 
 
 it.each([32, 33, 35, 37, 40, 42, 43, 44] as const)('draws 40-ligne front buttons on Diagram %i', id => {
   const buttons = body(id, example(id)).d.annotations().filter(a => a.kind === 'button');
-  expect(buttons.map(b => b.diameter)).toEqual([1, 1, 1]);
+  expect(buttons.map(b => b.diameter)).toEqual(id === 37 ? [1, 1, 1, 1, 1] : [1, 1, 1]);
 });
 
 it.each([32, 33, 42, 43, 44] as const)('rounds Diagram %i through the Diagram 34 pitch and lowered scye', id => {
@@ -160,4 +160,39 @@ it.each([32, 33, 42, 43, 44] as const)('rounds Diagram %i through the Diagram 34
     expect(actualFront.x - actualBack.x).toBeCloseTo(0.5);
     expect(fore.segments[index + 3]!.to).toEqual(d.outline('back').segments[4]!.to);
   }
+});
+
+it('raises the ulster neck a quarter chest plus half an inch and extends the Guards shoulder from 25', () => {
+  const m = example(42);
+  const ulster = body(42, m).d.points;
+  const guards = body(43, example(43)).d.points;
+  const u = (id: string) => ulster.find(q => q.id === id)!.at;
+  const g = (id: string) => guards.find(q => q.id === id)!.at;
+  expect(u('18')).toEqual({ x: u('17').x, y: u('17').y + m.chest / 4 + 0.5 });
+  expect(g('27')).toEqual({ x: g('25').x + 0.75, y: g('25').y });
+});
+
+it('advances 10 towards the forearm and carries the split through the elbow and cuff on Diagram 36', () => {
+  const d = sleeve(36, sleeveExample(36));
+  const pt = (id: string | number) => d.points.find(q => q.id === String(id))!.at;
+  expect(pt(10)).toEqual({ x: pt(9).x + 1, y: pt(9).y });
+  expect(pt(11)).toEqual({ x: pt(10).x, y: pt(10).y + 1.5 });
+  for (const [a, b, c] of [[3, 12, 11], [13, 15, 14], [11, 17, 16], [15, 'A', 19], [17, 'B', 18]] as const) {
+    expect(pt(b).x).toBeCloseTo((pt(a).x + pt(c).x) / 2, 8);
+    expect(pt(b).y).toBeCloseTo((pt(a).y + pt(c).y) / 2, 8);
+  }
+  expect(dist(pt(17), pt(18))).toBeCloseTo(7.5, 8);
+});
+
+it('reflects 13 along the pivot cuff and shapes the edge through 18 and 19 on Diagram 41', () => {
+  const d = sleeve(41, sleeveExample(41));
+  const pt = (id: number) => d.points.find(q => q.id === String(id))!.at;
+  expect(pt(13)).toEqual({ x: pt(10).x + 0.75, y: pt(10).y });
+  expect(pt(16)).toEqual({ x: pt(11).x + 3.25, y: pt(10).y });
+  expect(pt(17)).toEqual({ x: pt(12).x - 4.75, y: pt(10).y });
+  expect(pt(18)).toEqual({ x: pt(12).x, y: pt(12).y - 0.5 });
+  expect(pt(19)).toEqual({ x: pt(11).x, y: pt(11).y + 0.5 });
+  const edge = d.outline('pivot sleeve').segments.map(s => s.to);
+  const start = edge.indexOf(pt(17));
+  expect(edge.slice(start, start + 6)).toEqual([17, 18, 10, 13, 19, 16].map(pt));
 });

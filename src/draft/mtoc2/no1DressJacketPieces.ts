@@ -4,7 +4,7 @@
  *
  * - **The back is cut on the fold.** *"0–1–2–3–4–5 is the centre back, laid on the crease
  *   edge of the material"*: no seam and no allowance there.
- * - **Every other edge carries ¼in**, Vol. I's rule for the house's coats (Ch X, p. 94),
+ * - **Joining seams carry ¼in** except at the net neck and hem, Vol. I's rule for the house's coats (Ch X, p. 94),
  *   and the two steps at 17 say the same: a step is the seam's allowance standing proud of
  *   the armhole, and this page makes two. The steps themselves are net.
  * - **The pieces overlap on the paper below the waist**: the side body's 29 stands an inch
@@ -43,13 +43,13 @@ export const draftNo1DressPieces: (m?: UniformJacketMeasures, t?: SeamTuning) =>
 function draftEach(m: UniformJacketMeasures = NO1_DRESS_EXAMPLE_MEASURES, t?: SeamTuning): DraftedNo1DressPieces {
   const p = draftNo1DressJacket(m, t).points;
   const edges = no1DressEdges(p, t);
-  const back = ring(p, edges, '0', [['back neck', A], ['back shoulder', A], ['back scye', A], ['back patrol seam', A], ['back hem', A], ['centre back fold', 0]]);
+  const back = ring(p, edges, '0', [['back neck', 0], ['back shoulder', A], ['back scye', A], ['back patrol seam', A], ['back hem', 0], ['centre back fold', 0]]);
   const sidebody = ring(p, edges, 'X', [
     ['sidebody scye', A],
     ['sidebody step', 0],
     ['sidebody side seam', A],
     ['sidebody vent', A],
-    ['sidebody hem', A],
+    ['sidebody hem', 0],
     ['sidebody patrol seam', A],
   ]);
   const forepart = ring(p, edges, '23', [
@@ -58,10 +58,10 @@ function draftEach(m: UniformJacketMeasures = NO1_DRESS_EXAMPLE_MEASURES, t?: Se
     ['forepart step', 0],
     ['forepart side seam', A],
     ['forepart vent', A],
-    ['forepart hem', A],
+    ['forepart hem', 0],
     ['front edge', FINISHED_EDGE],
-    ['neck line', A],
-    ['front neck', A],
+    ['neck line', 0],
+    ['front neck', 0],
   ]);
   return {
     pieces: [

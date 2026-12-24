@@ -12,6 +12,7 @@
  * saves, what the hand does. This is the ground, not the tool.
  */
 
+import { enablePatternSearch } from '../ui/patternSearch';
 import { applyToPath } from '../geom/mat';
 import { ring } from '../geom/path';
 import type { Point } from '../geom/types';
@@ -145,6 +146,7 @@ export function stageRuns(
  */
 export function draftPicker(current: string, onPick: (m: DraftModule<unknown>) => void): HTMLSelectElement {
   const pick = document.createElement('select');
+  enablePatternSearch(pick);
   pick.className = 'pp-add';
   const books = new Map<string, HTMLOptGroupElement>();
   for (const m of OPENABLE) {

@@ -1,0 +1,12 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/drape/cpgUniforms.test.ts (19 tests | 17 skipped) 3512ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 2151ms
+   ✓ folds the RAF back on the double above the waist and leaves the vent free below 1360ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 17 skipped (19)
+   Start at  20:31:19
+   Duration  16.03s (transform 8.08s, setup 0ms, collect 11.76s, tests 3.51s, environment 0ms, prepare 109ms)
+

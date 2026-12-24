@@ -1,3 +1,5 @@
+import { waistcoatAllowance } from './bodySeams';
+import { sewingLinesOf } from '../allowances';
 import { BREAST_WELT_HEIGHT } from '../pockets';
 import { along, onLineAtY, tapeMeetsLine, normalTo, rayMeetsLine } from '../bookGeometry';
 import { add, scale, dist, lerp, sub } from '../../geom/vec';
@@ -112,7 +114,7 @@ function dbMarkings(
   );
 }
 
-export function backlessDetails(centre: Point) {
+export function dressWaistcoatDetails(centre: Point) {
   return {
     welt: pocket(offset(centre, -3.125, 1), 4.75, 0.625),
     buttons: [1, 1 / 3, -1 / 3, -1].map((dy) => offset(centre, 0, dy)),
@@ -163,7 +165,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
   const wy = back(
     2,
     xy(0, -m.naturalWaist - seam),
-    '2 from O equals waistlength plus a seam.',
+    dress ? '2 from O equals waist length plus a seam.' : '2 from O equals waistlength plus a seam.',
     'Allow a quarter inch.',
   ).y;
   const cb = back(3, xy(1, wy), '3 from 2 equals 1in.', 'Right for back suppression.');
@@ -175,7 +177,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
       ? '5 from O equals one-sixth of scale plus 1in.'
       : sb
         ? '5 from O equals one sixth scale plus ½in.'
-        : '5 from O equals one-sixth scale plus ½in.',
+        : dress ? '5 from O equals one-sixth of scale plus ½in.' : '5 from O equals one-sixth scale plus ½in.',
     db ? 'Use Diagram 9’s ½in addition. The printed 1in appears to be a misprint.' : 'Set the neck width.',
   );
   const high = back(6, offset(neck, 0, 1), '6 from 5 equals 1in.', 'Raise the back neck.');
@@ -211,7 +213,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
   const centre = front(
     dress ? 21 : 11,
     xy(ten.x, wy),
-    dress ? 'Square from 10 to 21.' : 'Square from 10 to 11.',
+    dress ? 'Square from 10 to 21.' : sb ? 'Square down from 10 to 11.' : 'Square from 10 to 11.',
     'Centre front at waist.',
   );
   const x = back(
@@ -419,7 +421,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
       : dress
         ? '29 from 12 equals the full length of waistcoat less width of back neck plus 1¼ins. for seams and making up.'
         : db
-          ? '23 from 11 equals 3ins. or to style required.'
+          ? '23 from 11 equals 3ins. for the front length or to style required.'
           : 'Measure the back neck and apply the full length and opening measurements from 17 to 24 plus 1¼ins. for seams and making-up allowances.',
     dress
       ? 'Swing the net length to 29, ¾in behind centre front. Square across to 28.'
@@ -556,7 +558,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
       const leg = offset(waistDart, dx);
       darts.push([cut, leg], [leg, apex]);
     }
-    const { welt: pockets, buttons } = backlessDetails(cf);
+    const { welt: pockets, buttons } = dressWaistcoatDetails(cf);
     const closures: [Point, Point][] = buttons.map((at) => [offset(at, -0.45), offset(at, 0.4)]);
     // The engraving suggests a pointed end and paired buckle bars at centre back.
     const strapMarks: [Point, Point][] = [
@@ -649,7 +651,7 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
       : dress
         ? 'Shape ¼in. out of the dart at front waist through pocket.'
         : db
-          ? 'Diagram 10, front waist cut.'
+          ? '29'
           : '34 from 31 equals 4ins. for the position of the waist cut.',
     db ? 'Front cut labelled 29 on the engraving. Estimated position.' : 'Waist cut position, height guessed.',
   );
@@ -753,8 +755,14 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
     const b = offset(a, -Math.sqrt(l * l - 0.75 ** 2), 0.75);
     marks.push([a, b], [b, offset(b, 0, height)], [a, offset(a, 0, height)], [offset(a, 0, height), offset(b, 0, height)]);
   }
-  welt(pocketEnd, 4.75);
-  if (!dress) welt(offset(ten, -2.5, -2.5), 4.25, BREAST_WELT_HEIGHT);
+  const dressFront = dress ? dressWaistcoatDetails(cf) : undefined;
+  if (dressFront) {
+    marks.push(...dressFront.welt);
+    for (const at of dressFront.buttons) marks.push([offset(at, -0.45), offset(at, 0.4)]);
+  } else {
+    welt(pocketEnd, 4.75);
+    welt(offset(ten, -2.5, -2.5), 4.25, BREAST_WELT_HEIGHT);
+  }
   const backPiece = piece(
     'back',
     o,
@@ -792,7 +800,10 @@ function waistcoat(n: Style, m: Measures, backless: boolean) {
     table,
     skeleton,
     pieces: [backPiece, fore],
-    annotations: [...skeleton, ...buildAnnotations<string>({}, { guides: [], labelled: [], markings: marks })],
+    annotations: [...skeleton, ...buildAnnotations<string>({}, {
+      guides: [], labelled: [], markings: marks,
+      ...(dressFront && { buttons: dressFront.buttons, buttonDiameter: 0.375 }),
+    })],
   };
 }
 function moduleFor(
@@ -854,7 +865,17 @@ function moduleFor(
     },
     points: (m) => build(m).table,
     skeleton: (m) => build(m).skeleton,
-    draft: build,
+    draft(m) {
+      const cut = build(m);
+      if (backless) return cut;
+      const rings = Object.fromEntries(cut.pieces.map(({ label, path }) => [label!, {
+        start: path.start,
+        stretches: path.segments.map((s, i) => ({
+          segments: [s], by: waistcoatAllowance(label!, i, path.segments.length),
+        })),
+      }]));
+      return { ...cut, sewingLines: sewingLinesOf(rings) };
+    },
   };
 }
 const dress = { chest: 40, waist: 37, naturalWaist: 17.5, length: 25.5 };

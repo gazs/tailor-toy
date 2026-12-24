@@ -3,7 +3,10 @@ const prefix = 'tailor-toy.drape.review.v1.';
 const reviewed = new Set<string>();
 const sessionOnly = new Set<string>();
 
-export function loadReviews(keys: readonly string[]) {
+let reviewsChanged: (() => void) | undefined;
+
+export function loadReviews(keys: readonly string[], onChange: () => void) {
+  reviewsChanged = onChange;
   for (const key of keys) {
     try {
       if (localStorage.getItem(prefix + key) === 'reviewed') reviewed.add(key);
@@ -13,16 +16,14 @@ export function loadReviews(keys: readonly string[]) {
   }
 }
 
-export function reviewName(key: string, name: string) {
-  return name + (reviewed.has(key) ? ' · Reviewed' : ' · Draft');
+export function isReviewed(key: string) {
+  return reviewed.has(key);
 }
 
-function refresh(key: string) {
-  for (const option of document.querySelectorAll<HTMLOptionElement>('#outfit option[data-fitting]')) {
-    if (option.value === key) option.text = reviewName(key, option.dataset.fitting!);
-  }
+function refresh(key?: string) {
+  reviewsChanged?.();
   for (const row of document.querySelectorAll<HTMLElement>('.fitting-review')) {
-    if (row.dataset.key === key) paint(row, key);
+    if (!key || row.dataset.key === key) paint(row, row.dataset.key!);
   }
 }
 
@@ -61,10 +62,8 @@ export function reviewControl(key: string) {
 
 window.addEventListener('storage', event => {
   if (event.key === null) {
-    for (const key of reviewed) {
-      reviewed.delete(key);
-      refresh(key);
-    }
+    reviewed.clear();
+    refresh();
     return;
   }
   if (!event.key.startsWith(prefix)) return;

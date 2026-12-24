@@ -54,6 +54,8 @@ export interface DrapeMesh {
   readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
   readonly fallBelowKnee?: number;
+  /** Additional clearance at the raised underside fork, in inches. */
+  readonly underForkEase?: number;
   /** Underlap corners as vertex ids, from the tack around to the hem. */
   readonly vents?: readonly { edge: number[]; underlap: number[] }[];
   /** Flat rest positions, x,y per vertex, inches, each panel in its own layout. */
@@ -376,7 +378,9 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const angle = direction(tack, flatPanels[ia]![a]!) - direction(origin, flatPanels[ib]![b]!);
     const cos = Math.cos(angle), sin = Math.sin(angle);
     const stitches: { point: Point; index: number; vertex: number }[] = [];
-    for (let index = start + 1; index <= top; index++) {
+    // A two-piece jacket walks the forepart from hem to tack.
+    const step = Math.sign(top - start);
+    for (let index = start + step; index !== top + step; index += step) {
       onSeam[ib]!.add(index);
       if (index !== top && (top - index) % 2 !== 0) continue;
       pinned[ib]!.add(index);
@@ -441,6 +445,13 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         if (dist(pts[a]!, pts[b]!) >= 1e-4) break;
         if (k > 0) bridge.add(first.from).add(second.to).add(a).add(b);
       }
+    }
+    // An integral revers may run either way from the last gorge stitch.
+    // Preserve the actual facing corner, including shallow turns.
+    if (plan.lapelPoint && isCoatFront(panel.label)) {
+      const { x, y } = plan.lapelPoint;
+      const tip = pts.findIndex(p => Math.hypot(p.x - (panel.label.endsWith(' mirrored') ? -x : x), p.y - y) < 1e-6);
+      if (tip >= 0) pinned[pi]!.add(tip);
     }
     const kept = new Set([...pinned[pi]!, ...bridge]);
     const held = (i: number): boolean => pinned[pi]!.has(i) || bridge.has(i);
@@ -638,8 +649,13 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         const { centre, width } = backSection(pleat, y);
         return { x: sign * (centre - fraction * width), y: -y };
       });
-      lines.push(run(ys, 0));
-      if (pleat.vent) {
+      if (!pleat.shortReturn) lines.push(run(ys, 0));
+      if (pleat.shortReturn) {
+        // Stop the two hinges inside the folded lower edge. The vent
+        // facing turns on a single hinge, clear of the sewn centre.
+        const rows = [...upper, ...levels(waist, pleat.shortReturn.end - 0.15)];
+        lines.push(run(rows, 0), run(rows, 0.5), run(levels(pleat.shortReturn.vent + 0.25, length), 0));
+      } else if (pleat.vent) {
         // Catch all three plies on the ⅝″ line down to the release.
         for (const y of [...neck, pleat.vent.release]) {
           const i = supports.length;
@@ -762,12 +778,14 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       // Close the upper lips from the nape to the release mark.
       for (let i = 0; i <= releaseRow; i++) vertices.push(foldStarts[0]! + i);
       lips.push({ label: panel.label, vertices });
-      if (topstitch.length) waistTacks.push({
-        join: 'centreFold', a: panel.label, b: panel.label,
-        pairs: topstitch.map(([a,b]) => [at+a, at+b] as const), lengthA: 0, lengthB: 0,
-      });
+      // Each through-stitch catches interior plies independently. A
+      // continuous seam here would also join one row to the next.
       waistTacks.push({ join: 'centreFold', a: panel.label, b: panel.label,
         pairs: [[foldStarts.at(-1)! + smallRow, at + supports.length - 1]], lengthA: 0, lengthB: 0 });
+      for (const [a,b] of topstitch) waistTacks.push({
+        join: 'centreFold', a: panel.label, b: panel.label,
+        pairs: [[at+a, at+b]], lengthA: 0, lengthB: 0,
+      });
     }
   });
 
@@ -781,10 +799,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   });
   seams.push(...waistTacks);
   const [leftLip, rightLip] = lips;
-  if (leftLip && rightLip) seams.push({
+  if (leftLip && rightLip) leftLip.vertices.forEach((v, i) => seams.push({
     join: 'centreFold', a: leftLip.label, b: rightLip.label,
-    pairs: leftLip.vertices.map((v, i) => [v, rightLip.vertices[i]!] as const), lengthA: 0, lengthB: 0,
-  });
+    pairs: [[v, rightLip.vertices[i]!]], lengthA: 0, lengthB: 0,
+  }));
   for (const { ia, ib, stitches, hook } of ventHeads) {
     const pairs = stitches.map(({ vertex, index }) => [vertex, vertexOf[ib]!.get(index)!] as const);
     const length = dist(stitches[0]!.point, stitches.at(-1)!.point);
@@ -828,6 +846,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       }),
     }),
     ...(plan.fallBelowKnee && { fallBelowKnee: plan.fallBelowKnee }),
+    ...(plan.underForkEase && { underForkEase: plan.underForkEase }),
     rest: Float64Array.from(rest),
     faces: Uint32Array.from(faces),
     panelOf: Uint16Array.from(panelOf),
@@ -895,11 +914,17 @@ function clipInside(line: readonly Point[], poly: readonly Point[], h: number): 
   return out;
 }
 
-/** Remove the collar, sleeves or both before dressing. Preserve
- * the sewn neckline and armholes on both halves. Only for the unvented lounge fitting sample. */
-export function loungeFittingStage(mesh: DrapeMesh, stage: 'without-collar' | 'without-sleeves' | 'bodice'): DrapeMesh {
-  const omit = stage === 'without-collar' ? [] : ['topsleeve', 'undersleeve'];
-  if (stage !== 'without-sleeves') omit.push('collar');
+const collarPanels = ['collar', 'collar stand', 'upper collar'];
+const sleevePanels = ['sleeve', 'topsleeve', 'undersleeve', 'cuff'];
+
+export function fittingParts(panels: readonly string[]) {
+  const names = new Set(panels.map(unmirrored));
+  return { collar: collarPanels.some(p => names.has(p)), sleeves: sleevePanels.some(p => names.has(p)) };
+}
+
+/** Remove whole pieces before dressing, preserving the sampled neckline and armholes. */
+export function fittingStage(mesh: DrapeMesh, stage: 'without-collar' | 'without-sleeves' | 'bodice'): DrapeMesh {
+  const omit = stage === 'without-collar' ? collarPanels : stage === 'without-sleeves' ? sleevePanels : [...collarPanels, ...sleevePanels];
   const keep = (label: string) => !omit.includes(unmirrored(label));
   const cut = cropMesh(mesh, Infinity, omit);
   const panels = mesh.panels.filter(keep);
@@ -948,25 +973,28 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
   const seams: MeshSeam[] = [];
   for (const s of mesh.seams) {
     const kept = s.pairs.filter(([a, b]) => used[a] && used[b]);
+    if (kept.length && kept.length === s.pairs.length) {
+      seams.push({ ...s, pairs: kept.map(([a, b]) => [index[a]!, index[b]!] as const) });
+      continue;
+    }
     if (kept.length < (s.join === 'fastening' || s.join === 'centreFold' ? 1 : 2)) continue;
     const pairs = kept.map(([a, b]) => [index[a]!, index[b]!] as const);
     seams.push(s.join === 'fastening' ? { ...s, pairs } : { ...s, pairs, lengthA: length(kept.map(([a]) => a)), lengthB: length(kept.map(([, b]) => b)) });
   }
   return {
+    ...mesh,
     rest: Float64Array.from(rest),
     faces: Uint32Array.from(faces, (v) => index[v]!),
     panelOf: Uint16Array.from(panelOf),
-    panels: mesh.panels,
-    ...(mesh.backPleat && { backPleat: mesh.backPleat }),
+    ...(mesh.vents && { vents: mesh.vents.map(({ edge, underlap }) => ({
+      edge: edge.filter(v => used[v]).map(v => index[v]!),
+      underlap: underlap.filter(v => used[v]).map(v => index[v]!),
+    })).filter(v => v.edge.length && v.underlap.length) }),
     seams,
     braces: mesh.braces.filter((v) => used[v]).map((v) => index[v]!),
     creaseEdges: mesh.creaseEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
     foldEdges: mesh.foldEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
     foldSides: mesh.foldSides.filter((_, i) => mesh.foldEdges[i]!.every((v) => used[v])),
-    ...(mesh.openFrontX !== undefined && { openFrontX: mesh.openFrontX }),
-    folds: mesh.folds,
-    pleats: mesh.pleats,
-    missing: mesh.missing,
   };
 }
 

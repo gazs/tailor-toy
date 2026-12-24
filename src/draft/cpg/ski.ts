@@ -32,7 +32,7 @@ function ski(m: typeof example) {
   const knee = '10 and 11 are each one-fourth of the knee width.';
   const ko = a(10, x + m.knee / 4, k, knee, 'Right of 7.'),
     ki = a(11, x - m.knee / 4, k, knee, 'Left of 7.');
-  const fly = a(12, 0, s / 6, '12 from O equals one-sixth of scale.', 'Up.');
+  const fly = a(12, 0, s / 6, '12 from O equals one-sixth of scale, 13 from 12 equals O to 3.', 'Up.');
   const hip = a(13, side.x, s / 6, '13 from 12 equals O to 3.', 'Above 3.');
   const fork = a(14, -s / 6, 0, '14 from O equals one-sixth of scale.', 'Left.');
   const f = s / 6 + 0.5;

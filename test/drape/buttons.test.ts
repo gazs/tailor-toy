@@ -9,6 +9,9 @@ import { outseamDistance } from '../../src/drape/onTheCloth';
 
 it.each([
   ['mtoc-db-dinner-jacket', 4],
+  ['cpg-corpulent-dress-coat', 6],
+  ['cpg-corpulent-morning-coat', 1],
+  ['cpg-hunt-frock-coat', 2],
   ['mtoc-shawl-dinner-jacket', 4],
   ['mtoc-dinner-jacket', 1],
   ['mtoc-reefer-jacket', 6],
@@ -268,7 +271,7 @@ it('leaves the show buttons and internal tie alone when opening one overcoat but
 
 it.each([
   'mtoc-reefer-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket', 'tc-db-reefer-jacket',
-  'cpg-db-jacket', 'cpg-db-tuxedo', 'cpg-db-roll-collar-tuxedo', 'cpg-naval-reefer-jacket',
+  'cpg-db-jacket', 'cpg-db-tuxedo', 'cpg-db-roll-collar-tuxedo',
 ])('operates the hidden inside button with the working button on %s', key => {
   const g = drapeGarment(key);
   const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
@@ -283,4 +286,40 @@ it.each([
   expect(open.toggle(id)).toBe('11');
   expect(layout('10').ties).toEqual(initial.ties);
   expect(layout('01').ties).toHaveLength(0);
+});
+
+it('operates four rows on cpg-naval-reefer-jacket with the inside button linked to the waist row', () => {
+  const g = drapeGarment('cpg-naval-reefer-jacket');
+  expect(defaultButtons(g.key, 'navy')).toBe('brass');
+  const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+  const layout = (state?: string) => frontButtons(g, mesh, state, false)!;
+  const initial = layout();
+  expect(initial.count).toBe(8);
+  expect(initial.ties).toHaveLength(5);
+  const eyes = g.buttonMarks!.filter(q => q.buttonhole);
+  expect(eyes.map(q => initial.holeAt(q.x, q.y))).toEqual([0, 1, 2, 3]);
+  expect(initial.toggle(0)).toBe('01111');
+  expect(layout(initial.toggle(2)).ties).toHaveLength(3);
+  expect(layout('11011').toggle(2)).toBe('11111');
+});
+
+it('keeps both Army show rows clear of the turned edges and raised on both fronts', () => {
+  const g = drapeGarment('cpg-army-greatcoat');
+  const m = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+  const layout = frontButtons(g, m)!;
+  const flat = new Float32Array(m.panelOf.length * 3);
+  m.panelOf.forEach((id, v) => flat.set([m.rest[2*v]!, m.rest[2*v+1]!, m.panels[id] === 'forepart mirrored' ? -1 : 0], 3*v));
+  const { positions } = layout.surface(flat);
+  const [eye, mate] = g.plan.ties[0]!.at[0]!;
+  for (const hole of g.buttonMarks!.filter(q => q.holeOnly)) {
+    const pair = g.buttonMarks!.filter(q => !q.buttonhole && q.y === hole.y);
+    expect(pair.map(q => q.mirrored)).toEqual([false, true]);
+    for (const q of pair) {
+      expect(eye.x - mate.x - hole.x - q.x).toBeGreaterThan(0.75);
+      const x = q.mirrored ? -q.x : q.x;
+      const z = q.mirrored ? -1 : 0;
+      expect(positions.some((v, i) => i % 3 === 0 && Math.hypot(v - x, positions[i+1]! - q.y) < 0.1
+        && positions[i+2]! > z + 0.1)).toBe(true);
+    }
+  }
 });

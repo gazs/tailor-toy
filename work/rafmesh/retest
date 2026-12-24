@@ -1,0 +1,25 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/drape/cpgUniforms.test.ts (19 tests) 12544ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-tail-coat 495ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-frock-coat 611ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-clerical-frock-coat 315ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-mess-jacket 510ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-patrol-jacket 407ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-reefer-jacket 1463ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-greatcoat 1066ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-no1-jacket 387ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-greatcoat 1602ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-service-jacket 840ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 1118ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-naval-greatcoat 763ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-raf-greatcoat 659ms
+   ✓ keeps the naval pleat cloth in the mesh and tacks the small pleat only at the waist 780ms
+   ✓ folds the RAF back on the double above the waist and leaves the vent free below 1358ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  20:35:32
+   Duration  23.49s (transform 6.91s, setup 0ms, collect 9.91s, tests 12.54s, environment 0ms, prepare 77ms)
+

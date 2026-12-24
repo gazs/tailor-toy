@@ -1,14 +1,15 @@
 import type { SewingHelpers } from './garments';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
 import { flipPoint } from '../draft/pieces';
-import { setInRing, type measureSetIn } from '../draft/cpg/overcoats/setIn';
+import { setInRing } from '../draft/cpg/overcoats/setIn';
 import type { Drawing } from '../draft/cpg/overcoats/drawing';
 import { insetStretches } from '../geom/offset';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { reverseRun } from '../geom/path';
 import type { Path } from '../geom/types';
 
-export function setInSleeves(h: SewingHelpers, coat: Drawing, fit: ReturnType<typeof measureSetIn>,
+export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline'>,
+  fit: Record<'upperFront' | 'lowerFront' | 'upperBack' | 'lowerBack', Path>,
   seams: GarmentJoins['seams'][number][]) {
   const rings: Record<string, ReturnType<typeof setInRing>> = {};
   const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 });
@@ -54,7 +55,8 @@ export function setInSleeves(h: SewingHelpers, coat: Drawing, fit: ReturnType<ty
         const sewn = insetStretches(rim.start, parts.split.stretches);
         const run = cap(sewn);
         const firstRun = { start: run.start, segments: sewn.stretches.slice(5, 5 + parts.a.segments.length).flatMap(s => s.segments) };
-        const correction = fraction * edgeLength(run) - edgeLength(firstRun);
+        // Share any residual length equally, including on a short back scye.
+        const correction = (edgeLength(run) + edgeLength(first.run) - edgeLength(second.run)) / 2 - edgeLength(firstRun);
         if (Math.abs(correction) < 0.001) break;
         length += correction;
         parts = splitAt(length);

@@ -248,6 +248,19 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChe
         const [side, skirt] = seam.pairs[0]!;
         const panel = m.panelOf[skirt]!;
         off[1][panel] = off[1][panel]! + height(side) - height(skirt);
+        // A folded tail has two different skirt vertices at the same
+        // back height. Carry the bar across the entire horizontal tack,
+        // including the lip turned under the skirt.
+        const tack = m.seams.find(s => s.join === 'centreFold' && s.b === seam.b && unmirrored(s.a) === 'back');
+        if (tack) {
+          const pins = new Map<number, number>();
+          for (const s of m.seams) {
+            if (s.join !== 'centreFold' || s.b !== seam.b) continue;
+            for (const pair of s.pairs) for (const v of pair)
+              if (m.panelOf[v] === panel) pins.set(v, height(side) - height(v));
+          }
+          shifts.set(panel, pocketEase(m, pins));
+        }
       }
     }
     if (piece === 'undersleeve') turnSleeves();
@@ -375,6 +388,9 @@ export function insideOut(m: DrapeMesh, P: Float32Array, form: Form): Uint8Array
   // neighbours on both sides are an edge of the cloth.
   const links: { a: number; b: number; same: number }[] = [];
   for (const s of m.seams) {
+    // Buttons join overlapping faces. Adjacent button sites can share a
+    // triangle edge, but its direction says nothing about the cloth side.
+    if (s.join === 'fastening') continue;
     const [a, b] = [m.panelOf[s.pairs[0]![0]]!, m.panelOf[s.pairs[0]![1]]!];
     if (a === b) continue;
     let vote = 0;

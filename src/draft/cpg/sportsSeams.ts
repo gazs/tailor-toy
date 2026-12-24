@@ -4,7 +4,7 @@ import type { Path, Point } from '../../geom/types';
 import { dist, add, scale } from '../../geom/vec';
 import { normalTo } from '../bookGeometry';
 import { sewingLinesOf } from '../allowances';
-import { FLIP, mirrorJoinSides, mirrorCrossingEdges } from '../pieces';
+import { FLIP, flipPoint, mirrorJoinSides, mirrorCrossingEdges } from '../pieces';
 import { joinSides, joinSideAtTangent, type JoinEdges } from '../joins';
 import { sewnTransform } from '../seatSeam';
 import { trouserJoins } from '../trouserModule';
@@ -63,12 +63,26 @@ function geometry<M>(n: Diagram, mod: DraftModule<M>, m: M) {
     seat = reverseRun(under.rise);
   return { output, points, inseam, side, fly, seat, top, under };
 }
-function legRings(pieces: ReturnType<DraftModule<unknown>['draft']>['pieces']) {
+function legRings(pieces: ReturnType<DraftModule<unknown>['draft']>['pieces'], jodhpurs?: P) {
+  // Diagram 6 has seams included on the long edges. The cutter adds
+  // the two gore allowances separately, so sew 43–44 and 44–47 as drawn.
+  function stretches(path: Path, label?: string) {
+    const edges = path.segments.map((segment) => ({ segments: [segment], by: 0.25 }));
+    if (!jodhpurs || (label !== 'underside' && label !== 'underside calf')) return edges;
+    const index = (id: number) => {
+      const at = flipPoint(jodhpurs[id]!);
+      if (dist(path.start, at) < 1e-7) return 0;
+      const i = path.segments.findIndex((s) => dist(s.to, at) < 1e-7);
+      if (i < 0) throw Error('Missing knee gore point ' + id);
+      return i + 1;
+    };
+    const first = index(label === 'underside' ? 43 : 44);
+    const end = index(label === 'underside' ? 44 : 47);
+    for (let i = first; i < end; i++) edges[i]!.by = 0;
+    return edges;
+  }
   return Object.fromEntries(
-    pieces.map(({ path, label }) => [
-      label,
-      { start: path.start, stretches: path.segments.map((segment) => ({ segments: [segment], by: 0.25 })) },
-    ]),
+    pieces.map(({ path, label }) => [label, { start: path.start, stretches: stretches(path, label) }]),
   );
 }
 export function withJoins<M>(n: Diagram, mod: DraftModule<M>): DraftModule<M> {
@@ -76,7 +90,8 @@ export function withJoins<M>(n: Diagram, mod: DraftModule<M>): DraftModule<M> {
     ...mod,
     draft(m, t) {
       const out = mod.draft(m, t);
-      return { ...out, sewingLines: sewingLinesOf(legRings(out.pieces)) };
+      const points = n === 6 ? Object.fromEntries(mod.points(m).map((row) => [row.id, row.at])) : undefined;
+      return { ...out, sewingLines: sewingLinesOf(legRings(out.pieces, points)) };
     },
     joins(m) {
       const { inseam, side, fly, seat, top, under } = geometry(n, mod, m);
@@ -127,7 +142,7 @@ export function sportsEntry<M extends object>(n: Diagram, mod: DraftModule<M>): 
       }
       const g = geometry(n, mod, measures);
       built.set(g.points, g);
-      const rings = legRings(g.output.pieces);
+      const rings = legRings(g.output.pieces, n === 6 ? g.points : undefined);
       return { ...g.output, points: g.points, seams: {}, rings };
     },
     joins: {

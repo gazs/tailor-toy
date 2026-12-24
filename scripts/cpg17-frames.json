@@ -238,44 +238,44 @@
     "folder": "diagram-28-jacket",
     "frame": {
       "plate": "diagram-28.jpg",
-      "sx": 20.2057,
-      "sy": -21.3018,
+      "sx": 20.3721,
+      "sy": -19.9412,
       "bx": 158,
       "by": 114,
-      "from": "Pocket CPG 17th p.67, measured on a 402 x 625 proof. O at (79,57), chest line to the centre front at x=300 (estimated 21.875in from baseline), bottom row y=507 (42.25in). Approximate, ignores lean and local distortion."
+      "from": "Pocket CPG 17th p.67. Body grid on the 804 × 1250 plate. A–14 is 438px for 21½in and O–2 is 339px for 17in. O–1 is 176px for 9in. The tail is engraved longer relative to the body (O–4 is 901px for 42¼in), so the hem will not register."
     }
   },
   "29": {
     "folder": "diagram-29-jacket",
     "frame": {
       "plate": "diagram-29.jpg",
-      "sx": 19.5183,
-      "sy": -20.4024,
+      "sx": 19.82979,
+      "sy": -20.92754,
       "bx": 148,
-      "by": 124,
-      "from": "Pocket CPG 17th p.69, measured on a 402 x 625 proof. O at (74,62), chest line to the centre front at x=307 (estimated 23.875in from baseline), bottom row y=493 (42.25in). Approximate, ignores lean and local distortion."
+      "by": 123,
+      "from": "Pocket CPG 17th p.69, O at (148,123). A–14 spans 466px for 23.5in and O–2 spans 361px for 17.25in. Register on the body grid. The engraving shortens the skirt."
     }
   },
   "30": {
     "folder": "diagram-30-jacket",
     "frame": {
       "plate": "diagram-30.jpg",
-      "sx": 21.6831,
-      "sy": -21.2364,
-      "bx": 142,
+      "sx": 21.9556,
+      "sy": -22.5507,
+      "bx": 141,
       "by": 112,
-      "from": "Pocket CPG 17th p.71, measured on a 402 x 625 proof. O at (71,56), chest line to the centre front at x=319 (estimated 22.875in from baseline), bottom row y=494 (41.25in). Approximate, ignores lean and local distortion."
+      "from": "Pocket CPG 17th p.71, 804 × 1250 plate. A–14 is 494px for 22½in, O–2 is 389px for 17¼in. O–1 is 210px for 9⅓in. The body grid and tail differ in scale (O–6 is 907px for 41¼in)."
     }
   },
   "31": {
     "folder": "diagram-31-jacket",
     "frame": {
       "plate": "diagram-31.jpg",
-      "sx": 19.1832,
-      "sy": -20.4606,
-      "bx": 146,
-      "by": 130,
-      "from": "Pocket CPG 17th p.73, measured on a 402 x 625 proof. O at (73,65), chest line to the centre front at x=302 (estimated 23.875in from baseline), bottom row y=487 (41.25in). Approximate, ignores lean and local distortion."
+      "sx": 19.78723,
+      "sy": -20.62857,
+      "bx": 145,
+      "by": 131,
+      "from": "Pocket CPG 17th p.73, O at (145,131). A–14 spans 465px for 23.5in and O–2 spans 361px for 17.5in. Register on the body grid. The engraving shortens the skirt."
     }
   },
   "32": {
@@ -422,11 +422,11 @@
     "folder": "diagram-46-hunt-frock-coat",
     "frame": {
       "plate": "diagram-46.jpg",
-      "sx": 21.701149425287355,
-      "sy": -20.026143790849673,
-      "bx": 136.0,
-      "by": 114.0,
-      "from": "Page 103, O to centre front on the breast line (21.75in including back offset), O to back bottom (38.25in). Independent axis scales from construction lines, approximate on this engraving."
+      "sx": 21.5814,
+      "sy": -21.70588,
+      "bx": 137,
+      "by": 115,
+      "from": "Pocket CPG 17th p.103, O at (137,115). A–14 spans 464px for 21.5in and O–2 spans 369px for 17in. Register on the body grid. The engraving shortens the skirt."
     }
   },
   "47": {

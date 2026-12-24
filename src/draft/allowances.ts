@@ -54,15 +54,12 @@ import { SEAM_ALLOWANCE } from './measures';
  * here: this table is what is *known* about trousers in general.
  */
 /**
- * A coat's **finished edges** carry nothing: they are turned or faced, not sewn to
- * another piece. The tailor: *"front edge should be net"* — the front edge below the
- * break, the lapel's edge above it and the lapel's top out to the notch; not the gorge,
- * which the collar is sewn to.
- *
- * The **hem** is decided by each draft's own length, per the tailor: *"if it says full
- * length plus seam, then there is a seam in there (and you know there isn't a seam at
- * neck)"*. A book that adds a seam to the full length has a seam at the hem, which keeps
- * its ¼in; one that takes the length bare drafts the hem net.
+ * The tailor specifies net front and back neck curves and net hems.
+ * Preserve the drafted length, including any construction additions.
+ * A collar can be sewn to a net neckline. A waist seam joining a skirt
+ * is a joining seam, distinct from the free lower edge. The front edge,
+ * lapel edge and lapel top are also net. Explicit trouser turn-ups are
+ * recorded separately below.
  */
 export const FINISHED_EDGE = 0;
 

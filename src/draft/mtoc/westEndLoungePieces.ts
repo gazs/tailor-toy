@@ -77,8 +77,7 @@ import { frontEdgeFromPlate } from './westEndLoungeFromPlate';
  * Every seam carries ¼in — Ch X's blanket rule, p. 94, which governs these pages too: they
  * carry no allowance sentence of their own, and this is the same book.
  *
- * The finished edges — the front edge and the lapel above it, and the hem where the
- * book takes the full length bare — are net: `allowances.ts#FINISHED_EDGE`.
+ * The finished edges — the front edge and the lapel above it, neck curves and hem — are net: `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
 
@@ -186,7 +185,7 @@ export function backOutline(p: WestEndPoints, edges: Record<string, Path>): Allo
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // The step is NET, as Diagram 15's is: it is not a seam, it is the ¼in the side
@@ -227,7 +226,7 @@ function forepartOutline(p: WestEndPoints, edges: Record<string, Path>): Allowed
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel top']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

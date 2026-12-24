@@ -1,0 +1,21 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/drape/cpgUniforms.test.ts (18 tests) 7930ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-tail-coat 509ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-frock-coat 416ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-mess-jacket 406ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-reefer-jacket 357ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-greatcoat 861ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-greatcoat 880ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-service-jacket 451ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 739ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-naval-greatcoat 664ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-raf-greatcoat 1000ms
+   ✓ keeps the naval pleat cloth in the mesh and tacks the small pleat only at the waist 817ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  20:24:27
+   Duration  13.51s (transform 3.72s, setup 0ms, collect 5.16s, tests 7.93s, environment 0ms, prepare 66ms)
+

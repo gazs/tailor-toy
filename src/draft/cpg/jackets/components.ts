@@ -8,6 +8,7 @@ import { at, down, up, left, right, rayMeetsLine } from '../../bookGeometry';
 import { buildAnnotations } from '../../annotations';
 import { sewingStretches } from '../../allowances';
 import { flipOutline, flipRing } from '../../pieces';
+import { frontButtons } from '../../cpg18/sbJacket';
 import { draftSbJacketPieces } from '../../cpg18/sbJacketPieces';
 import type { DraftModule, DraftedPoint } from '../../registry';
 import type { Measures } from './construction';
@@ -82,8 +83,8 @@ export function sleeveForScye(
   const seven = add(
     7,
     right(five, total / 12),
-    '7 from 5 equals one-twelfth of the scye circumference.',
-    'Extend the crown to the right.',
+    '7 from 5 equals one-twelth of the scye circumference.',
+    'Read “one-twelth” as one-twelfth. Extend the crown to the right.',
   );
   const eight = add(8, up(O, total / 12), '8 from O equals 5 to 7.', 'Same distance above O.');
   const nine = add(
@@ -232,7 +233,7 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
     at: q,
     part: 'forepart',
     book: ['A', 'B', 'C'].includes(id)
-      ? 'A simple method of providing a full chested effect in a jacket pattern is to take the forepart pattern, mark through a line from shoulder point at A to hem at B in a line with the front cut and then cut through the pattern, wedging open 1in. or more at B to C.'
+      ? 'A simple method of providing for a full chested effect in a jacket pattern is to take the forepart pattern, mark through a line from shoulder point at A to hem at B in a line with the front cut and then cut through the pattern, wedging open 1in. or more at B to C.'
       : 'Then add seams up to where the dart commences at 3 and cut out the dart, as 1—4—6 and 6—5—3—2.',
     reading:
       'Split from the neck point through the waist dart. Pivot the centre front at A and add a quarter inch each side below the dart.',
@@ -257,6 +258,8 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
         ['A', 'C'],
         ['B', 'C'],
       ],
+      markings: [[rotate(p['43']), rotate(p['44'])]],
+      buttons: frontButtons(p).map(rotate),
     }),
   };
 }

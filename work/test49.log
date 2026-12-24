@@ -1,0 +1,43 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/draft/cpgUniforms.test.ts (60 tests) 1698ms
+   ✓ Army Officer’s Greatcoat > closes and winds each piece without crossing it at the example and changed sizes 433ms
+ ✓ test/drape/cpgUniforms.test.ts (20 tests) 17139ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-tail-coat 648ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-frock-coat 494ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-clerical-frock-coat 462ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-mess-jacket 739ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-patrol-jacket 481ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-reefer-jacket 905ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-greatcoat 1251ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-no1-jacket 380ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-greatcoat 1145ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-service-jacket 624ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 3048ms
+   ✓ sets both Diagram 34 sleeves to the RAF pitch marks and walks the sewn underscye 449ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-naval-greatcoat 2421ms
+   ✓ carries the returns and buttoned belt on both back panels of cpg-raf-greatcoat 1273ms
+   ✓ keeps the naval pleat cloth in the mesh and tacks the small pleat only at the waist 1521ms
+   ✓ folds the RAF back on the double above the waist and leaves the vent free below 1015ms
+ ✓ test/drape/automaticCollar.test.ts (14 tests) 20742ms
+   ✓ mtoc-lounge-jacket finds both free edges and the shoulder marks from the sewing plan 1937ms
+   ✓ lab-lounge-jacket finds both free edges and the shoulder marks from the sewing plan 1330ms
+   ✓ cpg-sb-jacket finds both free edges and the shoulder marks from the sewing plan 1560ms
+   ✓ mtoc-shawl-dinner-jacket finds both free edges and the shoulder marks from the sewing plan 1409ms
+   ✓ muller-roll-collar-jacket-sleeved finds both free edges and the shoulder marks from the sewing plan 909ms
+   ✓ mtoc2-naval-cape finds both free edges and the shoulder marks from the sewing plan 2111ms
+   ✓ cpg-raglan-overcoat finds both free edges and the shoulder marks from the sewing plan 4402ms
+   ✓ muller-basic-shirt has no turned coat fall 522ms
+   ✓ cpg-patrol-jacket has no turned coat fall 966ms
+   ✓ mtoc2-no1-dress-jacket has no turned coat fall 1128ms
+   ✓ fits a lifted fall on the comparison mesh without changing the original or moving stitches 884ms
+   ✓ presses the overcoat fall without lifting the shoulder edge or pulling the gorge 2691ms
+   ✓ presses the mess fall through to the sewn revers without moving the coat or gorge 889ms
+ ✓ test/draft/sizeRange.test.ts (95 tests) 6ms
+
+ Test Files  4 passed (4)
+      Tests  189 passed (189)
+   Start at  20:47:23
+   Duration  34.60s (transform 8.70s, setup 0ms, collect 46.94s, tests 39.59s, environment 1ms, prepare 1.25s)
+

@@ -237,10 +237,8 @@ export function waistcoatJoinSet(
       // a closed book however the draft is laid out. 10 rather than 1 because 1 is on
       // the centre back line, and a landmark on the seam names no side of it.
       sides: (() => {
-        // The back neck crosses, and the centre back is NET — so the corner is 0 in from
-        // the seam and ¼in in from the neck. Both sides are the same side, so both get the
-        // same corner and the lap comes out as nothing, which is what a net seam laps by.
-        const withCorner = cornerOf({ ...spine.onto, body: p['10'] }, edge('back neck'), CENTRE_BACK_NET, A);
+        // Both lines meet at the nape without an inset.
+        const withCorner = cornerOf({ ...spine.onto, body: p['10'] }, edge('back neck'), CENTRE_BACK_NET, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       // Only ONE of the two crossings the source README's join table names is shown

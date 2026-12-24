@@ -1,3 +1,4 @@
+import { shoulderStrap } from './greatcoatBackDetails';
 import { greatcoatBelt, isRafGreatcoat } from '../draft/cpg/uniforms/backPleat';
 import { unmirrored } from '../draft/sewingPlan';
 import { BUTTON_DIAMETER } from '../draft/mtoc/loungeJacket';
@@ -15,11 +16,14 @@ export const BUTTONS = {
 } as const;
 export type ButtonChoice = keyof typeof BUTTONS | 'auto' | 'none';
 
+const bodyCoat = (key: string) => /^cpg-(corpulent-)?(morning|dress)-coat$/.test(key) || key === 'mtoc-evening-dress-coat';
+
 export function defaultButtons(key: string, fabric: string): keyof typeof BUTTONS {
   if (key === 'muller-basic-shirt') return 'ivory';
-  if (key === 'mtoc2-no1-dress-jacket' || isRafGreatcoat(key)) return 'brass';
-  if (key === 'mtoc-evening-dress-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
-  if (key.includes('blazer') || key === 'cpg-hunt-tail-coat') return 'brass';
+  if (key === 'mtoc2-no1-dress-jacket' || key === 'cpg-army-no1-jacket' || key === 'cpg-naval-reefer-jacket' || key === 'cpg-army-greatcoat'
+    || key === 'cpg-raf-service-jacket' || isRafGreatcoat(key)) return 'brass';
+  if (bodyCoat(key) || key === 'cpg-clerical-frock-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
+  if (key.includes('blazer') || key === 'cpg-hunt-tail-coat' || key === 'cpg-hunt-frock-coat') return 'brass';
   return fabric === 'flannel' || fabric === 'camel' ? 'brown' : 'black';
 }
 
@@ -91,7 +95,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   const reflected = (a: number, b: number) => m.panelOf[a] === front && m.panelOf[b] === mirror &&
     Math.hypot(rest[2*a]! + rest[2*b]!, rest[2*a+1]! - rest[2*b+1]!) < 1e-4;
   const jigger = original - 1;
-  const linked = original === 2 || g.key === 'cpg-hunt-tail-coat'
+  const linked = original === 2 || g.key === 'cpg-hunt-tail-coat' || g.key === 'cpg-naval-reefer-jacket'
     ? pairs.findIndex(([a, b], i) => working.includes(i) && !working.includes(jigger) &&
         reflected(a, pairs[jigger]![1]) && reflected(pairs[jigger]![0], b))
     : -1;
@@ -106,7 +110,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   });
   // Estimate the back buttons just inside the head of each tail seam.
   const backMarks: (readonly [number, number, number])[] = [];
-  if (g.key === 'mtoc-evening-dress-coat' || g.key === 'cpg-hunt-tail-coat') for (const suffix of ['', ' mirrored']) {
+  if (bodyCoat(g.key) || g.key === 'cpg-hunt-tail-coat') for (const suffix of ['', ' mirrored']) {
     const seam = m.seams.find(s => s.a === 'back' + suffix && s.b === 'skirt' + suffix);
     const v = seam?.pairs[0]?.[0];
     if (v !== undefined) backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.25 : -0.25), rest[2*v+1]!]);
@@ -121,9 +125,14 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   const pocket = g.pockets?.patrol?.button;
   const pocketMarks: (readonly [number, number, number])[] = pocket
     ? [[front, pocket.x, pocket.y], [mirror, -pocket.x, pocket.y]] : [];
+  for (const { x, y } of g.pockets?.flapButtons ?? []) pocketMarks.push([front, x, y], [mirror, -x, y]);
+  if (g.key === 'cpg-army-greatcoat') for (const side of [1, -1]) {
+    const strap = shoulderStrap(m, side);
+    if (strap) pocketMarks.push([strap.panel, side * strap.button.x, strap.button.y]);
+  }
   const sleeveMarks: (readonly [number, number, number])[] = [];
   // The panel jacket and No. 1 Dress both have buttonless cuffs.
-  const cuffButtons = g.key === 'mtoc2-sb-panel-jacket' || g.key === 'mtoc2-no1-dress-jacket'
+  const cuffButtons = g.key === 'cpg-army-greatcoat' || g.key === 'cpg-raf-service-jacket' || g.key === 'mtoc2-sb-panel-jacket' || g.key === 'mtoc2-no1-dress-jacket' || g.key === 'cpg-army-no1-jacket'
     ? 0 : g.key === 'cpg-hunt-tail-coat' ? 2 : 4;
   if (g.canvas && cuffButtons && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
     const panel = m.panels.indexOf(label);
@@ -169,7 +178,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   for (const loose of anchors) {
     // The high DB show button stays proud of its own chest even when
     // the working buttons below it need to slip under the overlap.
-    if (!loose.closure || loose.panel !== mirror || !holes.some((y, i) => i % 2 === 1 && Math.abs(y - loose.y) < 1e-4)) continue;
+    if (!loose.closure || loose.panel !== mirror || loose.pair < 0) continue;
     const patch: number[] = [];
     patches.set(loose, patch);
     for (let i = 0; i < faces.length; i += 3) {
@@ -237,7 +246,10 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
         // neighbouring normals to keep the button resting across the fold.
         const normal = (k: number) => (1 - u - v) * normals[3 * a + k]! + u * normals[3 * b + k]! + v * normals[3 * c + k]!;
         const n = unit([normal(0), normal(1), normal(2)]);
-        if (anchor.panel === front || anchor.panel === mirror) {
+        const strap = g.key === 'cpg-army-greatcoat' && !anchor.closure && m.panels[anchor.panel]!.startsWith('forepart');
+        if (strap) {
+          if (n[1] < 0) n.forEach((d, k) => { n[k] = -d; });
+        } else if (anchor.panel === front || anchor.panel === mirror) {
           if (n[2] < 0) n.forEach((d, k) => { n[k] = -d; });
         } else if (m.panels[anchor.panel]!.startsWith('back')) {
           if (n[2] > 0) n.forEach((d, k) => { n[k] = -d; });
@@ -251,11 +263,11 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
           }
           continue;
         }
-        const right = unit(cross([0, 1, 0], n)), up = cross(n, right);
+        const right = unit(cross(strap ? [0, 0, 1] : [0, 1, 0], n)), up = cross(n, right);
         // Turned rim and a gently domed centre. Flat coordinates are
         // local radii, shared by the satin highlight and the four holes.
         const profile = [[0.8, -0.04], [1, 0.15], [0.97, 0.33], [0.81, 0.4], [0.65, 0.38], [0, 0.45]] as const;
-        const buttonRadius = m.panels[anchor.panel]!.includes('sleeve') ? 0.27 : radius;
+        const buttonRadius = strap ? 0.35 : m.panels[anchor.panel]!.includes('sleeve') ? 0.27 : radius;
         profile.forEach(([r, h], j) => {
           const first = positions.length / 3;
           for (let i = 0; i < segments; i++) {
@@ -263,7 +275,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
             const x = r * Math.cos(phi), y = r * Math.sin(phi);
             for (let k = 0; k < 3; k++) {
               const centre = p[3 * a + k]! + u * ab[k]! + v * ac[k]!;
-              positions.push(centre + (belt && m.panels[anchor.panel]!.startsWith('back') ? 0.18 * n[k]! : 0)
+              positions.push(centre + (strap ? 0.13 * n[k]! : belt && m.panels[anchor.panel]!.startsWith('back') ? 0.18 * n[k]! : 0)
                 + buttonRadius * (x * right[k]! + y * up[k]! + (h + 0.07) * n[k]!));
             }
             if (!geometry) flat.push(x, y);

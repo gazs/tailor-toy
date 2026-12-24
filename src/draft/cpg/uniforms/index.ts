@@ -1,3 +1,4 @@
+import { defaultStandHeight } from '../../mtoc2/standCollar';
 import { positiveMeasureProblems } from '../../measures';
 import type { DraftModule, DraftField } from '../../registry';
 import { uniform, type Measures } from './uniform';
@@ -136,7 +137,7 @@ const examples: Specification[] = [
     38,
     17,
     46,
-    7.875,
+    7.625,
     'A double pleat at the centre back with the half-belt of Diagram 57.',
   ],
 ];
@@ -147,6 +148,7 @@ const fields: DraftField<Measures>[] = [
   { key: 'naturalWaist', label: 'Waist length', hint: 'Nape to natural waist.' },
   { key: 'fullLength', label: 'Full length', hint: 'Nape to bottom of coat.' },
   { key: 'xBack', label: 'X-back', hint: 'Half the width across the back.' },
+  { key: 'standHeight', label: 'Stand height', hint: 'MTOC Diagram 71A, 1¾″ to 2¼″ at the centre back fold.' },
   { key: 'collar', label: 'Linen collar', hint: 'Circumference of the linen collar.' },
 ];
 function moduleFor([
@@ -163,13 +165,14 @@ function moduleFor([
 ]: Specification): DraftModule<Measures> {
   const page = 2 * n + 10;
   const details = n === 54 || n === 56;
+  const upright = n === 47 || n === 49 || n === 52;
   const exampleMeasures = {
     chest,
     waist,
     naturalWaist,
     ...(seat ? { seat, fullLength } : {}),
     ...(xBack ? { xBack } : {}),
-    ...(n === 52 ? { collar: 15 } : {}),
+    ...(upright ? { collar: 15, standHeight: defaultStandHeight } : {}),
   };
   return {
     key: 'cpg-' + key,
@@ -184,7 +187,14 @@ function moduleFor([
     fields: fields.filter((f) => f.key in exampleMeasures),
     exampleMeasures,
     open: [
-      'Body pattern only. Freehand curves, pocket placement and undimensioned darts are estimates from the engraving. Verify the shoulder, side and waist seams before cutting. Sleeves, collars and linings are separate work.',
+      ...(upright ? [
+        'Stand collar from MTOC Vol. II, Diagram 71 Section A, pp. 231–232. Cut A1–A2 on the fold and add turnings. A4 is reconstructed from the plate. Allow a ¾″ rise and ⅜″ setback.',
+        n === 52
+          ? 'Whole back on the fold. Check the linen-size stand, estimated neck and Y darts, vent facings, strap loops and pocket shapes. Five buttons are a fitting choice based on the MTOC No. 1.'
+          : 'The paper collar uses the linen size. Drape adjusts its length to the sewn neckline. Check the neck and shoulder seams before cutting. Sleeves and linings are separate work.',
+      ] : n === 53 ? [
+        'The half-belt, epaulette and opened cuff follow Diagram 53. Check the estimated pleat depths, pocket slope, dart intakes and eye spacing. The fitting adds a Diagram 34 sleeve and an estimated turned collar.',
+      ] : ['Body pattern only. Freehand curves, pocket placement and undimensioned darts are estimates from the engraving. Verify the shoulder, side and waist seams before cutting. Sleeves, collars and linings are separate work.']),
       'One seam is taken as ¼ inch. The scale uses the exact formula even where the printed example rounds it to 18¾. The overlap shown is for one side of the garment.',
       ...(n === 51
         ? [
@@ -205,6 +215,9 @@ function moduleFor([
       if (m.naturalWaist <= m.chest / 6 + 4) issues.push('Waist must fall below the chest line.');
       if (m.fullLength !== undefined && m.fullLength <= m.naturalWaist + 9)
         issues.push('Full length must extend below the hip line.');
+      if (upright && (m.standHeight! < 1.75 || m.standHeight! > 2.25))
+        issues.push('Stand height must be between 1¾ and 2¼ inches.');
+      if (upright && m.collar! <= 0.75) issues.push('Half the linen collar must exceed the ⅜ inch setback.');
       return issues;
     },
     draft: (m) => uniform(n, m),

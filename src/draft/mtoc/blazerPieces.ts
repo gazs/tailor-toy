@@ -169,13 +169,13 @@ function backOutline(p: BlazerPoints, edges: Record<string, Path>): AllowedRing 
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // Net: the step is the allowance made visible, not a seam.
       { segments: edges['back step']!.segments, by: 0 },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
   };
@@ -198,11 +198,11 @@ function forepartOutline(p: BlazerPoints, edges: Record<string, Path>): AllowedR
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: edges['forepart hem']!.segments, by: A },
+      { segments: edges['forepart hem']!.segments, by: 0 },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel top']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

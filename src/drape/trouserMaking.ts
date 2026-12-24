@@ -87,6 +87,8 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
   }
   const edges = panels.map(() => [] as [number, number][]);
   for (const edge of boundary.values()) edges[panelOf[edge[0]]!]!.push(edge);
+  // A short facing follows the shaped ski hem and the catch edges.
+  const turning = garment.key === 'cpg-ski-trousers' ? 0.5 : 2;
   const separate = panels.includes('waistband');
   panels.forEach((label, p) => {
     const side = sides.get(label), rise = flies.get(label);
@@ -102,7 +104,7 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
       if (!separate && unmirrored(label) !== 'underside calf' && y(v) > top - 4)
         for (const e of upper) waist[v] = Math.max(waist[v]!, 2 - edgeDistance(mesh, v, e));
       if (!garment.turnUp && y(v) < bottom + 4)
-        for (const e of lower) hem[v] = Math.max(hem[v]!, 2 - edgeDistance(mesh, v, e));
+        for (const e of lower) hem[v] = Math.max(hem[v]!, turning - edgeDistance(mesh, v, e));
       if (mouth) pocket[v] = 0.625 - edgeDistance(mesh, v, mouth);
       if (!rise || y(v) < y(rise.at(-1)!) - 4) return;
       // Diagram 76. A 3½″ square folded diagonally. Follow the two

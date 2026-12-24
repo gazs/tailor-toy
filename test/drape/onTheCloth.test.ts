@@ -169,6 +169,21 @@ describe('the MTOC lounge', () => {
 });
 
 describe('insideOut', () => {
+  test.each(['cpg-dress-waistcoat', 'cpg-backless-dress-waistcoat'])(
+    '%s keeps the same cloth face on both fronts when buttoned', key => {
+      const g = drapeGarment(key);
+      const mesh = buildMesh(g.plan, g.creases, undefined, g.folds);
+      const pose = Float32Array.from(dress(g.family, mesh, g.form, g.waist).start);
+      const open = { ...mesh, seams: mesh.seams.filter(s => s.join !== 'fastening') };
+      const sides = insideOut(mesh, pose, g.form);
+      expect(sides).toEqual(insideOut(open, pose, g.form));
+      for (const label of ['forepart', 'forepart mirrored']) {
+        const v = mesh.panelOf.indexOf(mesh.panels.indexOf(label));
+        expect(sides[v]).toBe(0);
+      }
+    },
+  );
+
   // Drawn with its flagged pieces turned over, every seam between pieces without a fold joins
   // two faces of one surface: the outlines run opposite ways along it.
   for (const key of ['muller-two-button-jacket-sleeved', 'mtoc-lounge-jacket', 'cpg-pleated-trousers', 'muller-no-dart-trousers', 'mtoc-single-breasted-waistcoat']) {

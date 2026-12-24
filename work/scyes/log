@@ -1,0 +1,109 @@
+
+ RUN  v2.1.9 /Users/gazs/vector-editor-toy
+
+ ✓ test/draft/cpgUniforms.test.ts (54 tests) 907ms
+ ✓ test/draft/cpgJackets.test.ts (61 tests) 1224ms
+   ✓ walks Diagram 15 from 14 to 21 and cuts both short diagonals into the undersleeve 337ms
+ ✓ test/draft/cpg17.test.ts (63 tests) 1880ms
+ ✓ test/draft/cpgJacketNecks.test.ts (17 tests) 478ms
+ ✓ test/drape/cpg18.test.ts (6 tests) 4611ms
+   ✓ sews both CPG cuts at the drafted widths with a 0″ chest allowance 544ms
+   ✓ sews both CPG cuts at the drafted widths with a 0.375″ chest allowance 992ms
+   ✓ sews both CPG cuts at the drafted widths with a 1″ chest allowance 493ms
+   ✓ keeps the original CPG shoulder available and the armhole pitches fixed 1670ms
+   ✓ joins the dart to the sewn scye and walks Diagram 15 at 35% step rise 516ms
+   ✓ joins the dart to the sewn scye and walks Diagram 15 at 75% step rise 395ms
+ ✓ test/drape/cpgJackets.test.ts (52 tests) 6423ms
+   ✓ sets both two-piece sleeves into 'cpg-sb-jacket' 431ms
+   ✓ sets both two-piece sleeves into 'cpg-jacket-sleeve' 707ms
+   ✓ sets both two-piece sleeves into 'cpg-corpulent-sb-jacket' 356ms
+   ✓ uses every morning-coat vent vertex in the fitted mesh 1280ms
+   ✓ gathers the D26 blouse into its finished waistband and both cuffs 534ms
+   ✓ turns the blouse collar down at 3 and carries the patch and scalloped flap on the fronts 708ms
+ ✓ test/drape/cpgUniforms.test.ts (15 tests) 10489ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-tail-coat 1638ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-hunt-frock-coat 792ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-clerical-frock-coat 833ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-mess-jacket 1266ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-patrol-jacket 367ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-reefer-jacket 541ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-naval-greatcoat 1111ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-no1-jacket 747ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-army-greatcoat 1081ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-service-jacket 940ms
+   ✓ sews the measured body, fitted sleeve and collar for cpg-raf-greatcoat 980ms
+ ✓ test/drape/facing.test.ts (30 tests) 18462ms
+   ✓ cpg-mess-jacket cuts each facing along the curved edge and matches the front at chest level 1480ms
+   ✓ cpg-hacking-jacket cuts each facing along the curved edge and matches the front at chest level 1963ms
+   ✓ cpg-morning-coat cuts each facing along the curved edge and matches the front at chest level 1174ms
+   ✓ cpg-db-roll-collar-tuxedo cuts each facing along the curved edge and matches the front at chest level 1062ms
+   ✓ first-course-lounge-jacket cuts each facing along the curved edge and matches the front at chest level 894ms
+   ✓ vincent-lounge-jacket cuts each facing along the curved edge and matches the front at chest level 1339ms
+   ✓ muller-basic-jacket cuts each facing along the curved edge and matches the front at chest level 637ms
+   ✓ cpg18-sb-jacket cuts each facing along the curved edge and matches the front at chest level 1214ms
+   ✓ mtoc-morning-coat cuts each facing along the curved edge and matches the front at chest level 442ms
+   ✓ mtoc2-sb-panel-jacket cuts each facing along the curved edge and matches the front at chest level 539ms
+   ✓ srjm-jacket cuts each facing along the curved edge and matches the front at chest level 552ms
+   ✓ mtoc-db-dinner-jacket cuts each facing along the curved edge and matches the front at chest level 842ms
+   ✓ mtoc-db-overcoat cuts each facing along the curved edge and matches the front at chest level 1066ms
+   ✓ rounds both collar edges through the original stitches and updates the rim with the cloth 559ms
+   ✓ cpg-naval-greatcoat faces both turned fronts through to the lapel points 453ms
+   ✓ cpg-army-greatcoat faces both turned fronts through to the lapel points 538ms
+   ✓ cpg-raf-greatcoat faces both turned fronts through to the lapel points 431ms
+   ✓ cpg-corpulent-chesterfield faces both turned fronts through to the lapel points 336ms
+   ✓ cpg-db-ulster faces both turned fronts through to the lapel points 325ms
+   ✓ cpg-guards-coat faces both turned fronts through to the lapel points 319ms
+ ✓ test/draft/sizeRange.test.ts (95 tests) 6ms
+ ✓ test/drape/coatSleeves.test.ts (54 tests) 33796ms
+   ✓ sets the panel jacket sleeves into the side panels and back 916ms
+   ✓ builds both heads on the original cut and pitch marks of muller-two-button-jacket-sleeved 3568ms
+   ✓ builds both heads on the original cut and pitch marks of muller-three-button-jacket 1024ms
+   ✓ builds both heads on the original cut and pitch marks of muller-roll-collar-jacket-sleeved 1037ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-lounge-jacket 1679ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-hacking-jacket 1476ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-single-breasted-blazer 789ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-db-dinner-jacket 1277ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-shawl-dinner-jacket 898ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-reefer-jacket 697ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-db-overcoat 1290ms
+   ✓ builds both heads on the original cut and pitch marks of tc-db-reefer-jacket 678ms
+   ✓ builds both heads on the original cut and pitch marks of lab-lounge-jacket 534ms
+   ✓ builds both heads on the original cut and pitch marks of cpg18-sb-jacket 608ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-west-end-sb-lounge 547ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-dinner-jacket 572ms
+   ✓ builds both heads on the original cut and pitch marks of muller-basic-jacket 543ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-morning-coat 420ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc-evening-dress-coat 435ms
+   ✓ builds both heads on the original cut and pitch marks of first-course-lounge-jacket 500ms
+   ✓ builds both heads on the original cut and pitch marks of vincent-lounge-jacket 563ms
+   ✓ builds both heads on the original cut and pitch marks of srjm-jacket 513ms
+   ✓ builds both heads on the original cut and pitch marks of mtoc2-no1-dress-jacket 442ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-basis-jacket 448ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-sb-jacket 535ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-jacket-sleeve 522ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-direct-sb-jacket 540ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-corpulent-sb-jacket 508ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-db-jacket 492ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-sb-dinner-jacket 506ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-sb-blazer 395ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-hacking-jacket 499ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-semi-fitting-hacking-jacket 515ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-casual-sports-jacket 401ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-morning-coat 354ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-corpulent-morning-coat 386ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-draped-sb-jacket 496ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-naval-reefer-jacket 676ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-army-no1-jacket 361ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-raf-service-jacket 575ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-block-overcoat 685ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-overcoat-sleeve 604ms
+   ✓ builds both heads on the original cut and pitch marks of cpg-split-sac-overcoat 679ms
+   ✓ builds both heads on the original cut and pitch marks of lab-front-sleeve 386ms
+   ✓ walks the 1938 undersleeve evenly across the side seam on both arms 488ms
+   ✓ sets both SRJM shoulders at the sewing line under 4 and keeps the two pitches 402ms
+
+ Test Files  10 passed (10)
+      Tests  447 passed (447)
+   Start at  19:50:01
+   Duration  37.78s (transform 6.04s, setup 0ms, collect 46.79s, tests 78.28s, environment 2ms, prepare 663ms)
+

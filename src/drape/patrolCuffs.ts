@@ -15,30 +15,41 @@ export function patrolCuffCoordinates(mesh: DrapeMesh, source: readonly number[]
       seams.find(s => s.join === join && s.a === 'topsleeve' + side)?.pairs;
     const fore = seam('forearmSeam'), hind = seam('hindarmSeam');
     if (!fore?.length || !hind?.length) continue;
-    for (const half of [0, 1] as const) {
-      const panel = panels.indexOf((half ? 'undersleeve' : 'topsleeve') + side);
+    const heights = ([0, 1] as const).map(half => {
       const f = fore.at(-1)![half], h = hind.at(-1)![half];
       const dx = x(h) - x(f), dy = y(h) - y(f);
       const width = Math.hypot(dx, dy);
-      const above = (v: number) => ((y(v) - y(f)) * dx - (x(v) - x(f)) * dy) * Math.sign(dx) / width;
+      return (v: number) => ((y(v) - y(f)) * dx - (x(v) - x(f)) * dy) * Math.sign(dx) / width;
+    });
+    for (const half of [0, 1] as const) {
+      const panel = panels.indexOf((half ? 'undersleeve' : 'topsleeve') + side);
+      const above = heights[half]!;
       // Follow the curved forearm and hindarm instead of projecting the
       // point onto a rectangle that would drift around the wrist.
       const edge = (pairs: typeof fore) => {
-        const row = pairs.map(pair => pair[half]).reverse();
+        // Average the two heights at each stitch, then interpolate the
+        // correction across the panel so the trim doesn't kink at the join.
+        const row = pairs.map(pair => ({
+          x: x(pair[half]), d: above(pair[half]),
+          shared: (heights[0]!(pair[0]) + heights[1]!(pair[1])) / 2,
+        })).reverse();
         return (d: number) => {
-          const i = row.findIndex(v => above(v) >= d);
-          if (i <= 0) return x(row[0]!);
+          const i = row.findIndex(q => q.d >= d);
+          if (i <= 0) return row[0]!;
           const a = row[i - 1]!, b = row[i]!;
-          return x(a) + (x(b) - x(a)) * (d - above(a)) / (above(b) - above(a));
+          const t = (d - a.d) / (b.d - a.d);
+          return { x: a.x + t * (b.x - a.x), shared: a.shared + t * (b.shared - a.shared) };
         };
       };
       const front = edge(fore), back = edge(hind);
       source.forEach((v, i) => {
         if (panelOf[v] !== panel) return;
-        const d = above(v);
-        const left = front(Math.min(height, d)), right = back(Math.min(height, d));
-        uv[3*i] = Math.max(0, Math.min(1, (x(v) - left) / (right - left)));
-        uv[3*i+1] = Math.max(0.1, 1 - d / height);
+        const d = Math.min(height, above(v));
+        const left = front(d), right = back(d);
+        const u = Math.max(0, Math.min(1, (x(v) - left.x) / (right.x - left.x)));
+        const shared = left.shared + u * (right.shared - left.shared);
+        uv[3*i] = u;
+        uv[3*i+1] = Math.max(0.1, 1 - shared / height);
         uv[3*i+2] = half ? -1 : 1;
       });
     }
@@ -48,9 +59,9 @@ export function patrolCuffCoordinates(mesh: DrapeMesh, source: readonly number[]
 
 // Use the same fabric modulation as the pocket welts. The first half
 // carries the mitre on the outer arm, the return is straight underneath.
-function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: number) {
+function cuffTexture(mesh: DrapeMesh, source: readonly number[], size: number, army: boolean) {
   const atlas = document.createElement('canvas');
-  const resolution = 64, width = 6.5, rise = 2.5;
+  const resolution = 64, width = 6.5, rise = army ? 6 : 2.5;
   atlas.width = 2 * width * resolution;
   atlas.height = height * resolution;
   const ctx = atlas.getContext('2d')!;
@@ -59,10 +70,12 @@ function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: num
   ctx.fillRect(0, 0, 2 * width, height);
   const edge = new Path2D();
   edge.moveTo(-1, height - rise);
-  edge.lineTo(0, height - rise);
-  edge.bezierCurveTo(1.3, height - rise, 2.65, 3.55, 3.12, height - 6);
-  edge.lineTo(3.38, height - 6);
-  edge.bezierCurveTo(3.85, 3.55, 5.2, height - rise, width, height - rise);
+  if (!army) {
+    edge.lineTo(0, height - rise);
+    edge.bezierCurveTo(1.3, height - rise, 2.65, 3.55, 3.12, height - 6);
+    edge.lineTo(3.38, height - 6);
+    edge.bezierCurveTo(3.85, 3.55, 5.2, height - rise, width, height - rise);
+  }
   edge.lineTo(2 * width + 1, height - rise);
   const cuff = new Path2D(edge);
   cuff.lineTo(2 * width + 1, height + 1);
@@ -92,9 +105,9 @@ function patrolCuffTexture(mesh: DrapeMesh, source: readonly number[], size: num
 
 // The shader has one tailoring atlas, split horizontally by side.
 // Stack the cuff above the pockets, preserving the two halves of each.
-export function patrolTexture(pockets: CoatPockets, mesh: DrapeMesh, source: readonly number[], size: number) {
-  const body = pocketTexture(pockets, false, mesh, source, size);
-  const cuff = patrolCuffTexture(mesh, source, size);
+export function uniformTexture(pockets: CoatPockets, mesh: DrapeMesh, source: readonly number[], size: number, raised: boolean) {
+  const body = pocketTexture(pockets, false, mesh, source, size, raised);
+  const cuff = cuffTexture(mesh, source, size, !pockets.patrol);
   const atlas = document.createElement('canvas');
   atlas.width = body.atlas.width;
   atlas.height = body.atlas.height + cuff.atlas.height;
@@ -107,7 +120,9 @@ export function patrolTexture(pockets: CoatPockets, mesh: DrapeMesh, source: rea
     if (cuff.uv[i+2]) {
       uv[i] = cuff.uv[i]!;
       uv[i+1] = cuff.uv[i+1]! * split;
-      uv[i+2] = cuff.uv[i+2]!;
+      // Both halves of the straight turnback use the same atlas tile.
+      // Opposite signs would make the shader skip the bridging seam strip.
+      uv[i+2] = pockets.patrol ? cuff.uv[i+2]! : 1;
     } else if (uv[i+2]) {
       uv[i+1] = split + (1 - split) * Math.max(0.001, uv[i+1]!);
     }

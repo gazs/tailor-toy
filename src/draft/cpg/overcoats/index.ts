@@ -1,3 +1,4 @@
+import { coatLines } from '../bodySeams';
 import { setInLines } from './setIn';
 import type { DraftField, DraftModule } from '../../registry';
 import { positiveMeasureProblems } from '../../measures';
@@ -57,7 +58,8 @@ function pattern<M extends object>(
     },
     draft(m) {
       const d = draw(m);
-      return { pieces: d.pieces, annotations: d.annotations(), ...(id === 34 && { sewingLines: setInLines(d) }) };
+      return { pieces: d.pieces, annotations: d.annotations(), ...(id === 34 && { sewingLines: setInLines(d) }),
+        ...(id === 44 && { sewingLines: coatLines(44, { back: d.outline('back'), forepart: d.outline('forepart') }) }) };
     },
     points: (m) => draw(m).points,
     skeleton: (m) => draw(m).annotations(),
@@ -117,6 +119,7 @@ function arm(id: Sleeve, key: string, name: string, reference: number) {
       id === 34
         ? 'Set-in overcoat sleeve. Diagram 33 supplies the example scye. The wrist is drawn to finished length.'
         : 'Sleeve for Diagram ' + reference + '. Match the coat chest and measure the finished armhole.',
+      ...(id === 36 ? ['Point 9 is plumb below 3. Check the possible ½″ setback on p. 83 before cutting.'] : []),
       ...(id === 41
         ? ['Point 5 is measured from 3 as drawn. The text says 4, which narrows the back horn severely.']
         : []),

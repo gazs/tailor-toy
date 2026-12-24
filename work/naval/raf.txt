@@ -1,0 +1,23 @@
+    // The RAF coat has a shorter upper opening and a separate vent.
+    const release = -3.75;
+    for (const [top, bottom] of [[release, waist], [waist, hem]] as const) {
+      const lower = top === waist;
+      strip(9, Math.ceil((top-bottom)/.24), (u,v) => {
+        const y = top + v*(bottom-top);
+        const free = lower ? v : Math.sin(Math.PI*v);
+        const gap = .018 + (lower ? .44 : .16)*free;
+        const h = .09 + free*.15;
+        const x = centreAt(y) + gap;
+        if (u === 0) return [x + .10, y, .015, .35];
+        const t = (9*u-1)/8;
+        return [x + 2*t, y, .012 + h*(1-t)**2, t === 0 ? .76 : 1];
+      });
+    }
+    // A short pressed return on each side of the belt. Sample on the
+    // outside of the intake so the anchors never bridge the dart cut.
+    strip(5, 32, (u,v) => {
+      const y = waist + 7 * (.5 - v);
+      const f = 1 - Math.abs(2*v-1);
+      const x = 4.625 + .5*f;
+      return [x + .7*u, y, .015 + .14*f*(1-u), u === 0 ? .52 : 1];
+    });

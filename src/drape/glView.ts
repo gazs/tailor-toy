@@ -6,7 +6,7 @@
 
 import { CLOTH_INCHES } from './clothThickness';
 import { LINING_RGB } from './fabrics';
-import type { RoomEye } from './fittingRoom';
+import { footprint, sampleSoles, type RoomEye } from './fittingRoom';
 import type { DrapeMesh } from './mesh';
 
 export interface Camera {
@@ -24,6 +24,7 @@ export interface Camera {
 
 export interface Surface {
   readonly sockTop?: number;
+  readonly stirrups?: Surface | undefined;
   readonly belt?: Surface | undefined;
   readonly buckles?: Surface | undefined;
   /** Per-vertex specular gloss, zero for matte surfaces. */
@@ -87,6 +88,7 @@ uniform vec4 frame;  // scale, midY, 2/width, 2/height
 uniform vec2 pan;
 uniform vec4 pane; // centre xz, inward normal xz
 uniform bool glass;
+uniform bool backdrop;
 uniform float halfGlass;
 uniform int gripCount;
 uniform vec3 gripCentre[2];
@@ -111,6 +113,17 @@ vec3 toView(vec3 p) {
   return vec3(rx, turn.z * p.y - turn.w * rz, turn.w * p.y + turn.z * rz);
 }
 void main() {
+  if (backdrop) {
+    // Undo the camera projection at the pivot depth. Interpolate a world
+    // point across the screen for both perspective and parallel rays.
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+    vec2 q = (corner / frame.zw - vec2(pan.x, -pan.y)) / frame.x;
+    reflected = vec3(turn.x * q.x + turn.y * turn.w * q.y,
+                     frame.y + turn.z * q.y,
+                     turn.y * q.x - turn.x * turn.w * q.y);
+    gl_Position = vec4(corner, 0.0, 1.0);
+    return;
+  }
   vec3 point = position;
   vec3 shadedNormal = normal;
   for (int i = 0; i < 2; i++) {
@@ -183,6 +196,7 @@ uniform vec3 formFade; // direction, lower and upper heights in inches
 in vec3 reflected;
 uniform vec4 pane; // centre xz, inward normal xz
 uniform bool glass;
+uniform bool backdrop;
 uniform vec2 roomSize;
 in vec2 glassPoint;
 uniform float halfGlass;
@@ -286,11 +300,10 @@ float edgeLight(vec3 n) {
   }
   return 1.0 - min(0.38, shadow * 0.055 + contact * 0.038) + min(0.14, edge * 0.07);
 }
-// Follow the reflected sight line from the glass to the first wall, carpet
-// or ceiling. The atlas quadrants and orientations match the CSS room faces.
-vec3 roomReflection(vec3 point) {
-  vec3 incident = perspective > 0.0 ? normalize(point - mirrorEye.xyz) : -mirrorEye.xyz;
-  vec3 ray = reflect(incident, vec3(pane.z, 0.0, pane.w));
+// Both views see the far intersection of the sight line with the room.
+vec3 roomColour(vec3 point) {
+  vec3 ray = perspective > 0.0 ? normalize(point - mirrorEye.xyz) : -mirrorEye.xyz;
+  if (glass) ray = reflect(ray, vec3(pane.z, 0.0, pane.w));
   vec3 extent = roomSize.xyx;
   vec3 origin = point - vec3(0.0, extent.y, 0.0);
   vec3 times = (extent - sign(ray) * origin) / max(abs(ray), vec3(1e-6));
@@ -300,8 +313,9 @@ vec3 roomReflection(vec3 point) {
   vec3 dx = dFdx(p), dy = dFdy(p);
   vec2 tile = vec2(0);
   vec2 uv;
+  if (any(greaterThan(abs(p), vec3(1.0001)))) return vec3(0.216, 0.133, 0.082);
   if (t == times.y) {
-    if (ray.y > 0.0) return vec3(0.86, 0.80, 0.70);
+    if (ray.y > 0.0) return mix(vec3(0.86, 0.80, 0.70), vec3(0.71, 0.61, 0.47), length(p.xz) * 0.707);
     uv = fract((p.xz + 1.0) * 2.0);
     tile = vec2(1);
   } else if (t == times.x) {
@@ -315,11 +329,16 @@ vec3 roomReflection(vec3 point) {
   vec2 gx = t == times.y ? dx.xz : 0.25 * (t == times.x ? dx.zy : dx.xy);
   vec2 gy = t == times.y ? dy.xz : 0.25 * (t == times.x ? dy.zy : dy.xy);
   vec3 sampleRGB = textureGrad(roomAtlas, (tile + 0.004 + 0.992 * uv) * 0.5, gx, gy).rgb;
-  if (t == times.y) sampleRGB = mix(sampleRGB, vec3(0.47, 0.41, 0.35), 0.55);
-  vec3 colour = mix(sampleRGB, tint, 0.22);
+  if (t == times.y) {
+    vec3 carpet = mix(vec3(0.59, 0.55, 0.49), vec3(0.32, 0.26, 0.21), length(p.xz) * 0.707);
+    sampleRGB = mix(carpet, sampleRGB, 0.48);
+  }
+  vec2 face = t == times.y ? p.xz : (t == times.x ? p.zy : p.xy);
+  sampleRGB *= 1.0 - 0.32 * smoothstep(0.76, 1.0, max(abs(face.x), abs(face.y)));
+  vec3 colour = glass ? mix(sampleRGB, tint, 0.22) : sampleRGB;
   if (t == times.y && footprint.z > 0.0) {
     vec2 sole = (p.xz * extent.xz - footprint.xy) * footprint.zw;
-    colour *= 1.0 - textureLod(soleMap, sole, 0.0).a;
+    colour *= 1.0 - textureLod(soleMap, sole, 0.0).r;
   }
   return colour;
 }
@@ -367,6 +386,10 @@ vec3 studioLight(vec3 base, vec3 n) {
   return pow(min(linear,vec3(0.78)) + bright/(1.0 + bright/0.22), vec3(1.0/2.2));
 }
 void main() {
+  if (backdrop) {
+    outColour = vec4(roomColour(reflected), 1.0);
+    return;
+  }
   if (formFade.x != 0.0) {
     float visible = smoothstep(formFade.y, formFade.z, vHeight);
     if (formFade.x < 0.0) visible = 1.0 - visible;
@@ -377,7 +400,7 @@ void main() {
   if (glass) {
     vec2 edge = vec2(halfGlass, 40.0) - abs(glassPoint);
     float rim = min(edge.x, edge.y);
-    vec3 colour = roomReflection(reflected);
+    vec3 colour = roomColour(reflected);
     if (rim < 0.0) {
       float bevel = smoothstep(0.02, 0.18, -rim) - smoothstep(0.35, 0.48, -rim);
       colour = mix(vec3(0.30, 0.18, 0.10), vec3(0.63, 0.43, 0.25), bevel);
@@ -763,7 +786,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const uHalfPly = uniform('halfPly');
   const uPlyVertices = uniform('plyVertices');
   const uCutEdge = uniform('cutEdge');
-  const uGlass = uniform('glass');
+  const uGlass = uniform('glass'), uBackdrop = uniform('backdrop');
   const uGripCount = uniform('gripCount');
   const uGripCentre = uniform('gripCentre[0]');
   const uGripDelta = uniform('gripDelta[0]');
@@ -773,7 +796,8 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
   const soleMap = gl.createTexture();
   const uSole = uniform('soleMap');
   const uFootprint = uniform('footprint');
-  let sampledForm: NonNullable<RoomEye['footprint']>['form'] | undefined;
+  let sampledForm: RoomEye['form'];
+  let sampledBarefoot = false;
   const image = new Image();
   let ready = false;
   image.onload = () => {
@@ -1111,27 +1135,35 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
         gl.uniform2f(uRoomSize, eye.halfWidth, eye.halfHeight);
         gl.uniform1i(uAtlas, 1);
         gl.uniform1i(uSole, 2);
-        const sole = eye.footprint;
-        if (sole) {
-          if (sampledForm !== sole.form) {
+        if (eye.form) {
+          const { left, back, inches, size } = footprint;
+          if (sampledForm !== eye.form || sampledBarefoot !== eye.barefoot) {
             gl.activeTexture(gl.TEXTURE2);
             gl.bindTexture(gl.TEXTURE_2D, soleMap);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sole.shadow);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE,
+              sampleSoles(eye.form, eye.barefoot));
             gl.activeTexture(gl.TEXTURE0);
-            sampledForm = sole.form;
+            sampledForm = eye.form;
+            sampledBarefoot = eye.barefoot;
           }
-          gl.uniform4f(uFootprint, sole.left, sole.back, sole.resolution / sole.shadow.width, sole.resolution / sole.shadow.height);
+          gl.uniform4f(uFootprint, left, back, 1 / inches, 1 / inches);
         } else gl.uniform4f(uFootprint, 0, 0, 0, 0);
+        // Fill the background without occluding the mirrors or the figure.
+        gl.bindVertexArray(null);
+        gl.depthMask(false);
+        gl.uniform1i(uBackdrop, 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.uniform1i(uBackdrop, 0);
+        gl.depthMask(true);
         // Record the nearest visible pane at each pixel before drawing any
         // reflected mesh. A farther pane cannot paint over the nearer one.
         gl.clear(gl.STENCIL_BUFFER_BIT);
         gl.enable(gl.STENCIL_TEST);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
         gl.uniform1i(uGlass, 1);
-        gl.bindVertexArray(null);
         const setPane = (pane: RoomEye['panes'][number]) => {
           gl.uniform4f(uPane, pane.x, pane.z, Math.sin(pane.angle), Math.cos(pane.angle));
           gl.uniform1f(uHalfGlass, pane.width / 2 - 1.5);

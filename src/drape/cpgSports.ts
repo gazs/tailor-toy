@@ -10,7 +10,14 @@ import { dist, lerp } from '../geom/vec';
 import type { Point, Path, Segment } from '../geom/types';
 import { insidePolygon } from '../geom/triangulate';
 import { sewGarter } from './plusFours';
-import { hisPlusFourMeasures, hisEnglishTrouserMeasures, CLOTHES_UNDER_TROUSER_TAPES } from './body';
+import { CM_PER_IN } from '../units';
+import { tuned } from '../draft/figures';
+import { HEM_HEIGHT, hisPlusFourMeasures, hisEnglishTrouserMeasures, CLOTHES_UNDER_TROUSER_TAPES } from './body';
+
+const skiHem = {
+  ...HEM_HEIGHT, value: 2.5, max: 4,
+  why: 'Trial ankle height over the shoe. The hollow rises another 1¼″ over the instep.',
+};
 
 const line = (to: Point): Segment => ({ kind: 'line', to });
 type Stretch = AllowedRing['stretches'][number];
@@ -33,16 +40,16 @@ function banded(e: Entry, plus: boolean, h: SewingHelpers): DrapeEntry {
   return {
     family: 'trousers',
     form: () => 'plain',
-    figures: [CLOTHES_UNDER_TROUSER_TAPES],
+    figures: plus ? [CLOTHES_UNDER_TROUSER_TAPES] : [CLOTHES_UNDER_TROUSER_TAPES, skiHem],
     pleated: true,
     drafted: () =>
       plus
         ? 'Diagram 4 · figure measures, 10″ fall and a pointed garter. Estimated hem dart positions.'
-        : 'Diagram 7 · figure measures, 12″ ankle, catches open for the last 3½″.',
+        : 'Diagram 7 · figure measures, 12″ ankle · trial overlap at 31 and 32 with elastic underfoot. Closure positions and strap are estimates.',
     build(t, lay) {
       const m = plus
         ? hisPlusFourMeasures(0.75, t)
-        : { ...hisEnglishTrouserMeasures(0.75, 0, 23, 12, t), ankle: 12 };
+        : { ...hisEnglishTrouserMeasures(0.75, tuned(skiHem, t) * CM_PER_IN, 23, 12, t), ankle: 12 };
       const b: Built = e.build(m);
       const p = (id: number) => b.points[id]!;
       const j = e.joins;
@@ -139,6 +146,30 @@ function banded(e: Entry, plus: boolean, h: SewingHelpers): DrapeEntry {
         };
         plan = { ...sewGarter(legs, tab, m.small), fallBelowKnee: fall };
       }
+      if (!plus) {
+        // Lap the full inch of the back catch behind the front. Place
+        // three trial tacks ½″ inside the front edge. No hardware
+        // is specified on the plate.
+        const catches = [1, -1].flatMap(sign => {
+          const suffix = sign === 1 ? '' : ' mirrored';
+          return [1, -1].map(side => {
+            const outer = side === 1;
+            const site = (hem: number, knee: number, up: number, inset: number) => {
+              const q = along(p(hem), p(knee), up);
+              return { x: sign * (q.x + side * inset), y: -q.y };
+            };
+            return {
+              join: 'fastening' as const, a: 'topside' + suffix, b: 'underside' + suffix,
+              at: [0.5, 1.75, 3].map(up => [
+                site(outer ? 8 : 9, outer ? 10 : 11, up, -0.5),
+                site(outer ? 8 : 28, outer ? 10 : 27, up, 0.5),
+              ] as const),
+            };
+          });
+        });
+        // Allow an estimated eighth for the raised back fork.
+        plan = { ...plan, underForkEase: 0.125, ties: [...legs.ties, ...catches] };
+      }
       return { plan, waist: p(1).y + 0.75, pleatFolds: h.pleatFolds(mouths, lay), creases };
     },
   };
@@ -161,23 +192,26 @@ function riding(e: Entry, j: boolean): DrapeEntry {
       const front = 'topside',
         back = 'underside',
         calf = 'underside calf';
-      // Split the front inseam at the small, where the two rear panels meet.
-      const split = lerp(p(j ? 21 : 16), p(j ? 22 : 17), 0.9);
+      // Walk 36–44 up from 22 so both lower inseams reach the gore together.
+      const knee = p(j ? 21 : 16);
+      const split = j ? along(p(22), p(21), dist(p(36), p(44))) : along(p(17), p(16), dist(p(34), p(40)));
       const mouth = p(j ? 48 : 28),
         side = p(j ? 31 : 25);
       const under = flipRing(b.rings.underside!);
       const stretches = under.stretches.flatMap((s) => {
         const seg = s.segments[0]!;
-        if (dist(seg.to, mouth) > 1e-6) return [{ ...s, by: 0 }];
+        if (dist(seg.to, mouth) > 1e-6) return [j ? s : { ...s, by: 0 }];
         return [
           { by: 0, segments: [{ ...seg, to: along(mouth, side, -0.25) }] },
           dart(p(j ? 50 : 30), along(mouth, side, 0.25)),
         ];
       });
+      const splitRun = [split, knee].map((to) => ({ by: j ? 0.25 : 0, segments: [line(to)] }));
+      const lowerRing = b.rings[calf]!;
       const rings = {
-        [front]: withWedges(b.rings.topside!, new Map([[p(j ? 21 : 16), [plain(split), plain(p(j ? 21 : 16))]]])),
+        [front]: withWedges(b.rings.topside!, new Map([[knee, splitRun]])),
         [back]: flipRing({ ...under, stretches }),
-        [calf]: { ...b.rings[calf]!, stretches: b.rings[calf]!.stretches.map((s) => ({ ...s, by: 0 })) },
+        [calf]: j ? lowerRing : { ...lowerRing, stretches: lowerRing.stretches.map((s) => ({ ...s, by: 0 })) },
       };
       paths[front] = applyToPath(FLIP, cutLine(rings[front]));
       function edge(piece: string, from: Point, to: Point, rev = false): PieceRun {
@@ -199,7 +233,14 @@ function riding(e: Entry, j: boolean): DrapeEntry {
             onto: edge(front, split, p(j ? 25 : 20), true),
             moving: edge(back, inner, p(j ? 34 : 32), true),
           },
-          { join: 'sideSeam', onto: edge(front, p(7), p('T')), moving: edge(back, side, upper) },
+          {
+            join: 'sideSeam',
+            onto: edge(front, p(7), p('T')),
+            moving: edge(back, side, upper),
+            // Fitting estimates. Keep the pocket and upper thigh level, then
+            // ease the extra topside length into the turn above the knee.
+            marks: j ? [p(5).y, (p(5).y + p(26).y) / 2] : [p(5).y, [p('A').y, p('B').y]],
+          },
           {
             join: 'inseam',
             onto: edge(front, p(j ? 24 : 18), split, true),

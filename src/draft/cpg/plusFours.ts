@@ -58,7 +58,7 @@ function rule(id: string, book: string, reading: string, resolve: Rule['resolve'
 const xy = (x: number, y = 0) => ({ x, y });
 export const offset = (p: Point, x: number, y = 0) => xy(p.x + x, p.y + y);
 const bottom =
-  '10 and 11 from 9 are each one-fourth of the small measure plus 2½ins. for the darts. Hollow the bottom edge ½in. between 10 and 11 and shape out three darts to the quantity of 2½ins. that has been allowed.';
+  '10 and 11 from 9 are each one-fourth of the small measure plus 2½ins. for the darts.';
 const knee = '12 and 13 from 8 are each 6ins.';
 const ends = '29 and 30 are each ½in. from 10 and 11.';
 const dart = '25 from 24 equals 3½ins., shape out 1in. dart down to 26, 4ins. down from the waistline.';

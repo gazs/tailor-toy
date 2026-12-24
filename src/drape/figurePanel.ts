@@ -94,6 +94,10 @@ export function figurePanel(
   };
   function refresh(defaults = figureValues(read())) {
     source.textContent = chart === 'women' ? 'MTOC Vol. II, p. 145 (women’s proportions)'
+      : chart === 'corpulentWaistcoat' ? 'CPG p. 12 and Diagram 11'
+      : chart === 'corpulentDress' ? 'CPG p. 12 and Diagram 29'
+      : chart === 'corpulentMorning' ? 'CPG p. 12 and Diagrams 31 and 44'
+      : chart === 'corpulentJacket' ? 'CPG p. 12 and Diagram 17'
       : chart === 'corpulent' ? 'CPG p. 12 and Diagram 2'
       : chart === 'mtoc' ? 'MTOC Vol. I, p. 33' : 'the CPG Revised Table';
     for (const k of keys) {

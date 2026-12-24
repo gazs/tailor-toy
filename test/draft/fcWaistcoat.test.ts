@@ -249,14 +249,12 @@ describe('the assembled pieces', () => {
     }
   });
 
-  it('drafts the back neck AND the centre back net, and everything else as a cut line', () => {
+  it('keeps the neck, centre back, hem, opening and dart net', () => {
     // The neck because this book says so — "the dash line running above 0-6 shows the
     // 1/4in. which must be allowed when cutting" — and the centre back because 0 is the
     // nape, a body landmark, which is the tailor's argument on MTOC's identical seam.
-    // Counted rather than named, so giving an edge an allowance by accident fails here.
-    expect(rings['back']!.stretches.filter((s) => s.by === 0).length).toBe(2);
-    // The forepart's one net stretch is the dart, which is a hole and not an edge.
-    expect(rings['forepart']!.stretches.filter((s) => s.by === 0).length).toBe(1);
+    expect(rings.back!.stretches.map(s => s.by)).toEqual([0, 0.25, 0.25, 0.25, 0, 0]);
+    expect(rings.forepart!.stretches.map(s => s.by)).toEqual([0.25, 0.25, 0.25, 0, 0, 0, 0]);
   });
 
   it('makes a scye big enough to be a waistcoat armhole', () => {
@@ -302,7 +300,7 @@ describe('the front dart', () => {
   /** The excursion runs onEdge -> tipDown -> near -> tipUp -> far -> tipDown -> onEdge. */
   const lens = (measures = m): Point[] =>
     draftFcWaistcoatPieces(measures).rings['forepart']!.stretches
-      .find((s) => s.by === 0)!
+      .at(4)!
       .segments.map((seg) => seg.to);
 
   const parts = () => {

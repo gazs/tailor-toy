@@ -240,3 +240,40 @@ it('walks Diagram 21 back to the gorge cut and carries the roll to the fastening
   expect(buttons.map(q => q.y)).toEqual([p(43).y, p(43).y]);
   expect(dist(...weltPockets!.hip.at(-1)!)).toBeCloseTo(6.5);
 });
+
+it.each([42, 46])('takes the Diagram 17 hem wedge from 31–33 at chest %i', chest => {
+  const { table, paths, hemWedge, gorgeDart, armEnd } = construct(17, {
+    ...draft(17).exampleMeasures, chest, waist: chest + 2, seat: chest + 2,
+  });
+  const p = (id: number | string) => table.find(t => t.id === String(id))!.at;
+  expect(p(30).x).toBe(p(29).x);
+  expect(p(31).y).toBe(p(4).y - 1);
+  expect(p(32).x).toBeCloseTo(p(14).x + (p(29).x - p(14).x) * (p(31).y - p(14).y) / (p(29).y - p(14).y));
+  expect(dist(p(31), p(33))).toBeCloseTo(dist(p(31), p(32)) / 2);
+  expect(p('D').y).toBeCloseTo((p('B').y + p('C').y) / 2);
+  expect(dist(p('D'), p(42))).toBeCloseTo(3.5);
+  expect(p(41).y).toBe(p(42).y);
+  expect(hemWedge!.tip).toEqual(p(42));
+  expect(hemWedge!.mouthA).toEqual(p(43));
+  expect(dist(p(43), hemWedge!.mouthB)).toBeCloseTo(dist(p(31), p(33)));
+  const hem = { start: p(39), segments: [paths.forepart!.segments[armEnd + 4]!] };
+  for (const point of [p(43), hemWedge!.mouthB, { x: p('C').x, y: p('C').y - 10 }])
+    expect(dist(point, runPointAtLength(hem.start, hem.segments, lengthTo(hem, point)))).toBeLessThan(1e-5);
+  const neck = { start: p(47), segments: [paths.forepart!.segments.at(-1)!] };
+  expect(lengthTo(neck, gorgeDart!.mouthA) - lengthTo(neck, p(45))).toBeCloseTo(1, 5);
+});
+
+it('keeps the printed instructions separate from the readings on Diagrams 18, 21, 26 and 27', () => {
+  const point = (n: number, id: string) => {
+    const mod = draft(n);
+    return mod.points(mod.exampleMeasures).find(q => q.id === id)!;
+  };
+  expect(point(18, '13').book).toBe('13 from 12 equals 2ins.');
+  expect(draft(18).open?.join(' ')).toContain('12–13 defaults to 3″');
+  expect(point(21, '28').book).toBe('28 from 20 equals 10 to 27 less ⅜in.');
+  expect(point(21, '46').book).toBe('46 from 21 equals 2ins.');
+  expect(point(26, 'S1').book).toBe('1 from O equals 17 to 16 on the scye.');
+  expect(point(26, 'C2').book).toBe('2 from 1 equals ½in.');
+  expect(point(26, 'W3').book).toBe('3 from 2 and 4 from O are the width of the waistband, 4½ins.');
+  expect(point(27, 'A').book).toContain('providing for a full chested effect');
+});

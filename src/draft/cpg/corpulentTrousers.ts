@@ -138,7 +138,7 @@ export const CORPULENT_TROUSER_POINTS: readonly PointDef[] = [
   {
     id: 'O',
     part: 'topside',
-    book: '(the origin)',
+    book: 'O',
     reading: 'The origin, on the fork line. Every other point hangs off it.',
     resolve: () => at(0, 0),
   },
@@ -287,9 +287,9 @@ export const CORPULENT_TROUSER_POINTS: readonly PointDef[] = [
   {
     id: 'F',
     part: 'topside',
-    book: '(marked 1¾ on Diagram 2, with a leader from O, and not in the text)',
+    book: '1¾',
     reading:
-      '**The fork seam does not pass through this point, and that needs the tailor\u2019s word.** The fork curve is "a ball" — the tailor\u2019s word: one radius from the fork into the front line — and it misses F by about 0.30in on the book\u2019s measures, passing in front of it, over the belly. It is not a fitting choice: a circle leaving the fork square across the inseam and passing through F has a 2.23in radius and never reaches the front line at all, closing on itself an inch short. So either F is a point the edge bows toward (as C is on this same edge, on the tailor\u2019s own word) or the fork curve is drawn in more than one radius. Where F stands: 1¾in diagonally up and to the left of O. This is Diagram 3\'s point 14 without a number — same book, same device, and there the tailor confirmed both that it is a point the fork curve is shaped through and that "diagonally" means a literal 45°. The engraving draws this one nearer 38°, which at ±0.5in of drawing accuracy is not a distinction worth reading into; it is given the 45° that is confirmed elsewhere. Lettered rather than numbered because the book never numbers it, the same treatment Diagram 1\'s A and B get.',
+      'The plate alone gives this figure, with a leader from O. **The fork seam does not pass through this point, and that needs the tailor\u2019s word.** The fork curve is "a ball" — the tailor\u2019s word: one radius from the fork into the front line — and it misses F by about 0.30in on the book\u2019s measures, passing in front of it, over the belly. It is not a fitting choice: a circle leaving the fork square across the inseam and passing through F has a 2.23in radius and never reaches the front line at all, closing on itself an inch short. So either F is a point the edge bows toward (as C is on this same edge, on the tailor\u2019s own word) or the fork curve is drawn in more than one radius. Where F stands: 1¾in diagonally up and to the left of O. This is Diagram 3\'s point 14 without a number — same book, same device, and there the tailor confirmed both that it is a point the fork curve is shaped through and that "diagonally" means a literal 45°. The engraving draws this one nearer 38°, which at ±0.5in of drawing accuracy is not a distinction worth reading into; it is given the 45° that is confirmed elsewhere. Lettered rather than numbered because the book never numbers it, the same treatment Diagram 1\'s A and B get.',
     resolve: (c) => {
       const step = 1.75 / Math.SQRT2;
       return at(c.p('O').x - step, c.p('O').y + step);

@@ -3,7 +3,7 @@ import { crownRuns } from '../../src/drape/coatSleeves';
 import { cumulative, crownAmount, fittingMesh, initialShares, transferEase, moveUnder, underAmounts, refit, redistribute } from '../../src/drape/crownEase';
 import { drapeGarment } from '../../src/drape/garments';
 import { garmentMesh } from '../../src/drape/garmentCache';
-import { loungeFittingStage, type DrapeMesh } from '../../src/drape/mesh';
+import { fittingStage, type DrapeMesh } from '../../src/drape/mesh';
 
 it('keeps the walk monotone even when all fullness is in one section', () => {
   for (const rates of [[1,0,0], [0,1,0], [0,0,1]]) {
@@ -16,7 +16,7 @@ it('keeps the walk monotone even when all fullness is in one section', () => {
 });
 
 const jacket = drapeGarment('cpg-mess-jacket');
-const standard = loungeFittingStage(garmentMesh(jacket, true, 0.5).mesh, 'without-collar');
+const standard = fittingStage(garmentMesh(jacket, true, 0.5).mesh, 'without-collar');
 const baseline = fittingMesh(jacket, {crown:null,under:null});
 const point = (mesh: DrapeMesh, v: number) => [mesh.rest[2*v]!, mesh.rest[2*v+1]!];
 
@@ -184,7 +184,7 @@ it.each([0, 0.25])('reinforces the full back scye with %s inches of draw-in, wit
   const { backScyeStay } = await import('../../src/drape/interlining');
   expect(jacket.backStays).toBe(true);
   for (const mesh of [baseline, fittingMesh(jacket, {crown:null, under:null}, 'bodice')]) {
-    const band = backScyeStay(mesh, 1, draw, true)!;
+    const band = backScyeStay(mesh, 1, draw)!;
     expect(band.coverage.some(c => c > 0)).toBe(true);
     for (const name of ['back', 'back mirrored']) {
       const panel = mesh.panels.indexOf(name);

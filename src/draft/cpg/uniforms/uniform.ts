@@ -1,4 +1,7 @@
-import { navalPleat, rafPleat, tailInlay, skirtInlay, pleatDepth } from './backPleat';
+import { standCollarPaper } from '../../mtoc2/standCollarPaper';
+import { runLength } from '../../../geom/arclen';
+import { draftStandCollar } from '../../mtoc2/standCollar';
+import { armyPleat, navalPleat, rafPleat, tailInlay, skirtInlay, pleatDepth } from './backPleat';
 import { overcoatFront } from '../overcoats/scye';
 import { jacketBackHead, jacketFrontScye, jacketPitch, STEP } from '../../cpg18/sbJacketSeams';
 import { reverseRun } from '../../../geom/path';
@@ -24,6 +27,7 @@ export interface Measures {
   fullLength?: number;
   xBack?: number;
   collar?: number;
+  standHeight?: number;
 }
 
 // Construction distances on the page run downwards from O. Convert the inspection
@@ -67,7 +71,7 @@ function atLevel(p0: Point, edge: Segment, y: number) {
 
 export function uniform(n: number, m: Measures) {
   const darts: UniformDart[] = [];
-  let patches: { hip: Point[]; breast: Point[]; hipFlap: Point[]; breastFlap: Point[] } | undefined;
+  let patches: { hip: Point[]; breast: Point[]; hipFlap: Point[]; breastFlap: Point[]; pleat?: Point[]; flapButtons?: Point[] } | undefined;
   const table: DraftedPoint[] = [];
   const pieces: Piece[] = [];
   const markings: [Point, Point][] = [];
@@ -103,17 +107,26 @@ export function uniform(n: number, m: Measures) {
   // The overcoats and Diagrams 46–47 have three fixed scye stretches. The fair
   // jacket curve subdivides adaptively, so keep its sewing stations.
   let armEnd = 3, turnIndex = 2, backEndIndex = 3;
+  let hipWelt: Point[] | undefined;
+  let breastWelt: Point[] | undefined;
   function finish() {
     const points = Object.fromEntries(table.map((t) => [t.id, t.at]));
     const annotations = buildAnnotations(points, {
-      labelled: table.map((t) => t.id),
+      // BP almost coincides with 17 on paper. Show its notch beside the printed number.
+      labelled: table.map((t) => t.id).filter(id => id !== 'BP'),
       guides,
       markings, folds, notchLength: 0.375,
       notches: notches.map(([id, target]) => [id, flipPoint(target)] as const),
       buttons,
       buttonDiameter: great ? OVERCOAT_BUTTON_DIAMETER : 0.75,
     });
-    return { pieces, table, annotations, darts, buttons, rows, patches, armEnd, turnIndex, backEndIndex };
+    if (clerical || patrol || army) {
+      const collar = standCollarPaper(m.collar ?? 15, m.standHeight);
+      pieces.push(collar.piece);
+      table.push(...collar.table);
+      annotations.push(...collar.annotations);
+    }
+    return { pieces, table, annotations, darts, buttons, rows, patches, hipWelt, breastWelt, armEnd, turnIndex, backEndIndex };
   }
   function gorgeDart(first: Point, tip: Point, last: Point, width: number) {
     const belly = flipPoint(lerp(first, last, 0.5));
@@ -189,6 +202,7 @@ export function uniform(n: number, m: Measures) {
   guides.push(['O', String(bottomId)]);
   const suppress = frock ? 0.75 : mess || naval || army ? 0 : reefer ? 0.625 : service ? 1 : 0.5;
   const base = p(suppress, waist);
+  if (army) mark('A', base, '14 from A (on 2) equals one-ninth scale.', 'Use point 2 as the waist origin on the fold.');
   const origin =
     direct || mess
       ? 0
@@ -260,7 +274,7 @@ export function uniform(n: number, m: Measures) {
     if (service) mark(7, p(0.5, length), '7 from 4 equals ½in.', 'Back seam at the lower edge.');
   }
   const neckId = mess || army || raf ? 6 : naval ? 7 : longArmy ? 8 : service ? 10 : 9;
-  const neckExtra = frock || reefer ? 0.25 : naval ? 0.375 : longArmy ? 0.125 : raf ? 0.5 : 0;
+  const neckExtra = frock || reefer ? 0.25 : naval ? 0.375 : longArmy || raf ? 0.5 : 0;
   const neck = mark(
     neckId,
     p(s / 6 + neckExtra, 0),
@@ -268,7 +282,7 @@ export function uniform(n: number, m: Measures) {
       ' from O equals one-sixth scale' +
       (neckExtra
         ? ' plus ' +
-          (neckExtra === 0.25 ? '¼' : neckExtra === 0.125 ? '⅛' : neckExtra === 0.375 ? '⅜' : '½') +
+          (neckExtra === 0.25 ? '¼' : neckExtra === 0.375 ? '⅜' : '½') +
           'in.'
         : '.'),
     'Across the top line to the back neck station.',
@@ -279,6 +293,7 @@ export function uniform(n: number, m: Measures) {
     `${neckId + 1} from ${neckId} equals ${army ? '1' : '¾'}in.`,
     'Raise the neck point above the top line.',
   );
+  if (army) part = 'forepart';
   const frontId = mess ? 11 : naval ? 12 : army ? 28 : longArmy ? 21 : service ? 15 : raf ? 18 : 14;
   const ease = naval ? 5 : longArmy || raf ? 4.5 : patrol || mess ? 3.25 : army ? 2.75 : 3.5;
   const front = origin + half + ease;
@@ -290,6 +305,7 @@ export function uniform(n: number, m: Measures) {
     'Right to the centre front on the breast line.',
   );
   guides.push(['1', String(frontId)]);
+  const armyEdge = move(centre, 0.75);
   const waistId = raf ? 23 : longArmy ? 29 : army ? 'E' : frontId + 1;
   const frontWaist = mark(
     waistId,
@@ -324,7 +340,7 @@ export function uniform(n: number, m: Measures) {
   } else if (army) {
     // Unlike the other jackets, 29 is on the hem line.
     mark(29, p(front, length), '29 is squared from 28.', 'Drop the centre front to the bottom line.');
-    mark(30, move(centre, 0.75), '30 from 28 equals ¾in.', 'Add the breast overlap towards the right.');
+    mark(30, armyEdge, '30 from 28 equals ¾in.', 'Add the breast overlap towards the right.');
     mark(31, p(front, length + 1), '31 from 29 is 1in.', 'Front hem drop below the bottom line.');
   } else if (raf) {
     mark(24, p(front, length), 'Square down from 18 to 23 and 24.', 'Square through the waist to the hem.');
@@ -366,7 +382,7 @@ export function uniform(n: number, m: Measures) {
       ? 'A from 1 equals one-third half chest plus ½in.'
       : longArmy
         ? '18 from 1 equals one-third half chest plus ½in.'
-        : `${first} from ${chestStart} equals one-third of half chest.`,
+        : army ? '23 from 1 equals one-third half chest.' : `${first} from ${chestStart} equals one-third of half chest.`,
     'First breast division, right from the back.',
   );
   const b = mark(
@@ -376,7 +392,7 @@ export function uniform(n: number, m: Measures) {
       ? 'B from A equals one-quarter scale plus ½in.'
       : longArmy
         ? '19 from 18 equals one-fourth half chest plus ½in.'
-        : `${second} from ${first} equals one-fourth of half chest.`,
+        : army ? '24 from 23 equals one-fourth half chest.' : `${second} from ${first} equals one-fourth of half chest.`,
     'Second breast division, under the arm.',
   );
   const scye = mark(
@@ -410,6 +426,7 @@ export function uniform(n: number, m: Measures) {
   );
   guides.push([String(stationId), String(topId)]);
   const spread = patrol || service || naval ? 1 : 0.75;
+  if (army) part = 'back';
   const across = direct
     ? m.xBack! + (army ? 0.25 : longArmy ? 0.75 : 1)
     : scye.x - half / 4 - (naval ? 1.25 : 0.75);
@@ -476,7 +493,7 @@ export function uniform(n: number, m: Measures) {
           : n === 47
             ? '23 and 24 from 22 are each ¾in.'
             : mess
-              ? '19 and 20 from 18 are each ¾in.'
+              ? '19 and 20 from 18 equals ¾in.'
               : patrol
                 ? '24 and 25 are each 1in. from 23.'
                 : reefer
@@ -544,7 +561,7 @@ export function uniform(n: number, m: Measures) {
       ? '33 from 32 equals 7-12 less ¼in.'
       : raf
         ? '21 from 20 is ⅜in. less than 7 to 12.'
-        : `${tipId} from ${topId} equals ${neckId + 1} to ${shoulderId} less ⅜in.`,
+        : longArmy ? '24 from 23 equals 9-13 less ⅜in.' : `${tipId} from ${topId} equals ${neckId + 1} to ${shoulderId} less ⅜in.`,
     'Walk the eased shoulder length towards the lower back guide.',
   );
   const drop = army || raf ? 0.75 : longArmy ? 0.875 : reefer ? 0.375 : 0.5;
@@ -565,7 +582,7 @@ export function uniform(n: number, m: Measures) {
         ? '26 from 20 equals ½in.'
         : raf
           ? 'C from 16 equals ½in.'
-          : `${tipId + 2} from ${scyeId} equals ${naval ? '¾' : '1½'}in.`,
+          : n === 46 || n === 47 ? '28 from 13 equals 1½ins.' : `${tipId + 2} from ${scyeId} equals ${naval ? '¾' : '1½'}in.`,
     'Up the front scye line to the turn of the armhole.',
   );
 
@@ -618,7 +635,7 @@ export function uniform(n: number, m: Measures) {
         : n === 46
           ? '33 and 34 are each one-twelfth scale from 4 and 5.'
           : n === 47
-            ? '33 and 34 from 5 and 6 are each one-twelfth the scale.'
+            ? '33 and 34 from 5 and 6 are each one-twelfth of the scale.'
             : mess
               ? '29 from 2 equals one-eighth scale.'
               : patrol
@@ -672,7 +689,7 @@ export function uniform(n: number, m: Measures) {
               : mess
                 ? '28 from 27 equals ½in.'
                 : '33 from 32 equals ½in.',
-      'Overlap half an inch at the sidebody head.',
+      frock ? 'Step out ½″ on the sidebody from the shared blade seam.' : 'Overlap half an inch at the sidebody head.',
     );
     const backHip = p((patrol ? (hip * suppress) / waist : backAtWaist.x - backWidth) + backWidth + 0.5, hip);
     const backEnd = frock ? move(backAtWaist, 0, 1) : mess ? move(backAtWaist, 0, 2.75) : p(backHip.x, length);
@@ -681,14 +698,16 @@ export function uniform(n: number, m: Measures) {
         34,
         backEnd,
         n === 47
-          ? '33 and 34 from 5 and 6 are each one-twelfth the scale.'
+          ? '33 and 34 from 5 and 6 are each one-twelfth of the scale.'
           : n === 46
             ? '33 and 34 are each one-twelfth scale from 4 and 5.'
             : '33 and 34 are each one-twelfth of the scale.',
         'Repeat the waist width on the lower line.',
       );
-    if (army)
+    if (army) {
+      fold(O, bottom);
       mark(15, backEnd, '15 from 4 equals one-ninth scale plus ½in.', 'Bottom width to the sidebody seam.');
+    }
     if (mess)
       mark(31, backEnd, '31 from 29 equals 2 to 3 less ¾in.', 'Raise three quarters above the back bottom.');
     if (patrol) mark(35, backHip, '35 from 6 equals one-eighth scale plus ½in.', 'Back width at the seat line.');
@@ -711,16 +730,25 @@ export function uniform(n: number, m: Measures) {
       : mess
         ? [backEnd, curve(move(backEnd, -0.9), move(three, 0.5, -0.25), three)]
         : [backHip, backEnd, ...centreLine];
+    const backHead = frock && !hunt
+      ? curve(move(shoulder, -0.45, 1), move(pitch, 0, -1.4), pitch)
+      : jacketBackHead(shoulder, pitch);
+    if (mess) {
+      const bp = mark('BP', atLevel(shoulder, backHead, depth / 2),
+        'Measure round the underscye from P to 22 and apply diagonally from 14 to 21.',
+        'Estimated back pitch on the scye at the level of 17, above the blade seam at 27.');
+      notches.push(['BP', move(bp, -1)]);
+    }
     // On 48 the blade seam climbs into 27. Continue that slope to
     // the sidebody step, then turn down the short diagonal to 28.
-    const bladeHead = mess ? pitch : panelStart;
+    const bladeHead = mess || frock ? pitch : panelStart;
     const bladeControl = (head: Point) => mess ? move(head, -1.6, 0.625) : move(head, -2);
     const breastControl = mess ? move(join, 0.75, -2) : move(join, 0.55, -2);
     cut(
       'back',
       O,
       ...rear,
-      frock && !hunt ? curve(move(shoulder, -0.45, 1), move(pitch, 0, -1.4), pitch) : jacketBackHead(shoulder, pitch),
+      backHead,
       curve(bladeControl(pitch), breastControl, join),
       mess ? curve(move(join, -1, 2.65), move(backAtWaist, 0.15, -2.65), backAtWaist)
         : curve(move(join, -0.7, 2.5), move(backAtWaist, 0, -2), backAtWaist),
@@ -801,7 +829,7 @@ export function uniform(n: number, m: Measures) {
         : n === 46
           ? '40 from 39 equals the remainder of 36 to 15.'
           : n === 47
-            ? '40 from 39 equals the remainder of 36—15.'
+            ? '40 from 39 is the remainder of 36—15.'
             : mess
               ? '35 from 34 equals two-thirds of B to 12.'
               : patrol
@@ -814,9 +842,12 @@ export function uniform(n: number, m: Measures) {
       : frock ? p(left.x, springY) : p(backEnd.x - (patrol ? 0.25 : 0), length);
     // Carry both legs of the suppression through 38/39 to the lower waist.
     const extend = (q: Point) => along(seamTop, q, dist(seamTop, q) + 0.75);
-    const rightEnd = hunt ? extend(right)
+    // The side openings on 52 straighten below the seat. Carry only
+    // a quarter of the waist-to-hip slope into the free vent edges.
+    const extendHip = (q: Point, x: number) => p(x + (x - q.x) * 0.25 * (length - hip) / (hip - waist), length);
+    const rightEnd = army ? extendHip(move(right, -0.5), right.x + 0.5) : hunt ? extend(right)
       : frock || mess ? move(right, mess ? 0.2 : 0, mess ? 2 : n === 46 ? 1 : 0.75) : p(frontJoin.x + diff / 2, length);
-    frontBottom = hunt ? extend(frontSide) : frock || mess ? move(frontSide, mess ? -0.2 : 0, rightEnd.y - waist) : p(frontJoin.x - diff / 2, length);
+    frontBottom = army ? extendHip(frontSide, right.x + 0.5 - diff) : hunt ? extend(frontSide) : frock || mess ? move(frontSide, mess ? -0.2 : 0, rightEnd.y - waist) : p(frontJoin.x - diff / 2, length);
     if (frock || mess) {
       mark(
         hunt ? 37 : frock ? 38 : 33,
@@ -824,9 +855,9 @@ export function uniform(n: number, m: Measures) {
         hunt
           ? '37 from 36 equals ½in. more than 33 to 34.'
           : frock
-            ? '38 from 37 equals 33 to 34 plus ½in.'
+            ? n === 46 ? '38 from 37 equals 33 from 34 plus ½in.' : '38 from 37 equals 33 to 34 plus ½in.'
             : '33 from 32 equals 29 to 31 plus ½in.',
-        'Bottom of the sidebody on the back seam.',
+        n === 46 ? 'Read 33 from 34 as the distance between them, as on Diagram 47.' : 'Bottom of the sidebody on the back seam.',
       );
       const text = hunt
         ? '40 and 41 are each ¾in.'
@@ -838,58 +869,71 @@ export function uniform(n: number, m: Measures) {
       mark(hunt ? 40 : frock ? 41 : 36, rightEnd, text, 'Bottom of the sidebody on the front seam.');
       mark(hunt ? 41 : frock ? 42 : 37, frontBottom, text, 'Front seam lowered the same distance.');
     }
+    // D52. 19 is the construction line. The sidebody runs through
+    // 20 and 21, the forepart through F and 22. Continue to the hem.
+    const sideWaist = army ? move(right, -0.5) : right;
+    const sideHip = army ? p(right.x + 0.5, hip) : p(rightEnd.x, hip);
+    const foreHip = army ? move(sideHip, -diff) : p(frontBottom.x, hip);
     if (army) {
       mark('C', move(backAtWaist, 0.5), 'C from 14 equals ½in.', 'Half inch to the right of the back waist.');
-      mark(20, move(right, -0.5), '20 from 19 equals ½in.', 'Left from the waist seam station.');
+      mark(20, sideWaist, '20 from 19 equals ½in.', 'Left from the waist seam station.');
       mark(
         21,
-        p(frontJoin.x + 0.5, hip),
+        sideHip,
         '21 is ½in. outside line from 19.',
         'Half an inch beyond the seam at the hip.',
       );
       mark(
         22,
-        p(frontJoin.x + 0.5 - diff, hip),
+        foreHip,
         '22 from 21 equals difference between half chest and half seat measures.',
         'Across the seam by the hip overlap.',
       );
     }
-    const foreHip = p(frontBottom.x, hip);
-    const sideHip = p(rightEnd.x, hip);
+
     const bladeHip = p(leftEnd.x, hip);
+    const ventTop = (q: Point, foot: Point) => lerp(q, foot, -1.5 / (length - hip));
     if (patrol) {
       const text = 'Overlap at the hips, half the difference between chest and seat measures.';
       mark(42, foreHip, text, 'Share the hip overlap equally about the side seam.');
       mark(43, sideHip, text, 'Opposite end of the hip overlap.');
     }
+    if (army) {
+      // Both vent facings on p.115, estimated one inch wide.
+      for (const [q, foot, sign] of [[sideHip, rightEnd, 1], [foreHip, frontBottom, -1]] as const) {
+        const tack = ventTop(q, foot);
+        fold(tack, foot);
+        draw(tack, move(tack, sign, -0.25), move(foot, sign), foot);
+      }
+    }
     if (patrol) mark(44, bladeHip, '44 from 35 equals ¼in.', 'Overlap the back at the hip.');
     // D48 shows slightly wider flats at 26 than the ordinary jacket step.
-    const step = mess ? 0.3125 : n === 46 ? 0 : STEP;
+    const step = mess ? 0.3125 : STEP;
     const scyeStart = move(seamTop, step);
     const scyeEnd = move(seamTop, -step);
     cut(
       'sidebody',
       join,
       curve(breastControl, bladeControl(bladeHead), bladeHead),
-      ...(mess ? [move(panelStart, -STEP, -0.1875), panelStart] : []),
+      ...(mess ? [move(panelStart, -STEP, -0.1875), panelStart] : frock ? [panelStart] : []),
       ...(mess
         ? [curve(move(panelStart, -0.16, 1.1), move(scyeEnd, -0.45, -0.95), scyeEnd), seamTop]
-        : clerical || hunt ? [curve(move(panelStart, 0, 1.4), move(scyeEnd, -0.4, -0.5), scyeEnd), seamTop]
-        : frock ? [curve(move(panelStart, 0, 1), move(seamTop, -0.7, 0.1), seamTop)]
+        : frock ? [curve(move(panelStart, -0.125, 1.4), move(scyeEnd, -0.4, -0.5), scyeEnd), seamTop]
           : [curve(move(panelStart, 0, 1), move(scyeEnd, 0, -1), scyeEnd), seamTop]),
-      mess ? curve(move(frontJoin, 0, 2), move(right, 0, -3), right) : right,
-      ...(patrol ? [sideHip] : []),
+      mess ? curve(move(frontJoin, 0, 2), move(right, 0, -3), right) : army ? curve(move(frontJoin, 0, 2), move(sideWaist, 0, -3), sideWaist) : right,
+      ...(army ? [ventTop(sideHip, rightEnd), sideHip] : patrol ? [sideHip] : []),
       rightEnd,
       curve(move(rightEnd, -1.5), move(leftEnd, 2, mess ? -0.65 : -0.25), leftEnd),
       ...(patrol ? [bladeHip] : []),
       left,
       mess ? curve(move(left, -0.1, -2.65), move(join, -0.6, 2.65), join)
+        : frock ? curve(move(left, 0, -(waist - depth) * 0.55), move(join, -0.55, 2), join)
         : curve(move(left, 0, -2), move(join, -0.4, 2), join),
     );
     // At chest 30 the seam head is directly above the breast division.
     // On No. 1 the underarm dart ends on the round. The patrol dart is internal.
     const low = p(
-      hunt ? lerp(seamTop, scye, 0.55).x : mess ? lerp(seamTop, scye, 2 / 3).x : patrol ? b.x : army ? b.x + 0.75 : Math.max(floor.x, seamTop.x + 1),
+      hunt ? lerp(seamTop, scye, 0.55).x : mess ? lerp(seamTop, scye, 2 / 3).x : patrol ? b.x : army ? Math.max(b.x, scyeStart.x + 0.5) : Math.max(floor.x, seamTop.x + 1),
       floor.y,
     );
     const width = low.x - scyeStart.x;
@@ -905,7 +949,7 @@ export function uniform(n: number, m: Measures) {
       ? p(front - 0.75, waist + 4)
       : frock
         ? p(front, waist + (n === 46 ? 2 : 1.5))
-        : p(front + 1, hemY);
+        : p(army ? armyEdge.x : front + 1, hemY);
     const waistMeasure = mark(
       hunt ? 32 : frock ? 36 : mess ? 'A' : patrol ? 37 : 'B',
       move(frontWaist, -allowance),
@@ -938,7 +982,7 @@ export function uniform(n: number, m: Measures) {
     const breastPocket = move(scye, 1, -1.25);
     const frontEdges: Step[] = [];
     if (hunt || n === 46 || mess) {
-      mark(
+      const neckStation = mark(
         hunt ? 52 : mess ? 39 : 53,
         move(top, s / 6 + 0.5),
         hunt
@@ -950,13 +994,13 @@ export function uniform(n: number, m: Measures) {
       );
       const gorge = mark(
         hunt ? 53 : mess ? 40 : 54,
-        move(top, s / 6 + 0.5, s / 6 + (mess ? 0.25 : 0)),
+        n === 46 ? along(neckStation, centre, s / 6) : move(neckStation, 0, s / 6 + (mess ? 0.25 : 0)),
         hunt
           ? '53 from 52 equals one-sixth scale.'
           : mess
             ? '40 from 39 equals one-sixth scale plus ¼in.'
             : '54 from 53 equals one-sixth scale.',
-        'Square down from the forward neck station.',
+        n === 46 ? 'Measure towards 14 on the sloping guide from 53.' : 'Square down from the forward neck station.',
       );
       const notch = move(top, 0, mess ? 1.75 : 2);
       mark(
@@ -971,9 +1015,8 @@ export function uniform(n: number, m: Measures) {
         hunt ? '55 from 18 equals 1in.' : mess ? '43 from 15 equals 1in.' : '56 from 19 equals 1in.',
         'Top station of the lapel roll line.',
       );
-      if (!mess) frontEdges.push(...openNeck(top, notch, gorge, hunt ? 0.58 : 0.52));
+      if (hunt) frontEdges.push(...openNeck(top, notch, gorge, 0.58));
       guides.push(hunt ? ['54', '53'] : mess ? ['41', '40'] : ['55', '54']);
-      if (!mess && !hunt) draw(move(top, 1), p(front, depth + 1));
       if (hunt) {
         const start = mark(56, move(gorge, 1), '56 from 53 equals 1in., mark a seam.', 'Forward for the separate lapel.');
         const breast = mark(58, move(centre, 4), '58 from 14 equals 4ins.', 'Lapel width on the breast line.');
@@ -1027,28 +1070,50 @@ export function uniform(n: number, m: Measures) {
           curve(move(end, 0.625, -0.875), move(peak, -0.375, -0.08), peak),
           curve(move(peak, 0.65, 5), move(foot, 1, -4.4), foot),
         );
-        const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ¼in. cut at 42.', 'Centre the cut on the straight gorge beyond the roll.');
-        gorgeDart(along(location, notch, 0.125), move(location, -0.625, 3.1), along(location, gorge, 0.125), 0.25);
+        const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ½in. cut at 42.', 'Measure ¼in. each way along the straight gorge beyond the roll.');
+        gorgeDart(along(location, notch, 0.25), move(location, -0.625, 3.1), along(location, gorge, 0.25), 0.5);
       } else {
-        const peak = move(gorge, 2, 0.4);
+        // The roll from 56 meets the front just above 48. Round the
+        // neckline into that intersection and continue the gorge to the tip.
+        const start = move(top, 1);
+        const foot = p(front + 1.25, depth - 0.75);
+        const roll = segmentIntersect(start, foot, notch, gorge) ?? lerp(notch, gorge, 0.52);
+        frontEdges.push(...openNeck(top, notch, gorge, dist(notch, roll) / dist(notch, gorge)));
+        draw(start, foot);
+        guides.push(['19', '53'], ['53', '14']);
+        const peak = along(gorge, notch, -2.375);
         const location = along(gorge, notch, 0.75);
-        const width = 0.5;
+        const width = 0.25;
         mark(
           57,
           location,
           '57 from 54 equals ¾in., mark out the gorge cut.',
-          'Gorge cut back from the neck station. Half-inch intake guessed.',
+          'Gorge cut back from the neck station. Estimate a quarter-inch intake on p. 103.',
         );
         frontEdges.push(
           peak,
-          curve(move(peak, 0.8, 2), p(front + 2, depth), p(front + 1.25, depth)),
+          foot, move(centre, 1.25),
         );
-        gorgeDart(along(location, notch, width / 2), move(gorge, -1, 2), along(location, gorge, width / 2), width);
+        gorgeDart(along(location, notch, width / 2), move(location, -0.375, 3), along(location, gorge, width / 2), width);
       }
     } else {
       const run = army ? m.collar! / 6 - 0.25 : s / 6;
-      // Estimate 32 to 36 at 3¼in on the printed 15in collar and
-      // proportion it with the collar. The final inch is 36 to 37.
+      // Diagram 52 locates 36 by collar size. Walk the actual Section A
+      // seam after closing the neck dart shown above the breast pocket.
+      const intake = 0.5; // Estimated from the mouth on p. 115.
+      const armyCurve = (width: number) => curve(move(top, width * 0.08, run * 0.9),
+        move(top, width * 0.38, run), move(top, width, run));
+      function armyStation() {
+        const { path } = draftStandCollar(m.collar!, m.standHeight);
+        const target = runLength(path.start, path.segments.slice(0, 1)) - runLength(O, [neckRun]) + intake;
+        let lo = 0, hi = target;
+        for (let i = 0; i < 36; i++) {
+          const mid = (lo + hi) / 2;
+          if (runLength(top, [armyCurve(mid)]) < target) lo = mid;
+          else hi = mid;
+        }
+        return move(top, hi, run);
+      }
       // The centre front leans out from 53 to 54 by about 13° on p. 105.
       // Walk the sixth scale on that slant and continue it into the front.
       const lean = 0.23;
@@ -1057,7 +1122,7 @@ export function uniform(n: number, m: Measures) {
         clerical
           ? along(neckGuide, move(neckGuide, lean, 1), run)
           : army
-            ? move(top, m.collar! * (3.25 / 15) + 1, run)
+            ? armyStation()
             : move(top, s / 6 + 0.5, run);
       if (army)
         mark(
@@ -1074,11 +1139,8 @@ export function uniform(n: number, m: Measures) {
       // on a slant. The engraving has a corner here, not a tangent.
       const neckCurve = clerical
         ? curve(move(top, span * 0.04, run * 0.42), move(roundEnd, -span * 0.43, -run * 0.16), roundEnd)
-        : curve(
-            move(top, span * (patrol ? 0.11 : 0.08), run * (patrol ? 0.78 : 0.9)),
-            move(roundEnd, -span * (patrol ? 0.4 : 0.62)),
-            roundEnd,
-          );
+        : army ? armyCurve(span)
+        : curve(move(top, span * 0.11, run * 0.78), move(roundEnd, -span * 0.4), roundEnd);
       frontEdges.push(neckCurve);
       if (n === 47) {
         mark(53, neckGuide, '53 from 19 equals one-sixth scale.', 'Right to the front neck station.');
@@ -1094,13 +1156,26 @@ export function uniform(n: number, m: Measures) {
         mark(48, move(centre, 1.25), 'Add 1¼ins. for the front edge at 48 and 49.', 'Overlap on the breast line.');
       }
       if (army) {
-        mark(
-          36,
-          move(neckEnd, -1),
-          '36 is located according to collar size.',
-          'Estimate the horizontal run as 3¼in on a 15in collar, scaled with collar size.',
-        );
-        mark(37, neckEnd, '37 from 36 equals 1in.', 'Out from the collar station.');
+        mark(36, neckEnd, '36 is located according to collar size.',
+          'Walk the collar from the back neck over the closed half-inch neck dart to 36.');
+        const [first, last] = mouthOnEdge({ start: top, segments: [neckCurve] }, 0.76, intake);
+        gorgeDart(first, move(station, 0.5, -1.25), last, intake);
+        frontEdges.push(mark(37, move(neckEnd, 1), '37 from 36 equals 1in.',
+          'Leave the extension beyond the collar station free.'));
+        // Turn from 37 into 30, then continue plumb to 38.
+        const edge = { p0: move(neckEnd, 1), c1: move(neckEnd, 1.75, 2), c2: move(armyEdge, 0, -2.5), p3: armyEdge };
+        frontEdges.push(curve(edge.c1, edge.c2, armyEdge));
+        const stand = flattenCubic(edge, 0.005);
+        draw(...stand.map(q => move(q, 1)), move(hem, 1), hem);
+        draw(edge.p0, move(edge.p0, 1));
+        draw(neckEnd, centre, move(hem, -0.75));
+        // Five working buttons estimated from the MTOC No. 1 example.
+        for (let i = 0; i < 5; i++) {
+          const y = run + 1 + i * (waist + 2 - run - 1) / 4;
+          const q = y < depth ? move(evalCubic(edge, (y - run) / (depth - run)), -0.75) : p(front, y);
+          buttons.push(flipPoint(q));
+          hole(q, -0.875);
+        }
         mark(38, hem, '1in. button-stand beyond 37-38 for right forepart.', 'Lower end of the front edge.');
       }
       if (patrol) {
@@ -1109,24 +1184,24 @@ export function uniform(n: number, m: Measures) {
         mark(48, move(top, 0, 2.5), '48 from 20 equals 2½ins.', 'Lower along the neck line.');
         const neck = { start: top, segments: [neckCurve] };
         const [first, last] = mouthOnEdge(neck, 0.7, 0.5);
-        mark(49, first, 'Mark ½in. dart at 49, down to the pocket mark.', 'Estimate the mouth along the neck curve.');
+        mark(49, first, 'Mark ½in. dart at 49, down to the pocket mark and then add 1in. for the front edge at 50, 51 and 52.', 'Estimate the mouth along the neck curve.');
         gorgeDart(first, move(breastPocket, 3.5), last, 0.5);
-        const text = 'Add 1in. for the front edge at 50, 51 and 52. Add extra ¾in. for the button-stand side.';
+        const text = 'add 1in. for the front edge at 50, 51 and 52. Add extra ½in. for the button-stand side.';
         mark(50, move(centre, 1), text, 'Front edge through the breast line.');
-        const throat = mark(51, move(neckEnd, 1), text, 'One inch beyond the collar end at 47.');
+        const throat = mark(51, move(neckEnd, 1), text, 'Extend 1in. beyond 47 and mark the button side 1½in. beyond 47.');
         mark(52, hem, text, 'Front edge through the hem.');
         frontEdges.push(throat);
       }
       if (patrol || clerical) {
         // Ease into the plumb front at 14. Keep both extensions parallel.
         const stand = clerical ? 1.25 : 1;
-        const other = clerical ? 0.75 : 1.75;
+        const other = clerical ? 0.75 : 1.5;
         const drop = depth - neckEnd.y;
         const c1 = move(neckEnd, clerical ? lean * drop / 3 : (front - neckEnd.x) * 0.45, drop / 3);
         const c2 = move(centre, 0, -drop / 3);
         const centreCurve = { p0: neckEnd, c1, c2, p3: centre };
         frontEdges.push(curve(move(c1, stand), move(c2, stand), move(centre, stand)));
-        const centreMarks = flattenCubic(centreCurve, 0.002);
+        const centreMarks = [neckEnd, ...flattenCubic(centreCurve, 0.002)];
         draw(...centreMarks, p(front, hem.y));
         draw(...centreMarks.map(q => move(q, other)), p(front + other, hem.y));
         // Estimate the rows from one inch below the throat to the waist.
@@ -1150,11 +1225,11 @@ export function uniform(n: number, m: Measures) {
       ...frontEdges,
       lower,
       curve(bottomCurve.c1, bottomCurve.c2, frontBottom),
-      ...(patrol ? [foreHip] : []),
+      ...(army ? [foreHip, ventTop(foreHip, frontBottom)] : patrol ? [foreHip] : []),
       frontSide,
-      ...(mess ? [curve(move(frontSide, -0.58, -3), move(frontJoin, 0, 2), seamTop)] : n === 46 ? [] : [seamTop]),
+      ...(mess ? [curve(move(frontSide, -0.58, -3), move(frontJoin, 0, 2), seamTop)] : [seamTop]),
     );
-    const mid = mess ? p(front - 5.75, waist) : hunt ? evalCubic(bottomCurve, 0.61) : clerical ? evalCubic(bottomCurve, 0.48) : lerp(frontBottom, lower, 0.4);
+    const mid = mess ? p(front - 5.75, waist) : hunt ? evalCubic(bottomCurve, 0.61) : clerical ? evalCubic(bottomCurve, 0.48) : n === 46 ? evalCubic(bottomCurve, 0.47) : lerp(frontBottom, lower, 0.4);
     if (frock || mess)
       mark(
         hunt ? 42 : frock ? 43 : 38,
@@ -1168,6 +1243,18 @@ export function uniform(n: number, m: Measures) {
               : 'Mark the quantity shown from C to 12 from the waist dart at 38.',
         'Waist dart station guessed from the engraving.',
       );
+    function patch(a: Point, width: number, height: number, drop: number, slope = 0) {
+      const b = move(a, width);
+      const align = (q: Point) => move(q, 0, (q.x - a.x - width / 2) * slope);
+      const outline = [a, b, move(b, 0, height - 0.25), move(b, -0.25, height),
+        move(a, 0.25, height), move(a, 0, height - 0.25)].map(align);
+      const flap = outline.slice(0, 2);
+      for (let i = 0; i <= 16; i++)
+        flap.push(align(move(b, -width * i / 16, drop - 0.35 * Math.abs(Math.sin(Math.PI * i / 8)))));
+      draw(...outline, outline[0]!);
+      draw(...flap.slice(2));
+      return { outline: outline.map(flipPoint), flap: flap.map(flipPoint) };
+    }
     if (patrol) {
       // The plate leans the dart towards centre front as it enters the patch.
       const tipUp = move(scye, -1, 1.5);
@@ -1178,18 +1265,6 @@ export function uniform(n: number, m: Measures) {
       draw(tipUp, near, tipDown, far, tipUp);
       darts.push({ kind: 'front', belly: flipPoint(belly), width: 0.75, tipUp: flipPoint(tipUp), tipDown: flipPoint(tipDown) });
       // Scalloped flaps and rounded bottom corners estimated from p. 109.
-      function patch(a: Point, width: number, height: number, drop: number, slope = 0) {
-        const b = move(a, width);
-        const align = (q: Point) => move(q, 0, (q.x - a.x - width / 2) * slope);
-        const outline = [a, b, move(b, 0, height - 0.25), move(b, -0.25, height),
-          move(a, 0.25, height), move(a, 0, height - 0.25)].map(align);
-        const flap = outline.slice(0, 2);
-        for (let i = 0; i <= 16; i++)
-          flap.push(align(move(b, -width * i / 16, drop - 0.35 * Math.abs(Math.sin(Math.PI * i / 8)))));
-        draw(...outline, outline[0]!);
-        draw(...flap.slice(2));
-        return { outline: outline.map(flipPoint), flap: flap.map(flipPoint) };
-      }
       const breast = patch(breastPocket, 5.25, 6.5, 2.125);
       // Take the hem direction across the actual width of the hip patch.
       const corner = p(front - 10.5, waist + 3.5);
@@ -1219,20 +1294,45 @@ export function uniform(n: number, m: Measures) {
         buttons.push(flipPoint(button));
         draw(move(button, -0.22, -0.75), move(button, 0.22, 0.75));
       }
-    } else if (clerical || hunt) {
-      // Both plates lean the waist cut towards centre front.
+    } else if (frock) {
+      // All three plates lean the waist cut towards centre front.
       const tip = hunt ? move(mid, 1, -4.5) : move(mid, 0.875, -5);
       draw(move(mid, -0.125), tip, move(mid, 0.125));
       darts.push({ kind: 'waist', belly: flipPoint(mid), width: 0.25, tipUp: flipPoint(tip), tipDown: flipPoint(mid) });
-    } else if (frock) dart(mid, 0.25, 4.5, 0, 'waist');
-    else
-      dart(p(low.x, waist), 0.5, waist - depth, army ? 3 : 4, 'underarm');
-    if (army) {
-      pocket(move(scye, 0.3, -0.5), 5.25, 6.5);
-      pocket(p(front - 11, waist + 2), 7.5, 7);
-      draw(p(front, top.y + 3), p(front, hemY));
-      dart(p(station.x, waist), 0.5, 6, 2);
-    }
+    } else if (army) {
+      // The half-inch underarm dart leans from 24 into the hip flap.
+      const foot = p(Math.max(low.x + 1.375, frontSide.x + 1), waist + 3);
+      const belly = lerp(low, foot, (waist - depth) / (foot.y - depth));
+      const [a, b] = dartMouth({ from: foot, to: low }, belly, 0.5, lower);
+      draw(low, a, foot, b, low);
+      darts.push({ kind: 'underarm', belly: flipPoint(belly), width: 0.5, tipUp: flipPoint(low), tipDown: flipPoint(foot) });
+
+      // Plate 52. The neck dart ends inside the flap. The optional front
+      // dart inclines from the breast pleat to the top of the hip patch.
+      const breast = patch(move(station, -2.625, -1.5), 5.5, 7, 2.125);
+      const hipWidth = Math.min(7.25, front - frontSide.x - 1.25);
+      const hipPatch = patch(p(frontSide.x + 0.25, waist + 2), hipWidth, length - waist - 2.625, 2.75, 0.05);
+      const pleat = [move(station, -0.625, 0.625), move(station, 1, 0.625),
+        move(station, 1, 5.5), move(station, -0.625, 5.5)];
+      draw(pleat[0]!, pleat[3]!);
+      draw(pleat[1]!, pleat[2]!);
+      patches = { breast: breast.outline, breastFlap: breast.flap, pleat: pleat.map(flipPoint),
+        hip: hipPatch.outline, hipFlap: hipPatch.flap };
+      const y = mark('Y', p(station.x - 0.25, waist), 'front dart may be taken out at Y, suppressed according to figure.',
+        'Estimate ½in. intake and place Y ¼in. behind 27 on the waist.');
+      const up = move(station, 0.125, 1.5);
+      const downX = y.x - 0.125;
+      const down = p(downX, waist + 2 + (downX - frontSide.x - 0.25 - hipWidth / 2) * 0.05);
+      const [near, far] = dartMouth({ from: down, to: up }, y, 0.5, lower);
+      draw(up, near, down, far, up);
+      darts.push({ kind: 'front', belly: flipPoint(y), width: 0.5, tipUp: flipPoint(up), tipDown: flipPoint(down) });
+      // Pairs of short marks normal to the front shoulder for strap loops.
+      const normal = normalTo(tipDown, top, top, scye);
+      for (const t of [0.25, 0.72]) for (const offset of [0, 0.035]) {
+        const q = lerp(tipDown, top, t + offset);
+        draw(q, add(q, scale(normal, 0.625)));
+      }
+    } else dart(p(low.x, waist), 0.5, waist - depth, 4, 'underarm');
     if (frock) {
       part = 'skirt';
       const spring = hunt ? diff : n === 46 ? 2.5 : 1;
@@ -1260,14 +1360,13 @@ export function uniform(n: number, m: Measures) {
       );
       const tail = mark(
         hunt ? 50 : 47,
-        along(leftEnd, clerical ? hipPoint : flank, length - waist - 0.5),
+        along(leftEnd, hipPoint, length - waist - 0.5),
         hunt ? '50 from 37 equals 4 to 6 plus ½in.' : clerical ? '47 from 38 equals 3 to 4 plus ½in.' : '47 from 38 equals 3 to 6 plus ½in.',
         'Measure the skirt down from the waist along the sprung line.',
       );
       const hipFront = move(lower, clerical ? 0.5 : 1, 9);
       const skirtWaist = hunt ? mark(44, move(lower, 0, 0.75), '44 from 43 equals ¾in.', 'Below the waist along the front edge.') : lower;
-      const edge = clerical ? along(lower, hipFront, dist(leftEnd, tail))
-        : hunt ? move(skirtWaist, 0, 1.5) : move(lower, 2, length - waist - 0.5);
+      const edge = hunt ? move(skirtWaist, 0, 1.5) : along(lower, hipFront, dist(leftEnd, tail));
       if (hunt) {
         mark(45, edge, '45 from 44 equals 1½ins.', 'Drop to the front cutaway edge.');
         mark(
@@ -1293,6 +1392,15 @@ export function uniform(n: number, m: Measures) {
       const skirtFront: Step[] = hunt
         ? [edge, move(edge, -s / 3, -0.5), curve(move(edge, -s / 3 - 2, 9), move(tail, 6), tail)]
         : [hipFront, edge, curve(move(edge, -5, 1), move(tail, 5, 0.7), tail)];
+      if (!clerical) {
+        // The spring line fixes the hem, while the cut rounds ½″
+        // beyond it at the seat. Share its slope across the seat mark.
+        const slope = -spring / 9;
+        const below = (tail.y - flank.y) / 3;
+        skirtFront.push(curve(lerp(tail, flank, 1 / 3), move(flank, slope * below, below), flank),
+          curve(move(flank, -slope * 3, -3), lerp(leftEnd, flank, 1 / 3), leftEnd));
+        draw(leftEnd, tail);
+      }
       if (clerical) {
         // 38–45–47 is the spring line. Round out through 46 at the seat,
         // sharing a tangent parallel to the guide at maximum fullness.
@@ -1316,7 +1424,13 @@ export function uniform(n: number, m: Measures) {
       cut('skirt', leftEnd, curve(move(leftEnd, 3, -0.7), move(skirtWaist, -5), skirtWaist), ...skirtFront);
       draw(leftEnd, seat, flank);
       if (clerical) draw(move(lower, -0.5), move(edge, -0.5));
-      if (n === 46) pocket(move(scye, 1, -0.5), 4, 2, -0.5);
+      if (n === 46) {
+        const back = move(scye, 1.25, -0.625), end = move(back, 4.375, 0.625);
+        const welt = [back, end, move(end, 0, 1.875), move(back, 0, 1.875)];
+        breastWelt = welt.map(flipPoint);
+        draw(...welt, back);
+        for (const level of [waist - 2.5, waist]) buttons.push(flipPoint(p(front, level)));
+      }
     }
     return finish();
   }
@@ -1383,6 +1497,13 @@ export function uniform(n: number, m: Measures) {
             : 'Make the slit facings 1¼ins. by 6ins.',
     great ? 'Across to the sprung hem of the back.' : 'Extend the waist to hip line down to the hem, guessed.',
   );
+  // Both slit facings extend outside the seam. The tack replaces the
+  // collinear hip vertex so the fold stays straight through 33 or 35.
+  function slit(side: Point, hem: Point, width: number) {
+    const tack = lerp(hem, side, 6 / (hem.y - side.y));
+    fold(tack, hem);
+    return [tack, move(tack, width, -0.25), move(hem, width), hem];
+  }
   const backJoin = p(across, raf ? depth - 2.25 : longArmy ? depth - s / 12 : naval ? depth - 1.5 : depth - 2);
   if (reefer || service) {
     mark(
@@ -1425,12 +1546,13 @@ export function uniform(n: number, m: Measures) {
   if (raf) {
     rear.push(p(across, depth), balance,
       curve(move(balance, 0, 1.25), move(waistBack, 0, -1.5), waistBack), hipBack, hemBack);
-    mark('balance mark (back)', balance, 'Balance marks 3ins. below 9.', 'Match the side seams below the overlap.');
+    mark('balance mark (back)', balance, 'There is ¼in. overlap on side-seams from 9 to balance marks 3ins. below 9.', 'Match the side seams below the overlap.');
     notches.push(['S', move(backScye, -1, 0.25)], ['balance mark (back)', move(balance, -1)]);
   } else {
     const seamHead = move(backJoin, STEP);
     rear.push(seamHead);
-    rear.push(curve(move(seamHead, 0, 2), move(waistBack, 0, -2), waistBack), hipBack, hemBack);
+    rear.push(curve(move(seamHead, 0, 2), move(waistBack, 0, -2), waistBack),
+      ...(reefer ? slit(waistBack, hemBack, 1.25) : [hipBack, hemBack]));
   }
   if (naval) {
     const start = mark(48, p(0, navalPleat.start), '48 from O equals 1½ins.', 'Position for the pleat at the neck.');
@@ -1492,7 +1614,32 @@ export function uniform(n: number, m: Measures) {
     for (const sign of [-1, 1]) for (const y of [1.6, 2.1])
       draw(move(mid, -0.5, y * sign), move(mid, 0, (y + 0.3) * sign), move(mid, 0.5, y * sign));
   } else if (longArmy) {
-    rear.push(p(-2, length), p(-1.5, waist + 7), p(0, waist + 7), base);
+    const { top, beltHalf, beltWidth, button, waistLength, intake, ventDepth } = armyPleat;
+    const end = mark('pleat end', move(base, 0, beltWidth / 2), 'PLEAT',
+      'End the hatched return at the lower edge of the belt.');
+    const vent = mark('vent', p(0, hip - 1), 'Diagram 53',
+      'Lower back on the plate. Start the independent vent one inch above the hip.');
+    const outer = p(-top, end.y);
+    rear.push(p(-ventDepth, length), move(vent, -1.75, -0.375), vent, end, outer, p(-top, 0));
+    fold(O, one);
+    fold(one, base);
+    fold(base, end);
+    fold(vent, bottom);
+    fold(p(-top / 2, 0), p(-top / 2, depth));
+    fold(p(-top / 2, depth), lerp(outer, end, 0.5));
+    const mid = mark('waist pleat', lerp(base, waistBack, 0.5), 'Diagram 53',
+      'Back waist on the plate. Centre the short pleat between 7 and 15 under the belt.');
+    for (const x of [-intake / 2, intake / 2])
+      fold(move(mid, x, -waistLength / 2), move(mid, x, waistLength / 2));
+    for (const dy of [-1, 1]) draw(move(base, 0, dy), p(beltHalf, waist + dy));
+    buttons.push(flipPoint(p(button, waist)));
+    for (const y of [hip + 5, hip + 14]) hole(p(-0.75, y), -0.875);
+  } else if (service) {
+    // Diagram 54 shows a cut-on vent return from just below 5 to 7.
+    const tack = mark('vent', lerp(base, p(0.5, hip), 0.5 / (hip - waist)),
+      'Diagram 54', 'Centre vent on the plate. Estimate the tack ½in. below the waist and allow a 1½in. return.');
+    rear.push(bottom, move(bottom, -1.5), move(tack, -1.5, -0.25), tack, base, p(0, depth / 2));
+    fold(tack, bottom);
   } else rear.push(...centreLine);
   cut('back', O, ...rear);
   part = 'forepart';
@@ -1529,6 +1676,7 @@ export function uniform(n: number, m: Measures) {
     p(
       great
         ? hemBack.x - (naval ? 6 : 5.25)
+        : service ? hipFront.x - (length - hip) / 8
         : hipFront.x + ((hipFront.x - frontSide.x) * (length - hip)) / (hip - waist),
       length,
     ),
@@ -1543,12 +1691,13 @@ export function uniform(n: number, m: Measures) {
             : 'Make the slit facings 1¼ins. by 6ins.',
     great
       ? 'Apply the hem overlap back from the back hem.'
+      : service ? 'Estimate ⅛in. back per inch of drop below 36 from Diagram 54.'
       : 'Extend from the hip in the waist seam direction, guessed.',
   );
   const frontJoin = move(backJoin, 0, raf ? 0.375 : 0);
   if (raf) {
     mark('front scye', frontJoin, 'Shape forepart scye to ⅜in. below 10.', 'Directly below the back seam head at 10.');
-    const match = mark('balance mark (forepart)', move(balance, -0.25), '¼in. overlap from 9 to the balance marks.', 'Three inches below 9 on the forepart side seam.');
+    const match = mark('balance mark (forepart)', move(balance, -0.25), 'There is ¼in. overlap on side-seams from 9 to balance marks 3ins. below 9.', 'Three inches below 9 on the forepart side seam.');
     notches.push(['balance mark (forepart)', move(match, 1)]);
   }
   const scyeStart = raf ? frontJoin : move(frontJoin, 2 * STEP);
@@ -1561,11 +1710,11 @@ export function uniform(n: number, m: Measures) {
       mark('T', lerp(hollow, tipDown, 0.5), 'T is midway C to 22.', 'Hollow the scye half an inch towards the front.');
       guides.push(['C', '22'], ['9', '16'], ['8', 'X']);
       const pitch = atLevel(floor, round.segments[1]!, depth);
-      frontPitch = mark('front pitch', pitch, 'Diagram 56, scye notch.', 'At the breast line below C, estimated from the plate.');
+      frontPitch = mark('front pitch', pitch, 'Chest line is dropped ⅝in. below 9 to 16, as M.', 'At the breast line below C, estimated from the plate.');
     } else {
       const pitch = jacketPitch({ start: flipPoint(tipDown), segments }, flipPoint(hollow));
-      frontPitch = mark('front pitch', flipPoint(pitch), 'Diagram 34A, P.', 'Estimate P on the lower round ⅝ inch behind the front upright.');
-      mark('back pitch', p(across, depth / 2), 'Diagram 34A, 23.', 'Estimate the back pitch at half the breast depth.');
+      frontPitch = mark('front pitch', flipPoint(pitch), '2 is squared from the pitch P.', 'Use Diagram 34A. Estimate P on the lower round ⅝ inch behind the front upright.');
+      mark('back pitch', p(across, depth / 2), 'O is squared from 1 and across from the back pitch at 23.', 'Use Diagram 34A. Estimate the back pitch at half the breast depth.');
       notches.push(['back pitch', p(across - 1, depth / 2)]);
     }
     notches.push(['front pitch', move(frontPitch, 1, 0.7)]);
@@ -1581,7 +1730,7 @@ export function uniform(n: number, m: Measures) {
     );
   } else if (naval) {
     mark(27, p(scye.x, armDepth), '27 and 28 are each 1in.', 'Lower the front scye line one inch below 11.');
-    mark(29, backJoin, '29 from 26 equals 2½ins.', 'Read the rise from 28 on the back upright, as drawn.');
+    mark(29, backJoin, '29 from 28 equals 2½ins.', 'Rise 2½in. from 28 on the back upright.');
     mark(40, p(front, top.y), '40 is squared up from 2.', 'Assume the centre front as shown in the plate.');
     mark(41, p(front - 1, top.y), '41 from 40 equals 1in.', 'Back from the front on the neck line.');
     mark(45, move(centre, 4.5), '45 from 12 equals 4½ins.', 'Width of stand at the breast line.');
@@ -1620,10 +1769,10 @@ export function uniform(n: number, m: Measures) {
           ? '28 is squared from 21, 29 and 30 also.'
           : service
             ? '43 from 42 equals one-sixth scale.'
-            : '28 from 27, one-sixth scale plus ⅝in.',
+            : '28 from 27 is one-sixth scale plus ⅝in.',
     raf
       ? 'Walk from 27 with an estimated ⅝in outward slope to 28.'
-      : 'Gorge at the end of the neck run. Height guessed on the army coat.',
+      : longArmy ? 'Square across from 35 to the upright through 21.' : 'Gorge at the end of the neck run.',
   );
   const gorgeEnd = reefer
     ? mark(40, move(notch, 1), '40 from 39 equals 1in.', 'Extend the gorge towards the lapel tip.')
@@ -1631,13 +1780,13 @@ export function uniform(n: number, m: Measures) {
   const peak = mark(
     reefer ? 43 : naval ? 44 : longArmy ? 36 : 'peak',
     reefer
-      ? move(gorgeEnd, 2.4, -1.8)
+      ? move(gorgeEnd, 1.8, -2.4)
       : naval
         ? move(notch, Math.sqrt(4.25 ** 2 - 1.15 ** 2), -1.15)
         : longArmy
           ? move(notch, 7.25)
           : service
-            ? move(notch, 2.3, 0.35)
+            ? p(front + 1.875, notch.y + 0.375)
             : move(notch, 6.2, -1),
     reefer
       ? 'Make the point of lapel (43) 3 ins. from 40 and add 3½ins. for the front edge at 44 and 45.'
@@ -1650,6 +1799,7 @@ export function uniform(n: number, m: Measures) {
             : 'Point of lapel is raised 1in. above R, approx. 6¼ins. from 28.',
     'Lapel tip. The angle of the peak is guessed from the engraving.',
   );
+  const reeferBreak = move(centre, 3.5, 3.25);
   if (service || naval || reefer) {
     const gorgeBase = move(top, 0, naval ? 2.25 : 2);
     mark(
@@ -1665,24 +1815,34 @@ export function uniform(n: number, m: Measures) {
         reefer ? '41 from 20 equals 1in.' : '45 from 21 equals 1in.',
         'Upper end of the lapel roll line.',
       );
-    fore.push(...openNeck(top, gorgeBase, gorgeEnd, reefer ? 0.5 : 0.56));
+    // On 50 and 54 the roll crosses the gorge where the curved neck becomes straight.
+    const roll = !naval && segmentIntersect(move(top, 1), reefer ? reeferBreak : move(centre, 1), gorgeBase, gorgeEnd);
+    fore.push(...openNeck(top, gorgeBase, gorgeEnd, roll ? dist(gorgeBase, roll) / dist(gorgeBase, gorgeEnd) : reefer ? 0.5 : 0.56));
     guides.push(reefer ? ['42', '40'] : service ? ['44', '43'] : ['43', '42']);
     if (naval) {
       // The forward leg drops on the upright through 42, ending above 12.
       gorgeDart(along(notch, gorgeBase, 0.5), p(notch.x, depth - 1.5), notch, 0.5);
+    } else if (service) {
+      fold(move(top, 1), move(centre, 1));
+      const tip = mark(48, move(station, 1.5), 'Take ½in. from the cut at 43 down to the breastline.',
+        'Estimate 48 on the breast line 1½in. forward of 20.');
+      gorgeDart(along(notch, gorgeBase, 0.5), tip, notch, 0.5);
     } else {
-      draw(move(top, 1), p(front + (reefer ? 3.5 : 1), depth + (reefer ? 3 : 0)));
-      gorgeDart(move(notch, -0.5, -0.2), service ? move(station, 1.5) : move(notch, -0.5, 2), notch, 0.5);
+      fold(move(top, 1), reeferBreak);
+      const mouth = along(gorgeEnd, gorgeBase, 1);
+      gorgeDart(along(gorgeEnd, gorgeBase, 1.5), move(mouth, -0.75, 3), mouth, 0.5);
     }
   } else {
     // The greatcoats reach 28 on a downward slope rather than levelling
     // off before the dart. Both handle positions are estimates.
-    fore.push(curve(move(top, 0.65, 1.7), move(notch, -1.65, raf ? -0.45 : -0.1), notch));
+    const neckline = curve(move(top, 0.65, 1.7), move(notch, -1.65, raf ? -0.45 : -0.1), notch);
+    fore.push(neckline);
     if (raf) {
       const other = along(notch, peak, 0.75);
       gorgeDart(notch, p(other.x, centre.y - 0.5), other, 0.75);
+    } else {
+      gorgeDart(move(notch, -0.5), move(notch, 0, 3), move(notch, 0.5), 1);
     }
-    else gorgeDart(move(notch, -0.5), centre, move(notch, 0.5), 1);
   }
   const frontAtWaist = move(
     frontWaist,
@@ -1692,7 +1852,7 @@ export function uniform(n: number, m: Measures) {
   if (reefer)
     mark(
       44,
-      move(centre, 3.5, 3),
+      reeferBreak,
       'Make the point of lapel (43) 3 ins. from 40 and add 3½ins. for the front edge at 44 and 45.',
       'Front overlap at the guessed roll end.',
     );
@@ -1731,21 +1891,34 @@ export function uniform(n: number, m: Measures) {
   );
   fore.push(peak);
   if (longArmy) {
-    for (const y of [waist - 2.5, waist, waist + 2.5]) {
-      const eye = p(front + 2.5, y);
+    const rim = curve(move(peak, -0.625, 5), move(frontAtWaist, 1.25, -5), frontAtWaist);
+    fore.push(rim);
+    const first = peak.y + 1;
+    const pitch = (frontAtWaist.y - first) / 3;
+    const end = mark('break', atLevel(peak, rim, first + 2 * pitch - 0.75), 'Diagram 53',
+      'Four eyes on the plate. Turn out two eyes and break ¾in. above the third. Space down to 37.');
+    const roll = mark('roll', move(top, 1), 'Diagram 53', 'Roll line on the plate. Estimate the stand one inch forward of 23.');
+    fold(roll, end);
+    for (let i = 0; i < 4; i++) {
+      const eye = move(i === 3 ? frontAtWaist : atLevel(peak, rim, first + pitch * i), -0.75);
       rows.push(flipPoint(eye));
-      buttons.push(flipPoint(p(front - 2.5, y)));
+      // The two eyes on the turned lapel have no working mates. Spread
+      // their show buttons clear of the collar and lapel on both fronts.
+      const opposite = p(2 * front - eye.x, eye.y);
+      const button = i < 2 ? mark(i ? 'lapel button' : 'collar button',
+        p(Math.max(scye.x + 0.75, opposite.x - (i ? 1.25 : 1.125)), eye.y),
+        'Diagram 53', 'Upper rows on the plate. Estimated show button clear of the turned edge and armhole.') : opposite;
+      buttons.push(flipPoint(button));
       hole(eye, -(OVERCOAT_BUTTON_DIAMETER + 0.125));
     }
-  }
-  if (naval) {
+  } else if (naval) {
     const breast = move(centre, 4.5);
     const upperEdge = curve(move(peak, 0.35, 2), move(breast, 0, -2), breast);
     const lowerEdge = curve(move(breast, 0, 3), move(frontAtWaist, 0, -3), frontAtWaist);
     fore.push(upperEdge, lowerEdge);
     // Six eyes on Diagram 51. The top two turn out with the lapel.
     const end = mark('break', atLevel(breast, lowerEdge, depth + 1.625),
-      'Diagram 51, roll line.', 'Estimate the break at the third eye, below 45.');
+      'Diagram 51', 'Roll line on the plate. Estimate the break at the third eye, below 45.');
     fold(move(top, 1), end);
     for (let i = -2; i <= 3; i++) {
       const y = end.y + 3.5 * i;
@@ -1762,7 +1935,7 @@ export function uniform(n: number, m: Measures) {
     const lowEdge = curve(move(at19, -0.3, 2), move(frontAtWaist, 0.35, -3), frontAtWaist);
     fore.push(highEdge, lowEdge);
     const end = mark('break', atLevel(at19, lowEdge, depth + 1.625),
-      'Diagram 56, line from 30 to the front edge.', 'Estimate the break 1⅝in. below 19.');
+      '30 from 20 equals 1¼in. for collar-stand.', 'Estimate the break 1⅝in. below 19.');
     fold(move(top, 1.25), end);
     // Four eyes in the engraving. The upper eye turns out on the lapel.
     for (let i = -1; i <= 2; i++) {
@@ -1773,29 +1946,45 @@ export function uniform(n: number, m: Measures) {
       hole(eye, -(OVERCOAT_BUTTON_DIAMETER + 0.125));
       buttons.push(flipPoint(p(2 * front - eye.x, y)));
     }
-  } else fore.push(curve(move(peak, longArmy ? -0.5 : 0.6, 3), move(frontAtWaist, 0, -4), frontAtWaist));
-  fore.push(
-    edge,
-    curve(move(edge, -6), move(frontBottom, 3, 0.3), frontBottom),
-    hipFront,
-    frontSide,
-  );
+  } else if (service) {
+    const end = move(centre, 1);
+    fore.push(curve(move(peak, 0, 2), move(end, 0.5, -2), end), frontAtWaist);
+    draw(end, move(end, 0.5), move(frontAtWaist, 0.5), move(edge, 0.5), edge);
+    // Four working buttons, estimated with the belt between the last two.
+    const spacing = (waist - depth) / 2.5;
+    for (let i = 0; i < 4; i++) {
+      const button = move(centre, 0, i * spacing);
+      buttons.push(flipPoint(button));
+      hole(button, -0.875);
+    }
+  } else if (reefer) {
+    // Bow out below 43, then turn gently back to the straight edge at 44.
+    fore.push(curve(move(peak, 1.125, 4), move(reeferBreak, 0.25, -3), reeferBreak));
+    for (let i = 0; i < 4; i++) {
+      const eye = move(reeferBreak, -0.5, 2.75 * i);
+      rows.push(flipPoint(eye));
+      buttons.push(flipPoint(p(2 * front - eye.x, eye.y)));
+      hole(eye, -0.875);
+    }
+  } else fore.push(curve(move(peak, -0.5, 3), move(frontAtWaist, 0, -4), frontAtWaist));
+  if (service) {
+    const drop = hip - waist;
+    // Ease out from the waist, arriving at 36 tangent to the short run to 37.
+    fore.push(edge, p(front, hemY), curve(p(front - 6, hemY), move(frontBottom, 4, 0.5), frontBottom),
+      hipFront, curve(move(hipFront, drop / 24, -drop / 3), move(frontSide, -1.125, drop / 3), frontSide),
+      curve(move(frontSide, 0.75, -2), move(frontJoin, STEP, 3), move(frontJoin, STEP)));
+  } else fore.push(edge, curve(move(edge, -6), move(frontBottom, 3, 0.3), frontBottom),
+    ...(reefer ? slit(frontSide, frontBottom, -1.25).reverse().slice(1) : [hipFront]), frontSide);
   if (raf) {
     const match = move(balance, -0.25);
     fore.push(curve(move(frontSide, 0, -1.5), move(match, 0, 1.25), match), p(match.x, depth));
   }
-  if (!raf) fore.push(move(frontJoin, STEP));
+  if (!raf && !service) fore.push(move(frontJoin, STEP));
   cut('forepart', scyeStart, ...fore);
   const cutX = great ? floor.x : scye.x - 2;
-  if (service || reefer)
-    mark(
-      service ? 39 : 37,
-      p(cutX, waist),
-      service
-        ? 'Shape out the remainder of 16 to 32 from the cut at 39.'
-        : 'Take out the remainder of 31 to 15 from the cut at 37.',
-      'Remaining third of waist suppression in the dart.',
-    );
+  if (service)
+    mark(39, p(cutX, waist), 'Shape out the remainder of 16 to 32 from the cut at 39.',
+      'Remaining third of waist suppression in the dart.');
   if (naval) {
     mark(
       38,
@@ -1812,14 +2001,29 @@ export function uniform(n: number, m: Measures) {
   }
   if (longArmy) {
     mark(39, floor, '39 is ½in. forward from 19.', 'Position of the underarm dart.');
-    mark(
-      40,
-      p(scye.x + 0.5, waist + 4),
+    const mid = mark(40, p(scye.x + 0.5, waist + 4.75),
       '40 is squared down from a point ½in. in front of 20, for centre of pocket.',
-      'Pocket centre line, depth guessed.',
-    );
-  }
-  if (raf) {
+      'Estimate the centre of the sloping mouth 4¾in. below the waist.');
+    const mouth = (dx: number) => move(mid, dx, -dx / 4);
+    const back = mark('pocket back', mouth(-3.25), '40 is squared down from a point ½in. in front of 20, for centre of pocket.', 'Estimate 6½in. across, rising 1 in 4.');
+    mark('pocket front', mouth(3.25), '40 is squared down from a point ½in. in front of 20, for centre of pocket.', 'Centre the mouth on 40.');
+    pocket(back, 6.5, 2.5, 1.625);
+    const foot = mouth(floor.x + 0.5 - mid.x);
+    const belly = lerp(floor, foot, (waist - floor.y) / (foot.y - floor.y));
+    const frontBelly = mark('front dart', move(belly, 4.5),
+      'Front dart is placed 4½ins. forward from under-arm dart.', 'Measure at waist level. Lean the head towards the front.');
+    for (const [kind, head, centre, end, width] of [
+      ['underarm', floor, belly, foot, 0.75],
+      ['front', move(frontBelly, 0.375, -4.75), frontBelly, move(frontBelly, -0.25, 3.5), 0.5],
+    ] as const) {
+      const [near, far] = dartMouth({ from: end, to: head }, centre, width, edge);
+      draw(head, near, end, far, head);
+      darts.push({ kind, tipUp: flipPoint(head), tipDown: flipPoint(end), belly: flipPoint(centre), width });
+    }
+    const slit = mark('sword slit', lerp(floor, foot, (waist - 1.75 - floor.y) / (foot.y - floor.y)),
+      'Sword slit and flap are marked on under-arm dart seam.', 'Estimate a five-inch slit astride the waist.');
+    draw(slit, move(slit, 2), move(slit, 2.25, 5), move(slit, 0.25, 5));
+  } else if (raf) {
     const d = mark(
       'D',
       move(base, m.waist / 2 + 4),
@@ -1834,13 +2038,30 @@ export function uniform(n: number, m: Measures) {
     const [near, far] = dartMouth({ from: h, to: floor }, belly, 0.5, edge);
     draw(floor, near, h, far, floor);
     darts.push({ kind: 'underarm', tipUp: flipPoint(floor), tipDown: flipPoint(h), belly: flipPoint(belly), width: 0.5 });
-    const mouth = mark('pocket back', move(h, -2, 0.75), 'Diagram 56, sloping flap.', 'Two inches back from H along the pocket.');
-    mark('pocket front', move(mouth, 6.5, -2.4375), 'Diagram 56, sloping flap.', 'Rise three eighths of an inch per inch of run.');
+    const mouth = mark('pocket back', move(h, -2, 0.75), 'Diagram 56', 'Sloping flap on the plate. Two inches back from H along the pocket.');
+    mark('pocket front', move(mouth, 6.5, -2.4375), 'Diagram 56', 'Sloping flap on the plate. Rise three eighths of an inch per inch of run.');
     pocket(mouth, 6.5, 2.5, 2.4375);
+  } else if (reefer) {
+    const head = p(cutX, depth);
+    const foot = p(cutX + 0.5, waist + 3.375);
+    const belly = mark(37, lerp(head, foot, (waist - depth) / (foot.y - depth)),
+      'Take out the remainder of 31 to 15 from the cut at 37.',
+      'Lean 36 forward half an inch to the welt and intersect the waist, estimated from Diagram 50.');
+    const width = allowance / 3;
+    const [near, far] = dartMouth({ from: foot, to: head }, belly, width, edge);
+    draw(head, near, foot, far, head);
+    darts.push({ kind: 'underarm', tipUp: flipPoint(head), tipDown: flipPoint(foot), belly: flipPoint(belly), width });
+    // Drop the 6¼″ welt 3/16″ towards centre front, meeting the dart on its upper edge.
+    const run = 6.25, drop = 0.1875;
+    const back = move(foot, -1.5, -1.5 * drop / run);
+    const end = move(back, run, drop);
+    const welt = [back, end, move(end, 0, 0.375), move(back, 0, 0.375)];
+    draw(...welt, back);
+    hipWelt = welt.map(flipPoint);
   } else if (naval) {
     const mouth = mark('pocket back', p(cutX - 1.375, waist + 5.25),
-      'Diagram 51, pocket.', 'Estimate the back of the pocket from the line through 38.');
-    mark('pocket front', move(mouth, 7), 'Diagram 51, pocket.', 'Seven-inch horizontal pocket mouth, estimated from the plate.');
+      'Diagram 51', 'Estimate the back of the pocket from the line through 38.');
+    mark('pocket front', move(mouth, 7), 'Diagram 51', 'Seven-inch horizontal pocket mouth, estimated from the plate.');
     pocket(mouth, 7, 3);
     const foot = move(mouth, 1.875);
     const belly = lerp(floor, foot, (waist - floor.y) / (foot.y - floor.y));
@@ -1848,23 +2069,42 @@ export function uniform(n: number, m: Measures) {
     const [near, far] = dartMouth({ from: foot, to: floor }, belly, width, edge);
     draw(floor, near, foot, far, floor);
     darts.push({ kind: 'underarm', tipUp: flipPoint(floor), tipDown: flipPoint(foot), belly: flipPoint(belly), width });
-  } else dart(p(cutX, waist), longArmy ? 0.75 : allowance / 3, waist - armDepth, 3, 'underarm');
+  } else dart(p(cutX, waist), allowance / 3, waist - armDepth, service ? 3.5 : 3, 'underarm');
   if (service) {
-    for (const dx of [1, 3.5])
-      dart(
-        mark(
-          dx === 1 ? 40 : 41,
-          p(scye.x + dx, waist),
-          'Take ½in. from each dart at 40 and 41.',
-          'Front dart station guessed from the engraving.',
-        ),
-        0.5,
-        5,
-        3,
-      );
-    pocket(move(scye, 1, -0.8), 6.5, 7.25);
-    pocket(move(frontWaist, -13, 1.5), 10, 10);
-    pocket(move(frontWaist, -13, 1.5), 10, 3);
+    for (const [id, dx] of [[40, 1], [41, 3.5]] as const) {
+      const belly = mark(id, p(scye.x + dx, waist), 'Take ½in. from each dart at 40 and 41.',
+        'Estimate three inches above and below the waist from Diagram 54.');
+      dart(belly, 0.5, 3, 3);
+    }
+    // Pocket proportions and slope estimated from p.119. Keep the breast
+    // patch clear of centre front and the lower patch clear of the hem.
+    const width = Math.min(6.5, front - scye.x - 2);
+    const breastAt = (x: number, y: number) => move(scye, 1 + x, y - 0.875 + 0.25 * x / width);
+    const h = waist - depth - 0.5;
+    const breast = [breastAt(0, 0), breastAt(width, 0)];
+    for (const side of [1, -1]) for (let i = 0; i <= 4; i++) {
+      const angle = Math.PI * (side === 1 ? i : i + 4) / 8;
+      breast.push(breastAt((side === 1 ? width - 0.5 : 0.5) + 0.5 * Math.cos(angle), h - 0.5 + 0.5 * Math.sin(angle)));
+    }
+    const scallop = (t: number) => breastAt(width * t, 2.375 - 0.35 * Math.abs(Math.sin(2 * Math.PI * t)));
+    const breastFlap = [breast[0]!, breast[1]!];
+    for (let i = 24; i >= 0; i--) breastFlap.push(scallop(i / 24));
+    const pleat = [scallop(1 / 3), scallop(2 / 3),
+      breastAt(2 * width / 3, h), breastAt(width / 3, h)];
+    const halfFlap = Math.min(5.25, (front - frontSide.x - 3.5) / 2);
+    const mid = front - 2.75 - halfFlap;
+    const hipFlap = [p(mid - halfFlap, waist + 1.5), p(mid + halfFlap, waist + 1.5),
+      p(mid + halfFlap + 0.125, waist + 5), p(mid - halfFlap - 0.125, waist + 5)];
+    const hipPatch = [p(mid - halfFlap + 0.625, waist + 3.5), p(mid + halfFlap - 0.625, waist + 3.5),
+      p(mid + halfFlap - 0.125, length - 0.875), p(mid - halfFlap + 0.125, length - 1)];
+    const flapButtons = [breastAt(width / 2, 1.625), p(mid, waist + 4.125)];
+    for (const outline of [breast, breastFlap, hipPatch, hipFlap]) draw(...outline, outline[0]!);
+    draw(pleat[0]!, pleat[3]!);
+    draw(pleat[1]!, pleat[2]!);
+    for (const button of flapButtons) draw(move(button, 0, -0.375), move(button, 0, 0.375));
+    patches = { breast: breast.map(flipPoint), breastFlap: breastFlap.map(flipPoint),
+      hip: hipPatch.map(flipPoint), hipFlap: hipFlap.map(flipPoint),
+      pleat: pleat.map(flipPoint), flapButtons: flapButtons.map(flipPoint) };
     part = 'belt';
     const loop = mark(
       '55A',
@@ -1882,23 +2122,37 @@ export function uniform(n: number, m: Measures) {
     cut('belt runner', tape, move(tape, 2.5), move(tape, 2.5, -0.5), move(tape, 0, -0.5));
     draw(move(loop, 0, -0.25), move(loop, 0.375, -0.25));
     draw(move(loop, 0, -1.25), move(loop, 0.375, -1.25));
-  } else if (raf || longArmy) {
-    if (!raf) pocket(p(cutX - 2, waist + 5), 6.5, 2.5, 2);
-    if (raf) {
-      part = 'belt';
-      const end = mark(
-        '57.4',
-        p(-8, waist - 6),
-        'Section 4.—Here is depicted the half-belt, which should be 2½ins. wide; it is lined with the same material as the coat.',
-        'Half-belt outside the back. Length guessed from the waist.',
-      );
-      const start = move(end, -2 * waistBack.x);
-      cut('half-belt', start, end, move(end, 0, 2.5), move(start, 0, 2.5));
-      const left = move(start, 1.5, 1.25), right = move(end, -1.5, 1.25);
-      buttons.push(flipPoint(left), flipPoint(right));
-      hole(left, 1.125);
-      hole(right, -1.125);
-    } else dart(p(cutX + 4.5, waist), 0.75, 4, 4);
+  } else if (longArmy) {
+    // Lay out the pointed shoulder strap and the turnback seen on the
+    // sideways sleeve clear of the coat. The cuff is shown opened flat.
+    const strap = p(-12, 5);
+    const span = dist(top, tipDown) - 0.75;
+    cut('epaulette', strap, move(strap, span - 0.875), move(strap, span, 0.875),
+      move(strap, span - 0.875, 1.75), move(strap, 0, 1.75));
+    hole(move(strap, span - 0.875, 0.875), -0.75);
+    const cuff = p(-20, 25);
+    cut('turnback cuff', cuff, move(cuff, 14), move(cuff, 14.5, 6), move(cuff, -0.5, 6));
+    draw(move(cuff, -0.5, 5.75), move(cuff, 14.5, 5.75));
+    const { beltHalf, button } = armyPleat;
+    const mid = p(-12, waist);
+    const end = (sign: number) => [move(mid, sign * beltHalf, -1), move(mid, sign * (beltHalf - 0.75)),
+      move(mid, sign * (beltHalf - 0.75), 1)] as const;
+    cut('half-belt', ...end(-1), ...Array.from(end(1)).reverse());
+    for (const sign of [-1, 1]) hole(move(mid, sign * button), -sign * 1.125);
+  } else if (raf) {
+    part = 'belt';
+    const end = mark(
+      '57.4',
+      p(-8, waist - 6),
+      'Section 4.—Here is depicted the half-belt, which should be 2½ins. wide; it is lined with the same material as the coat.',
+      'Half-belt outside the back. Length guessed from the waist.',
+    );
+    const start = move(end, -2 * waistBack.x);
+    cut('half-belt', start, end, move(end, 0, 2.5), move(start, 0, 2.5));
+    const left = move(start, 1.5, 1.25), right = move(end, -1.5, 1.25);
+    buttons.push(flipPoint(left), flipPoint(right));
+    hole(left, 1.125);
+    hole(right, -1.125);
   } else if (naval) {
     const { beltHalf, beltWidth, button } = navalPleat;
     const end = p(-8, waist - beltWidth / 2), start = move(end, -2 * beltHalf);
@@ -1906,11 +2160,6 @@ export function uniform(n: number, m: Measures) {
     const inset = beltHalf - button;
     hole(move(start, inset, beltWidth / 2), 1.125);
     hole(move(end, -inset, beltWidth / 2), -1.125);
-  } else {
-    draw(p(cutX - 1, waist + 3), p(cutX + 6, waist + 3));
-    for (let i = 0; i < 4; i++) buttons.push(flipPoint(move(frontWaist, -2.8, (i - 1.5) * 2.6)));
-    for (const q of [hemBack, frontBottom])
-      draw(move(q, 0, -6), move(q, q === hemBack ? 1.25 : -1.25, -6), move(q, q === hemBack ? 1.25 : -1.25));
   }
   return finish();
 }

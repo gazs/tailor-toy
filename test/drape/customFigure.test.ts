@@ -446,3 +446,17 @@ describe('custom figure', () => {
     expect(() => customFigure({ scyeDepth: 14, naturalWaist: 14 })).toThrow(/underarm/);
   });
 });
+
+it('shares Diagram 17’s waist increase between the abdomen and sides on the 42″ frame', () => {
+  const { form, landmarks } = drapeGarment('cpg-corpulent-sb-jacket');
+  const { waist, chest, seat, nape } = form.levels;
+  const normal = customFigure({ chart: 'corpulentJacket', waist: 39, abdomen: 0 }).form.levels.waist;
+  expect(2 * (waist.a - normal.a)).toBeCloseTo(1.27, 1);
+  expect(waist.z - waist.b).toBeCloseTo(normal.z - normal.b, 2);
+  expect(waist.z + waist.b - (chest.z + chest.b)).toBeCloseTo(1.52, 1);
+  expect(nape.y - chest.y).toBeCloseTo(10);
+  expect(waist.y - seat.y).toBeCloseTo(9);
+  for (const [label, inches] of Object.entries({
+    chest: 42, waist: 44, seat: 44, neck: 16.5, 'natural waist': 17.5, 'half back': 8.75, 'half chest': 9.125,
+  })) expect(landmarks!.tapes.find(t => t.label === label)!.length / CM_PER_IN, label).toBeCloseTo(inches, 1);
+});

@@ -130,7 +130,7 @@ function backOutline(p: ReeferPoints, edges: Readonly<Record<string, Path>>): Al
   return {
     start: copy(p['O']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['back side seam']!.segments, by: A },
@@ -151,7 +151,7 @@ function forepartOutline(p: ReeferPoints, edges: Readonly<Record<string, Path>>)
   return {
     start: copy(p['NF']),
     stretches: [
-      { segments: edges['gorge']!.segments, by: A },
+      { segments: edges['gorge']!.segments, by: 0 },
       { segments: edges['lapel top']!.segments, by: FINISHED_EDGE },
       { segments: edges['lapel edge']!.segments, by: FINISHED_EDGE },
       { segments: edges['front edge']!.segments, by: FINISHED_EDGE },

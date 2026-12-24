@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seamBending } from '../../src/drape/seamBending';
 import { drapeGarment } from '../../src/drape/garments';
-import { buildMesh, loungeFittingStage } from '../../src/drape/mesh';
+import { buildMesh, fittingStage } from '../../src/drape/mesh';
 import { createNewtonDrape, dihedral, NEWTON_SCHEDULE } from '../../src/drape/newton';
 
 const cloth = { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 20000 };
@@ -65,7 +65,7 @@ describe('torso dressing', () => {
 
 it.each([.5, .75])('presses both lengthwise seams of each sleeve without pressing the sleeve head flat at %s', pitch => {
   const g = drapeGarment('mtoc-lounge-jacket');
-  const mesh = loungeFittingStage(buildMesh(g.plan, g.creases, pitch, g.folds, g.pleatFolds, g.fine), 'without-collar');
+  const mesh = fittingStage(buildMesh(g.plan, g.creases, pitch, g.folds, g.pleatFolds, g.fine), 'without-collar');
   const pressedSeams = seamBending(mesh.seams).filter(s => s.multiplier === 80).map(s => s.pairs);
   const sleeves = mesh.seams.filter(s => s.join === 'forearmSeam' || s.join === 'hindarmSeam');
   expect(sleeves).toHaveLength(4);
@@ -144,8 +144,8 @@ it('trues the lounge neckline across both shoulder joins without moving the nape
       const end = shoulder.pairs.at(-1)![side];
       expect(end).toBe(neck.at(side ? 0 : -1)![1]);
       // Net shoulder ends of the untrued 36″ block, in mesh coordinates.
-      expect(Math.abs(r[2 * end]!)).toBeCloseTo(side ? 16.156181 : 3.032534, 5);
-      expect(r[2 * end + 1]).toBeCloseTo(side ? -0.287744 : 0.584003, 5);
+      expect(Math.abs(r[2 * end]!)).toBeCloseTo(side ? 16.413943 : 3.032534, 5);
+      expect(r[2 * end + 1]).toBeCloseTo(side ? -0.212621 : 0.584003, 5);
       const bearing = (v: number) => Math.atan2(r[2*v+1]! - r[2*end+1]!, r[2*v]! - r[2*end]!);
       turn += Math.acos(Math.cos(bearing(shoulder.pairs.at(-2)![side]) - bearing(neck.at(side ? 1 : -2)![1])));
     }

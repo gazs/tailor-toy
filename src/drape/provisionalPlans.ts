@@ -1,3 +1,4 @@
+import { fittedStandCollar } from '../draft/mtoc2/standCollar';
 // Example cuts with temporary braces and approximate sleeve pitch.
 // These use the same construction as the before/after fitting photographs.
 import { draftFcSleeve } from '../draft/firstCourse/sleeve';
@@ -470,19 +471,12 @@ export function provisionalEntries(
         const withNeck = cutGorgeDart(rings.forepart!, neck, { mouthA: l, mouthB: r, tip });
         rings.forepart = forepartWithDartList(withNeck, patrolBodyDarts(p), e['forepart hem']!.start, 5);
         const span = edgeLength(back) + edgeLength(inner) + edgeLength(outer);
-        const height = 1.75, rise = 0.25, rake = 0.375;
-        const cb = { x: 0, y: 0 }, top = { x: 0, y: height };
-        const lower = { x: span, y: rise };
-        const upper = { x: span - rake, y: rise + Math.sqrt(height ** 2 - rake ** 2) };
-        const bow = (a: Point, b: Point): Segment => ({ kind: 'cubic', c1: { x: a.x + (b.x - a.x) / 3, y: a.y },
-          c2: { x: 2 * b.x / 3 + a.x / 3, y: b.y }, to: b });
-        const seam = { start: cb, segments: [bow(cb, lower)] };
-        rings.collar = flipRing({ start: cb, stretches: [
-          ...seam.segments, { kind: 'line' as const, to: upper }, ...rev({ start: top, segments: [bow(top, upper)] }).segments,
-          { kind: 'line' as const, to: cb },
-        ].map(segment => ({ by: 0, segments: [segment] })) });
-        pair('collar', head(seam, edgeLength(back)), 'back', back, 'collar');
-        chain([piece('collar', tail(seam, edgeLength(back)))], [piece(front, inner), piece(front, outer)], 'collar');
+        const { start: cb, segments } = fittedStandCollar(span, edgeLength(back));
+        const lower = segments[1]!.to, upper = segments[2]!.to, top = segments[3]!.to;
+        rings.collar = flipRing({ start: cb, stretches: segments.map(segment => ({ by: 0, segments: [segment] })) });
+        pair('collar', { start: cb, segments: [segments[0]!] }, 'back', back, 'collar');
+        chain([piece('collar', { start: segments[0]!.to, segments: [segments[1]!] })],
+          [piece(front, inner), piece(front, outer)], 'collar');
         mirrors.push({ join: 'centreBackSeam', edge: piece('collar', { start: cb, segments: [{ kind: 'line', to: top }] }) });
         // Model a concealed closure along the two standing edges. It
         // releases with the front buttons and adds no visible buttons.

@@ -62,7 +62,7 @@ export const PLEATED_TROUSER_POINTS: readonly PointDef[] = [
   {
     id: 'O',
     part: 'topside',
-    book: '(the origin)',
+    book: 'O',
     reading: 'The origin, on the fork line. Every other point hangs off it.',
     resolve: () => at(0, 0),
   },

@@ -10,9 +10,9 @@ export function liningBack(key: string, panel: string): boolean {
   return key.includes('-waistcoat') && (panel === 'back' || panel === 'back mirrored');
 }
 
-// The exposed patrol stands use the jacket cloth on both halves.
+// The exposed upright stands use the jacket cloth on both halves.
 export function feltUndercollar(key: string, panel: string): boolean {
-  return key !== 'mtoc2-no1-dress-jacket' && key !== 'cpg-patrol-jacket' && panel.includes('collar');
+  return key !== 'mtoc2-no1-dress-jacket' && key !== 'cpg-army-no1-jacket' && key !== 'cpg-patrol-jacket' && key !== 'cpg-clerical-frock-coat' && panel.includes('collar');
 }
 
 export const WINDOWPANE_REPEAT = 3;
@@ -23,11 +23,14 @@ export const FABRICS: Record<string, { readonly name: string; readonly fabric?: 
   poplin: { name: 'Pale blue poplin', fabric: { colour: '#b4cee4', finish: 'poplin' } },
   linen: { name: 'Natural linen', fabric: { colour: '#c6b69e', finish: 'linen' } },
   velvet: { name: 'Bottle green velvet', fabric: { colour: '#23453a', finish: 'velvet' } },
+  blackWool: { name: 'Black wool', fabric: { colour: '#27272b' } },
   navy: { name: 'Navy', fabric: { colour: '#2b3550' } },
   tweed: { name: 'Olive herringbone tweed', fabric: { colour: '#817653', finish: 'tweed' } },
   camel: { name: 'Camel coating', fabric: { colour: '#aa8769', finish: 'flannel' } },
+  khaki: { name: 'Army khaki coating', fabric: { colour: '#706749', finish: 'flannel' } },
   rafBlue: { name: 'RAF blue-grey coating', fabric: { colour: '#56647b', finish: 'flannel' } },
   flannel: { name: 'Mid-grey flannel', fabric: { colour: '#8a8984', finish: 'flannel' } },
+  scarletWool: { name: 'Hunt scarlet · wool lapels', fabric: { colour: '#ae3429' } },
   scarlet: { name: 'Hunt scarlet · satin lapels', fabric: { colour: '#ae3429', finish: 'barathea' } },
   dinner: { name: 'Dinner suit', fabric: { colour: '#222328', finish: 'barathea' } },
   boating: { name: 'Boating stripe · navy, claret & cream', fabric: {

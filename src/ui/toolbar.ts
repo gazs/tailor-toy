@@ -11,6 +11,7 @@
  * here, so the chrome and the canvas cannot drift apart.
  */
 
+import { enablePatternSearch } from './patternSearch';
 import type { ToolName } from '../tools/types';
 import type { JoinName } from '../draft/joins';
 import { formatWorldLength } from '../units';
@@ -242,6 +243,7 @@ export function createToolbar(
 
   const sampleGroup = div('ve-group');
   const picker = document.createElement('select');
+  enablePatternSearch(picker);
   picker.className = 've-select';
   picker.title = 'Show another draft';
   // Grouped by book, because two books can name a draft the same thing and the

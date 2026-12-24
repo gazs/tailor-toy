@@ -372,7 +372,20 @@ await reload();
 // the one draft with `chartSuggestions: false`, so it is the draft most likely
 // to break the shell rather than itself.
 {
-  await page.selectOption('select', 'cpg-corpulent-trousers');
+  const picker = page.locator('.ve-select');
+  const original = await picker.inputValue();
+  const search = page.locator('.pattern-search:popover-open input');
+  await picker.click();
+  await search.fill('muller');
+  check('Search ignores accents', await page.locator('.pattern-search:popover-open [role=option]').count() > 0);
+  await search.fill('zzznomatch');
+  check('Empty search results show a message', await page.getByText('No matching patterns').isVisible());
+  await search.press('Escape');
+  check('Escape preserves the current pattern', await picker.inputValue() === original);
+  await picker.press('t');
+  await search.fill('trousers corpulent cpg');
+  await search.press('Enter');
+  check('Enter loads the matching pattern', await picker.inputValue() === 'cpg-corpulent-trousers');
   await page.waitForTimeout(400);
 
   const drawn = await page.evaluate(() => ({

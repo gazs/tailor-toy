@@ -135,15 +135,14 @@ describe('the waist', () => {
     }
   });
 
-  it('keeps the centre back net — the one edge on either piece that is', () => {
+  it('keeps the centre back and back neck net', () => {
     // 0 is the nape, on the body's own centre back, and the back neck is stepped off
     // from that line. A turning inside it would take half an inch out of the finished
     // back neck. Read off the ring rather than a constant, so it fails if the outline
     // stops agreeing with the reasoning.
     const back = draftWaistcoatPieces(m).rings['back']!;
-    const net = back.stretches.filter((st) => st.by === 0);
-    // Two: the dart (a hole, not an edge) and the centre back seam.
-    expect(net.length).toBe(2);
+    expect(back.stretches[0]!.by).toBe(0);
+    expect(back.stretches.at(-1)!.by).toBe(0);
   });
 });
 
@@ -178,7 +177,7 @@ describe('the front fish, as built into the piece', () => {
   /** The excursion runs foot -> tipDown -> near -> tipUp -> far -> tipDown -> foot. */
   const fishOf = (measures = m) => {
     const ring = draftWaistcoatPieces(measures).rings['forepart']!;
-    const pts = ring.stretches.find((s) => s.by === 0)!.segments.map((seg) => seg.to);
+    const pts = ring.stretches.at(4)!.segments.map((seg) => seg.to);
     return { tipDown: pts[0]!, tipUp: pts[2]!, foot: pts[5]! };
   };
 
@@ -241,7 +240,7 @@ describe("both darts' mouths", () => {
 
   it('spreads the front fish square to its own axis, not along the waist line', () => {
     const fp = draftWaistcoatPieces(m).rings['forepart']!.stretches
-      .find((s) => s.by === 0)!.segments.map((seg) => seg.to);
+      .at(4)!.segments.map((seg) => seg.to);
     const [tipDown, near, tipUp, far] = [fp[0]!, fp[1]!, fp[2]!, fp[3]!];
     expect(square(tipDown, tipUp, near, far)).toBeCloseTo(90, 6);
     // Which is what makes the two sides the same length — the reason the rule exists.
@@ -257,7 +256,7 @@ describe("both darts' mouths", () => {
     // it removed 0.12in at the waist where the book says ¾in — and `waistcoatEase` had
     // been assuming ¾in all along, so the drawn piece and the arithmetic disagreed.
     const bp = draftWaistcoatPieces(m).rings['back']!.stretches
-      .find((s) => s.by === 0)!.segments.map((seg) => seg.to);
+      .at(5)!.segments.map((seg) => seg.to);
     const [waistNear, tip, waistFar] = [bp[0]!, bp[1]!, bp[2]!];
     expect(Math.hypot(waistNear.x - waistFar.x, waistNear.y - waistFar.y)).toBeCloseTo(0.75, 9);
     // Square to its axis too — and because THAT axis is vertical, square to it happens to
@@ -349,13 +348,8 @@ describe('the assembled pieces', () => {
     // A dart is not an edge of the piece, it is a hole in the middle of one, so insetting
     // it would draw a sewing line round a shape that already is one.
     //
-    // The back has TWO net stretches and the forepart one, and the difference is the
-    // whole centre-back argument: the back's dart, plus the centre back seam itself,
-    // where the drafted line is the sewing line because 0 sits on the body's own centre
-    // back. Counted rather than named, so giving a dart an allowance by accident fails
-    // here — which is what this test caught when the centre back changed.
-    expect(rings['forepart']!.stretches.filter((s) => s.by === 0).length).toBe(1);
-    expect(rings['back']!.stretches.filter((s) => s.by === 0).length).toBe(2);
+    expect(rings.forepart!.stretches.map(s => s.by)).toEqual([0.25, 0.25, 0.25, 0, 0, 0, 0]);
+    expect(rings.back!.stretches.map(s => s.by)).toEqual([0, 0.25, 0.25, 0.25, 0, 0, 0, 0]);
   });
 
   it('runs the forepart outline on to C, which is not part of the seam', () => {

@@ -46,8 +46,7 @@ import { BACK_NECK_NET, CENTRE_BACK_NET, LOUNGE_BASE } from './loungeJacketBase'
  * Apply the chapter’s ¼in allowance by default. The centre back is sewn in
  * the mark and the net back neckline meets it at point 0.
  *
- * The finished edges — the front edge and the lapel above it, and the hem where the
- * book takes the full length bare — are net: `allowances.ts#FINISHED_EDGE`.
+ * The finished edges — the front edge and the lapel above it, neck curves and hem — are net: `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
 
@@ -100,7 +99,7 @@ export function backOutline(p: JacketPoints, edges: Record<string, Path>): Allow
       // turning inside a turning is not a thing. See `loungeJacket.ts#STEP`.
       { segments: edges['back step']!.segments, by: 0 },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       // "the centre back seam is sewn in the mark".
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],

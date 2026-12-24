@@ -48,7 +48,7 @@ export const PLUS_FOURS: DraftModule<BreechesMeasures> = {
   open: [
     'The engraving shows roughly 8⅞in below the knee. The draft uses the printed minimum of 10in.',
     'Read 2½in as total dart intake on each half. This closes to the measured small with ¼in seams.',
-    'Estimated free curves, pleat depths, dart spacing, back dart direction and buckle detail. Strap includes two ¼in seams.',
+    'Hem dart spacing, seat curve junction above fork, lower side sweep, pleat depths, back dart direction and buckle detail are estimates. Strap includes two ¼in seams.',
   ],
   validate(m) {
     const issues = validateBreeches(m);

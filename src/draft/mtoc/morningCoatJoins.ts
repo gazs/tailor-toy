@@ -181,7 +181,7 @@ export function morningCoatJoinSet(
       // smoothly across only where it meets the seam SQUARE. `morningCoatSeams.ts#backNeck`
       // leaves 0 horizontally for exactly this reason, and this is the check that says so.
       sides: (() => {
-        const withCorner = cornerOf({ ...spine.onto, body: p['12'] }, edge('back neck'), 0, A);
+        const withCorner = cornerOf({ ...spine.onto, body: p['12'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),

@@ -83,7 +83,7 @@ function backOutline(p: VincentJacketPoints, edges: Readonly<Record<string, Path
   return {
     start: copy(p['O']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['back side seam']!.segments, by: A },
@@ -105,7 +105,7 @@ function forepartOutline(p: VincentJacketPoints, edges: Readonly<Record<string, 
       { segments: edges['forepart hem']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

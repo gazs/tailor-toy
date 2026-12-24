@@ -59,15 +59,9 @@ import {
 } from './waistcoatSeams';
 
 /**
- * Every edge carries ¼in.
- *
- * The trouser table (`allowances.ts#TROUSER_ALLOWANCES`) is a default-plus-exceptions
- * because the trade's rule of thumb is one: long seams always, the rise sometimes, the
- * hem net. **This section of MTOC states its rule outright and admits no exception it
- * does not name** (p. 77): *"In all the drafts shown throughout this section allowance
- * is made for ¼″ seams, except where otherwise stated."* Diagram 10 states otherwise
- * nowhere, so there is nothing to except — including the bottom edge, which on a
- * waistcoat is faced or lined rather than turned up, and is a seam like the rest.
+ * Apply the section’s ¼″ allowance to shoulders, sides and scyes.
+ * The neck, opening, centre back and hem are net. Add turnings outside
+ * these lines when cutting.
  */
 const A = WAISTCOAT_SEAM_ALLOWANCE;
 
@@ -75,7 +69,7 @@ const A = WAISTCOAT_SEAM_ALLOWANCE;
  * ...except the **centre back seam**, which is net: the drafted line is the line the
  * cloth is *sewn* on, and the turning is added outside it when cutting.
  *
- * The one exception to p. 77's blanket rule. Two things say it has to be:
+ * Two checks locate the centre back on the sewing line.
  *
  * **The neck.** 0 is the nape, on the body's own centre back, and the back neck width is
  * stepped off from that line — *"5 from 0 is ⅙ working scale plus ½″"*. If the drafted
@@ -90,12 +84,6 @@ const A = WAISTCOAT_SEAM_ALLOWANCE;
  * figures, which is the strongest check on this draft: they depend on 15's position, both
  * darts, the side-seam suppression and every allowance at once.
  *
- * The consequence for whoever cuts this: **the pattern is not a cut line all the way
- * round.** Everywhere but the centre back the drafted edge is what you cut to; at the
- * centre back it is what you sew to, and a turning goes outside it. That is the same
- * division the tailor draws for inlays — *"only added when cutting the pattern out of the
- * cloth"* — and `AllowedRing` records it honestly by carrying zero there rather than
- * pretending the two lines coincide.
  */
 const CENTRE_BACK_NET = 0;
 
@@ -164,16 +152,16 @@ function backOutline(p: WaistcoatPoints, edges: Record<string, Path>): AllowedRi
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['back side seam']!.segments, by: A },
-      { segments: hemToDart.segments, by: A },
+      { segments: hemToDart.segments, by: 0 },
       // The dart is not an edge of the piece — it is cloth taken out of the middle of
       // it — so it is NET. Insetting it would draw a sewing line around a shape that
       // already is one. Same reasoning as the trouser fish dart.
       { segments: notch.segments, by: 0 },
-      { segments: dartToFour.segments, by: A },
+      { segments: dartToFour.segments, by: 0 },
       // 4 -> 3 -> 1 -> 0: the spine. An S, not the three straight segments this was
       // built with first — see `waistcoatSeams.ts#centreBackSeam`.
       //
@@ -260,7 +248,7 @@ function forepartOutline(p: WaistcoatPoints, edges: Record<string, Path>): Allow
       { segments: edges['forepart shoulder']!.segments, by: A },
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: hemToDart.segments, by: A },
+      { segments: hemToDart.segments, by: 0 },
       // The fish, reached by a zero-width bridge up from the hem and left the same
       // way. A lens in the MIDDLE of a piece cannot be routed like the trouser fish,
       // whose tip sits on the waist edge and can simply be visited: this one touches
@@ -268,8 +256,8 @@ function forepartOutline(p: WaistcoatPoints, edges: Record<string, Path>): Allow
       // in opposite directions, so it encloses nothing and the lens's area is all that
       // the excursion contributes.
       { segments: fish.segments, by: 0 },
-      { segments: dartToEnd.segments, by: A },
-      { segments: reverseRun(edges['front edge']!).segments, by: A },
+      { segments: dartToEnd.segments, by: 0 },
+      { segments: reverseRun(edges['front edge']!).segments, by: 0 },
     ],
   };
 }

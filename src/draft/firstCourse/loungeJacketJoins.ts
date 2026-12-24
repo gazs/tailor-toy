@@ -149,10 +149,8 @@ export function fcJacketJoinSet(
       // smoothly across only where it meets the seam SQUARE. `loungeJacketSeams.ts#backNeck`
       // leaves 0 horizontally for exactly this reason, and this is the check that says so.
       sides: (() => {
-        // The centre back is net, so the corner is 0 in from the seam and ¼in in from the
-        // neck; both sides are the same side, so both get the same corner and the lap comes
-        // out as nothing, which is what a net seam laps by.
-        const withCorner = cornerOf({ ...spine.onto, body: p['10X'] }, edge('back neck'), 0, A);
+        // Both lines meet at the nape without an inset.
+        const withCorner = cornerOf({ ...spine.onto, body: p['10X'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       // The back's hem crosses this seam at CB exactly as the neck does at 0, and it is

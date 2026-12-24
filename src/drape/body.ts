@@ -601,7 +601,7 @@ export function hisMullerTapes(bandWidth: number, sole: number): { tapes: Tape[]
 
 // Only the settings are needed to reconstruct a garment's form in the
 // standalone viewer and solver worker. The distance functions stay local.
-export type DraftFigure = 'women' | 'corpulent';
+export type DraftFigure = 'women' | 'corpulent' | 'corpulentJacket' | 'corpulentWaistcoat' | 'corpulentDress' | 'corpulentMorning';
 export type FormSettings = 'plain' | DraftFigure | { pads: number; chart?: 'mtoc' } | { measures: MullerMeasures; bandOver: number };
 
 /** The form that is simply him: every height and girth his own, nothing stretched. */

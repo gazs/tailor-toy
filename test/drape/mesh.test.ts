@@ -86,8 +86,8 @@ describe('the drape garments', () => {
   it('presses the trousers front and back, and buttons the waistcoat', () => {
     expect(buildMesh(drapeGarment('muller-no-dart-trousers').plan, drapeGarment('muller-no-dart-trousers').creases).creaseEdges.length).toBeGreaterThan(100);
     const vest = buildMesh(drapeGarment('mtoc-single-breasted-waistcoat').plan);
-    // Five drafted on the centre-front line; the lowest falls outside the front edge sewn a seam in.
-    expect(vest.seams.filter((s) => s.join === 'fastening').flatMap((s) => s.pairs)).toHaveLength(4);
+    // The net front and hem retain all five drafted fastenings.
+    expect(vest.seams.filter((s) => s.join === 'fastening').flatMap((s) => s.pairs)).toHaveLength(5);
   });
 });
 

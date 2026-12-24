@@ -75,9 +75,9 @@ export function draftShawlPieces(m: JacketMeasures = DINNER_EXAMPLE_MEASURES, t?
       { segments: edges['front scye']!.segments, by: A },
       { segments: edges['forepart step']!.segments, by: 0 },
       { segments: edges['forepart side seam']!.segments, by: A },
-      { segments: edges['forepart hem']!.segments, by: A },
+      { segments: edges['forepart hem']!.segments, by: 0 },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
   const lapel: Lapel = {

@@ -7,7 +7,7 @@ import { flatten } from '../../src/geom/path';
 import { dress, jacketLayers, torsoSupport } from '../../src/drape/dress';
 import { expect, it } from 'vitest';
 import { drapeGarment, loungeDroppedPitchPlan, loungeSleevePlan } from '../../src/drape/garments';
-import { buildMesh, cropMesh, loungeFittingStage } from '../../src/drape/mesh';
+import { buildMesh, cropMesh, fittingStage } from '../../src/drape/mesh';
 
 it('separates sleeves from both body panels during sewing while leaving the armhole stitches free', () => {
   const g = drapeGarment('mtoc-lounge-jacket');
@@ -17,7 +17,7 @@ it('separates sleeves from both body panels during sewing while leaving the armh
       const { start } = dress(g.family, mesh, g.form, g.waist);
       return torsoSupport(mesh, g.form, start, stayed).divider;
     };
-    expect(guides(loungeFittingStage(m, 'bodice'))).toBeUndefined();
+    expect(guides(fittingStage(m, 'bodice'))).toBeUndefined();
     const { limit, direction } = guides(m)!;
     const stayed = guides(m, true)!;
     expect(stayed.direction).toEqual(direction);
@@ -75,7 +75,7 @@ it('removes both collar halves before dressing and preserves the sampled coat an
   const g = drapeGarment('mtoc-lounge-jacket');
   const full = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
   for (const source of [full, cropMesh(full, -14, ['back', 'forepart'])]) {
-    const m = loungeFittingStage(source, 'without-collar');
+    const m = fittingStage(source, 'without-collar');
     expect(m.panels).toEqual(source.panels.filter(label => !label.includes('collar')));
     expect(m.panels.length).toBe(source.panels.length - 2);
     expect(m.seams.some(s => s.join === 'collar' || s.a.includes('collar') || s.b.includes('collar'))).toBe(false);
@@ -95,7 +95,7 @@ it('removes both collar halves before dressing and preserves the sampled coat an
 it('dresses the lounge bodice alone at full and cropped lengths', () => {
   const g = drapeGarment('mtoc-lounge-jacket');
   const full = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-  const bodice = loungeFittingStage(full, 'bodice');
+  const bodice = fittingStage(full, 'bodice');
   expect(bodice.panels).toEqual(['back', 'forepart', 'back mirrored', 'forepart mirrored']);
   for (const m of [bodice, cropMesh(bodice, -14, ['back', 'forepart'])]) {
     expect(m.seams.some(s => s.join === 'armhole' || s.join === 'collar')).toBe(false);
@@ -115,7 +115,7 @@ it('keeps the collar and lapels attached when fitting without sleeves', () => {
   const g = drapeGarment('mtoc-lounge-jacket');
   const full = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
   for (const source of [full, cropMesh(full, -14, ['back', 'forepart'])]) {
-    const m = loungeFittingStage(source, 'without-sleeves');
+    const m = fittingStage(source, 'without-sleeves');
     expect(m.panels).toEqual(['back', 'forepart', 'collar', 'back mirrored', 'forepart mirrored', 'collar mirrored']);
     expect(m.seams.some(s => s.join === 'armhole')).toBe(false);
     expect(m.seams.filter(s => s.join === 'collar').map(s => s.pairs.length))
@@ -275,7 +275,7 @@ it('keeps a boundary edge on both lips of every eased shoulder, side and collar 
   for (const plan of plans) {
     const full = buildMesh(plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
     const cuts = plan === g.plan
-      ? [full, ...[14, 18, 22].map(length => cropMesh(loungeFittingStage(full, 'bodice'), -length, ['back', 'forepart']))]
+      ? [full, ...[14, 18, 22].map(length => cropMesh(fittingStage(full, 'bodice'), -length, ['back', 'forepart']))]
       : [full];
     for (const m of cuts) {
       const edge = (a: number, b: number) => Math.min(a, b) * m.panelOf.length + Math.max(a, b);
@@ -362,7 +362,7 @@ it('walks each lounge half collar to the trued shoulder and notch', () => {
         sum + Math.hypot(p.x - edge[i]!.x, p.y - edge[i]!.y), 0);
       expect(s.lengthA).toBeCloseTo(sewn, 3);
       expect(s.lengthB).toBeCloseTo(sewn, 3);
-      expect(sewn).toBeCloseTo(s.b.startsWith('back') ? 3.148 : 5.869, 2);
+      expect(sewn).toBeCloseTo(s.b.startsWith('back') ? 3.148 : 5.347, 2);
     }
     const cb = plan.seams.find(s => s.join === 'centreBackSeam' && s.a === 'collar')!;
     expect(cb.construction?.kind).toBe('pressedOpen');
@@ -425,4 +425,30 @@ it('uses the 1938 sleeve-head measurement without adding the across-back', () =>
     expect(span).toBeGreaterThan(24);
     expect(span).toBeLessThan(25);
   }
+});
+
+it.each(['muller-basic-shirt', 'muller-roll-collar-jacket-sleeved', 'cpg-blouse-jacket'])(
+  'removes the complete collar and sleeve assemblies independently on %s', key => {
+    const g = drapeGarment(key);
+    const full = buildMesh(g.plan, g.creases, 0.75, g.folds, g.pleatFolds, g.fine);
+    for (const stage of ['without-collar', 'without-sleeves', 'bodice'] as const) {
+      const m = fittingStage(full, stage);
+      expect(m.panels).toEqual(full.panels.filter(label => {
+        if (label.includes('collar')) return stage === 'without-sleeves';
+        if (/sleeve|cuff/.test(label)) return stage === 'without-collar';
+        return true;
+      }));
+      expect(m.seams.every(s => m.panels.includes(s.a) && m.panels.includes(s.b))).toBe(true);
+      expect(dress(g.family, m, g.form, g.waist).start.every(Number.isFinite)).toBe(true);
+    }
+  },
+);
+
+it('keeps the vent edges on the same cloth when removing sleeves and collar', () => {
+  const g = drapeGarment('mtoc-lounge-jacket', undefined, 'forward', 'side');
+  const full = buildMesh(g.plan, g.creases, 0.75, g.folds, g.pleatFolds, g.fine);
+  const points = (m: typeof full) => m.vents?.map(({ edge, underlap }) =>
+    [edge, underlap].map(vs => vs.map(v => [m.panels[m.panelOf[v]!], m.rest[2*v], m.rest[2*v+1]])));
+  expect(full.vents?.length).toBeGreaterThan(0);
+  expect(points(fittingStage(full, 'bodice'))).toEqual(points(full));
 });

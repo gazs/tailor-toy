@@ -43,7 +43,8 @@ it.each(['cpg-mess-jacket', 'cpg-hacking-jacket', 'cpg-morning-coat', 'cpg-db-ro
         matched = true;
       }
       expect(matched, label).toBe(true);
-      expect(parallel).toBeGreaterThan(10);
+      // The net gorge on the First Course block leaves ten complete intervals.
+      expect(parallel).toBeGreaterThanOrEqual(key === 'first-course-lounge-jacket' ? 10 : 11);
     }
     // On a flat panel the facing is a cloth thickness out, right side up.
     const n = m.panelOf.length;

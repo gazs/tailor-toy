@@ -66,7 +66,7 @@ function line(points: readonly Point[]): Path {
 
 /**
  * Every seam carries ¼in — Ch X, p. 94, for the whole chapter. The finished edges — the
- * front edge, and the hem where the book takes the length bare — are net:
+ * front edge, neck curves and hem — are net:
  * `allowances.ts#FINISHED_EDGE`.
  */
 const A = JACKET_SEAM_ALLOWANCE;
@@ -159,7 +159,7 @@ function backOutline(p: JacketPoints, edges: Record<string, Path>): AllowedRing 
   return {
     start: copy(p['0']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: A },
+      { segments: edges['back neck']!.segments, by: 0 },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       // Net: the step is the ¼in the side seam's allowance stands proud of the armhole.
@@ -171,7 +171,7 @@ function backOutline(p: JacketPoints, edges: Record<string, Path>): AllowedRing 
       // Below the tack the seam is not sewn. The cloth is cut out here and folded back on
       // the book's own 19 -> C, so this edge carries the whole inlay.
       { segments: edges['back vent']!.segments, by: INLAY },
-      { segments: edges['back hem']!.segments, by: A },
+      { segments: edges['back hem']!.segments, by: 0 },
       { segments: edges['centre back seam']!.segments, by: CENTRE_BACK_NET },
     ],
   };
@@ -194,11 +194,11 @@ function forepartOutline(p: JacketPoints, edges: Record<string, Path>): AllowedR
       { segments: edges['forepart vent step']!.segments, by: 0 },
       { segments: edges['forepart vent']!.segments, by: INLAY },
       // ...and back along the bottom to F, where the traced edge picks the hem up.
-      { segments: edges['forepart hem under the inlay']!.segments, by: A },
+      { segments: edges['forepart hem under the inlay']!.segments, by: 0 },
       { segments: edges['hem and front edge']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel top']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: A },
+      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
 }

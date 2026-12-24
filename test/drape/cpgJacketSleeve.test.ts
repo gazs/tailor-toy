@@ -13,13 +13,19 @@ it.each(jackets)('matches the sleeve and body seams of $key at both pitches', ({
   const top = arm.filter(s => s.b === 'topsleeve');
   const under = arm.filter(s => s.b === 'undersleeve');
   const panel = (name: string) => plan.panels.find(p => p.label === name)!;
+  expect(top).toHaveLength(2);
+  if (key === 'cpg-mess-jacket') {
+    expect(under.map(s => s.a)).toEqual(['back', 'sidebody', 'forepart']);
+    const side = plan.seams.find(s => s.join === 'sideSeam' && s.a === 'sidebody' && s.b === 'forepart')!;
+    expect(side.pairs[0]).toEqual([under[1]!.pairs.at(-1)![0], under[2]!.pairs[0]![0]]);
+  } else expect(under).toHaveLength(2);
   for (const half of [top, under]) {
-    expect(half).toHaveLength(2);
-    expect(half[0]!.pairs.at(-1)![1]).toBe(half[1]!.pairs[0]![1]);
+    for (let i = 1; i < half.length; i++)
+      expect(half[i - 1]!.pairs.at(-1)![1]).toBe(half[i]!.pairs[0]![1]);
   }
-  expect(top[0]!.pairs[0]![0]).toBe(under[1]!.pairs.at(-1)![0]);
+  expect(top[0]!.pairs[0]![0]).toBe(under.at(-1)!.pairs.at(-1)![0]);
   for (const [join, sleeveEnds] of [
-    ['forearmSeam', [top[0]!.pairs[0]![1], under[1]!.pairs.at(-1)![1]]],
+    ['forearmSeam', [top[0]!.pairs[0]![1], under.at(-1)!.pairs.at(-1)![1]]],
     ['hindarmSeam', [top[1]!.pairs.at(-1)![1], under[0]!.pairs[0]![1]]],
   ] as const) {
     expect(plan.seams.find(s => s.join === join && s.a === 'topsleeve')!.pairs[0]).toEqual(sleeveEnds);
@@ -35,7 +41,7 @@ it.each(jackets)('matches the sleeve and body seams of $key at both pitches', ({
   // Diagram 15 sets 7 at one twelfth of the sewn armhole and copies
   // the sewn P–22 run onto the 14–21 diagonal, before the two turnings.
   expect(-12 * crown.y).toBeCloseTo(arm.reduce((sum, s) => sum + s.lengthA, 0), 5);
-  expect(dist(bottom[0]!.cut, bottom[4]!.cut)).toBeCloseTo(under[0]!.lengthA + under[1]!.lengthA, 5);
+  expect(dist(bottom[0]!.cut, bottom[4]!.cut)).toBeCloseTo(under.reduce((sum, s) => sum + s.lengthA, 0), 5);
 });
 
 it('walks the tuxedo a quarter inch inside both cut outlines', () => {

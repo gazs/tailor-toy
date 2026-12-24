@@ -9,8 +9,7 @@
  * seams carry ¼in inside the draft. The neck, front edge and centre back are net: the
  * brief's is *"a ribbon-bound vest"* (p. 21), the centre back is drafted on the nape, and
  * finished edges are net throughout the repo. The armhole carries ¼in, as on every other
- * waistcoat here. The hems carry ¼in: the inch on the full length is for *"the
- * shoulder-seam and bottom seams"* (p. 16).
+ * waistcoat here. Retain the full length addition on p. 16 and treat the hem as net.
  */
 
 import { reverseRun } from '../../geom/path';
@@ -86,7 +85,7 @@ export function draftVincentWaistcoatPieces(
       { segments: e('back shoulder').segments, by: A },
       { segments: e('back scye').segments, by: A },
       { segments: e('back side seam').segments, by: A },
-      { segments: e('back hem').segments, by: A },
+      { segments: e('back hem').segments, by: 0 },
       { segments: e('centre back seam').segments, by: NET },
     ],
   };
@@ -98,7 +97,7 @@ export function draftVincentWaistcoatPieces(
       { segments: e('forepart shoulder').segments, by: A },
       { segments: e('front scye').segments, by: A },
       { segments: e('forepart side seam').segments, by: A },
-      { segments: e('forepart hem').segments, by: A },
+      { segments: e('forepart hem').segments, by: 0 },
       { segments: reverseRun(e('front edge')).segments, by: NET },
     ],
   };

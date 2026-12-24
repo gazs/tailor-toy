@@ -1,4 +1,4 @@
-import { buildMesh, loungeFittingStage, type DrapeMesh } from './mesh';
+import { buildMesh, fittingStage, type DrapeMesh } from './mesh';
 import type { DrapeGarment } from './garments';
 import { crownRuns } from './coatSleeves';
 import { transferWaistcoatPose } from './waistcoatRemesh';
@@ -171,7 +171,7 @@ export function fittingMesh(g: Pick<DrapeGarment, 'plan' | 'creases' | 'folds' |
   // The draft lengths describe the original matches. Moving a stitch
   // across the shoulder or side seam changes the lengths on each side.
   // Measure the sewn runs without modifying the source pattern.
-  const fit = stage === 'full' ? mesh : loungeFittingStage(mesh, stage);
+  const fit = stage === 'full' ? mesh : fittingStage(mesh, stage);
   const { rest } = fit;
   const seams = fit.seams.map(run => {
     if (run.join !== 'armhole') return run;

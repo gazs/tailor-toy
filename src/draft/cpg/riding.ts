@@ -1,3 +1,4 @@
+import { fairThrough } from '../seams';
 import { forkControl } from './sportsSeams';
 import { along, tapeMeetsArc, rayMeetsLine, normalTo, onHorizontal, onLineAtY } from '../bookGeometry';
 import { add, scale, lerp, dist, sub } from '../../geom/vec';
@@ -31,6 +32,26 @@ function breechesSide(side: Point, bag: Point, origin: Point) {
     curve(offset(side, 0, -fall), sub(fullest, incoming), fullest),
     curve(add(fullest, outgoing), offset(bag, 0, turn), bag),
   ];
+}
+
+// Diagram 6. Both controls stand 4in off 5–26, so the maximum round
+// is ¾ × 4 = 3in. Start vertically at 5. The second station is estimated
+// from the late sweep towards 26 and the worked example's outside balance.
+function jodhpursSide(side: Point, bag: Point, origin: Point) {
+  const round = scale(normalTo(side, bag, side, origin, true), 4);
+  // On narrow seats limit the drop so the first control stays before the second.
+  const station = Math.min(0.7, round.x / (side.x - bag.x));
+  return [curve(add(lerp(side, bag, station), round), add(lerp(side, bag, 0.72), round), bag)];
+}
+
+// The two ¾in marks on Diagram 6 lie on opposite sides of 46–43.
+// Estimate their stations from the engraving. Return to vertical at 39.
+function jodhpursBackSide(outside: Point, knee: Point, upper: Point) {
+  const down = xy(0, -1);
+  return fairThrough(
+    [outside, offset(lerp(outside, upper, 0.34), 0.75), offset(lerp(outside, upper, 0.8), -0.75), knee],
+    { start: down, end: down },
+  );
 }
 
 // The engraving changes direction at B. Estimate B an eighth inside 36,
@@ -75,11 +96,11 @@ function riding(m: M) {
   const waist = f(
     6,
     xy(m.waist / 4 + 0.5, rise - 2),
-    '6 from 2 equals one-fourth of waist plus ½in.',
+    j ? '6 from 2 equals one-fourth waist plus ½in.' : '6 from 2 equals one-fourth of waist plus ½in.',
     'Right on waist.',
   );
   const top = f(7, offset(waist, 0.25, 2), 'Spring out ¼in. to 7.', 'Up to level of 1.');
-  const axis = f(8, xy(s / 6 + 1), '8 from O equals one-sixth of scale plus 1in.', 'Right.');
+  const axis = f(8, xy(s / 6 + 1), j ? '8 from O equals one-sixth scale plus 1in.' : '8 from O equals one-sixth of scale plus 1in.', 'Right.');
   const zero = f(
     9,
     offset(axis, 0, j ? -1 : -1.25),
@@ -266,7 +287,7 @@ function riding(m: M) {
       ? 'Measure from 21 to 14 and apply from 35 to 39, the knee measure plus 1½ins. for seams and ease.'
       : 'Measure from 10 to 16 and apply the knee measure plus 1in. from 33 to 36.',
   );
-  const os = balance(
+  balance(
     j ? 40 : 37,
     is,
     m.small,
@@ -308,36 +329,38 @@ function riding(m: M) {
   const crown = b(
     j ? 'G' : 43,
     offset(small, 0, j ? 1.25 : 1.5),
-    j ? 'Shape the knee gore seam as shown intersect at 45.' : 'hollowing 1½ins. at 43.',
-    'Above 11, jodhpur hollow guessed.',
+    j ? '1″' : 'hollowing 1½ins. at 43.',
+    j ? 'Page 23 marks 1″ between the curves without naming the baseline. Retain the estimated 1¼″ above 11 pending review.'
+      : 'Raise the hollow 1½in. above 11.',
   );
-  const seam1 = [line(cross), curve(lerp(cross, inner, 0.45), offset(inner, 2, -0.5), inner)];
+  // At 45 the two gore edges cross. Continue the bearing of 43–45
+  // into the upper hollow.
+  const seam1 = [
+    line(cross),
+    curve(j ? along(cross, upper, -1.5) : lerp(cross, inner, 0.45), offset(inner, 2, -0.5), inner),
+  ];
   const seam2 = [
     curve(offset(inner, 1, 1), offset(crown, -1, 0), crown),
     curve(offset(crown, 1, 0), lerp(crown, cross, 0.75), cross),
   ];
   const remaining = runLength(upper, seam1) - runLength(inner, seam2);
   if (remaining <= 0) throw Error('Knee gore cannot be balanced at these measures.');
-  // A cubic bulges ¾ of the control offset at halfway.
-  const round = scale(normalTo(side, bag, side, o, true), 4);
-  const outerRun = j
-    ? [curve(add(lerp(side, bag, 0.38), round), add(lerp(side, bag, 0.62), round), bag)]
-    : breechesSide(side, bag, o);
+  const outerRun = j ? jodhpursSide(side, bag, o) : breechesSide(side, bag, o);
   const length = runLength(side, outerRun);
   const outerBack = j
-    ? [curve(offset(outside, 0, -5), offset(ok, -1, 3), ok)]
+    ? jodhpursBackSide(outside, ok, upper)
     : breechesBackSide(outside, ok, length - 4);
-  // Walk both seams to locate 41. The calf begins at 41, not 39.
-  const to41 = length + dist(bag, tack) - 0.5 - runLength(outside, outerBack) - dist(ok, upper);
-  if (!j && to41 <= 0) throw Error('The side length cannot reach below point 39.');
+  // Walk the outside via 43 (39 on Diagram 5) and the gore via 45 (42).
+  const sideLeft = length + dist(bag, tack) - 0.5 - runLength(outside, outerBack) - dist(ok, upper);
+  if (sideLeft <= 0) throw Error('The side length cannot reach below the upper gore.');
   const lower = b(
     j ? 47 : 41,
-    j ? along(cross, os, remaining) : tapeMeetsArc(cross, remaining, upper, offset(upper, 0, -to41), oc),
+    tapeMeetsArc(cross, remaining, upper, offset(upper, 0, -sideLeft), oc),
     j
-      ? 'Shape 47, 45 and 44, making the seams equal in length.'
-      : 'Measure round the topside from 5 to 19 and down to the knee tack and then apply this measurement less ½in. from 31 to 41. Shape from 39 to 42, 1¼ins. above 14 and across to 40, then measure this distance and apply from 40, 43, 42 to definitely locate point 41, hollowing 1½ins. at 43.',
+      ? '47 from 46 is ½in. less than from 5 to the knee tack, ½in. below 14. Shape 47, 45 and 44, making the seams equal in length.'
+      : 'Measure round the topside from 5 to 19 and down to the knee tack and then apply this measurement less ½in. from 31 to 41. Make a balance mark at A, 4ins. from 19 and then measure from 31 to B the same length as 5 to A. Shape from 39 to 42, 1¼ins. above 14 and across to 40, then measure this distance and apply from 40, 43, 42 to definitely locate point 41, hollowing 1½ins. at 43.',
     j
-      ? 'Match the two curved runs by length towards the small.'
+      ? 'Intersect the remaining gore length from 45 with the remaining side length from 43 towards 41.'
       : 'Intersect the remaining gore length from 42 with the remaining side length from 39, towards 38. Read 39–41 as straight.',
   );
   const markings: [Point, Point][] = j ? dart(mouth, bt, point, 0.5) : [];
@@ -461,7 +484,8 @@ function moduleFor<T extends M>(example: T, n: number, name: string): DraftModul
             'The optional 3½in continuation is drawn as guides. F–G equals 34–37, giving a bottom equal to the small and no excess to dart at C.',
           ]
         : [
-            'Free curves, the waist hollow height and dart shaping are guesses. Check the outside seam balance at the knee before cutting. No extra gore seam allowances, optional continuations or turn-ups included.',
+            'Check where the 1″ at the knee hollow on p. 23 starts. G is provisionally 1¼″ above 11.',
+            'The side curve stations, gore heights, waist hollow height and dart shaping are estimates. Check the ease above the knee in fitting. Add gore allowances and any turn-ups separately.',
           ],
     fields: fields(example),
     exampleMeasures: example,

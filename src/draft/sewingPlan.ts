@@ -178,6 +178,8 @@ export interface SewnTie {
 }
 
 export interface BackPleat {
+  /** Diagram 53 closes the return under the belt, above a separate vent. */
+  readonly shortReturn?: { chest: number; suppression: number; end: number; vent: number };
   /** A shaped centre line and a separate lower vent return on Diagram 56. */
   readonly vent?: { chest: number; suppression: number; release: number; returnX: number };
   /** Depths below O and widths of the cut extension on one half, in inches. */
@@ -198,11 +200,15 @@ export interface SewingPlan {
   readonly shawlFacing?: boolean;
   /** Allow the rising lapel tip to clear the collar during the initial turn. */
   readonly peakedLapel?: boolean;
+  /** Free corner of the forepart in draft coordinates (y up). */
+  readonly lapelPoint?: Point;
   readonly backPleat?: BackPleat;
   /** Centre line of an open forepart, for placement without fastening the fronts. */
   readonly openFrontX?: number;
   /** Visible fall below the knee in inches, with the bottom turned back to a garter. */
   readonly fallBelowKnee?: number;
+  /** Additional clearance at the raised underside fork, in inches. */
+  readonly underForkEase?: number;
   /** Diagram 24 rear pitch. Walk each undersleeve across the joined scye. */
   readonly sleevePitch?: 'B' | 'E';
   /** Walk the undersleeve continuously between pitches across the side seam. */

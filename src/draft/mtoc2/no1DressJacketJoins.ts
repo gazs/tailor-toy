@@ -108,7 +108,7 @@ export function no1DressJoinSet(p: No1DressPoints, edges: Readonly<Record<string
     },
     centreBackSeam: {
       sides: (() => {
-        const withCorner = cornerOf({ ...fold.onto, body: p['13'] }, edge('back neck'), 0, A);
+        const withCorner = cornerOf({ ...fold.onto, body: p['13'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),

@@ -14,6 +14,8 @@ The squared neck depth locates a point on the gorge. In the fitted coats, the la
 
 Diagrams 34, 36, 38, 39 and 41 are sleeve components. The fitting walks the curved front and back necklines and includes the raglan sleeve horns in the collar seam. The extra notch extensions remain free of that seam.
 
+In Diagram 36 advance 10 one inch from 9, then square up 1½″ to 11. The setback of 9 from the vertical through 3 is unclear, so keep it plumb provisionally. In Diagram 41 advance 13 by ¾″ from 10. Reflect 13 about 11 and 12 for the cuff ends and shape the edge through 17–18–10–13–19–16.
+
 ### Diagram 34, set-in overcoat sleeve
 
 Use B's numbering for the finished draft. Its points 5, 6, 7 and 8 are
@@ -47,5 +49,4 @@ Allow a quarter-inch flat on each piece where two seams are marked.
 Exclude these flats from both the sleeve walk and the side seam. Keep
 32's offset at 5 and 13 and 56's drop of ⅜″ from 10. On 51 read 27 and
 28 on the line one inch below the breast, with 38 two inches back from
-27. The plate puts 29 above 28, so the 2½″ rise is taken from 28 despite
-the text referring to 26. On 53 take the dart head to the lowered line at 39.
+27. Raise 29 by 2½″ from 28. On 53 take the dart head to the lowered line at 39.

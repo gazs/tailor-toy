@@ -5,6 +5,10 @@ const surface2 = () => import('./surface2.generated');
 const surface3 = () => import('./surface3.generated');
 const surface4 = () => import('./surface4.generated');
 const surface5 = () => import('./surface5.generated');
+const surface6 = () => import('./surface6.generated');
+const surface7 = () => import('./surface7.generated');
+const surface8 = () => import('./surface8.generated');
+const surface9 = () => import('./surface9.generated');
 export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'outfit': surface0,
   'mtoc-plus-fours-trousers': surface0,
@@ -59,14 +63,14 @@ export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'vincent-single-breasted-waistcoat': surface0,
   'cpg-sb-waistcoat': surface0,
   'cpg-db-waistcoat': surface0,
-  'cpg-corpulent-waistcoat': surface4,
+  'cpg-corpulent-waistcoat': surface6,
   'cpg-dress-waistcoat': surface0,
   'cpg-backless-dress-waistcoat': surface0,
   'cpg-basis-jacket': surface0,
   'cpg-sb-jacket': surface2,
   'cpg-jacket-sleeve': surface2,
   'cpg-direct-sb-jacket': surface0,
-  'cpg-corpulent-sb-jacket': surface4,
+  'cpg-corpulent-sb-jacket': surface7,
   'cpg-db-jacket': surface0,
   'cpg-sb-dinner-jacket': surface0,
   'cpg-db-tuxedo': surface0,
@@ -78,9 +82,9 @@ export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'cpg-blouse-jacket': surface0,
   'cpg-full-chested-jacket': surface0,
   'cpg-dress-coat': surface0,
-  'cpg-corpulent-dress-coat': surface4,
+  'cpg-corpulent-dress-coat': surface8,
   'cpg-morning-coat': surface0,
-  'cpg-corpulent-morning-coat': surface4,
+  'cpg-corpulent-morning-coat': surface9,
   'cpg-draped-sb-jacket': surface0,
   'cpg-plus-fours-trousers': surface0,
   'cpg-ski-trousers': surface0,
@@ -110,7 +114,7 @@ export const surfaces: Record<string, () => Promise<{ default: string }>> = {
   'cpg-pivot-raglan-sleeve': surface0,
   'cpg-db-ulster': surface0,
   'cpg-guards-coat': surface0,
-  'cpg-corpulent-chesterfield': surface4,
+  'cpg-corpulent-chesterfield': surface9,
   'mtoc2-naval-cape': surface0,
   'mtoc2-basic-skirt': surface5,
   'lab-front-sleeve': surface2,

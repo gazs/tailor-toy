@@ -37,7 +37,8 @@ it.each(coats)('builds both heads on the original cut and pitch marks of %s', ke
   const seeds = new Set(shoulderContact(mesh));
   for (const side of ['', ' mirrored']) {
     const front = upper.find(s => isCoatFront(s.a) && s.b === 'topsleeve' + side)!;
-    const back = upper.find(s => s.a === 'back' + side)!;
+    // Both crowns can share an unfolded back. Match by sleeve side.
+    const back = upper.find(s => (s.a === 'back' || s.a === 'back' + side) && s.b === front.b)!;
     const joint = front.pairs.at(-1)![1];
     expect(joint).toBe(back.pairs[0]![1]);
     expect(seeds.has(front.pairs.at(-1)![0])).toBe(true);

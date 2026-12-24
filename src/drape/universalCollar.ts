@@ -158,7 +158,7 @@ export function rollChords(pattern: Pattern, radius: number, rigidity: number) {
   if (!left || !right || left.roll.length !== right.roll.length || !(radius > 0 && rigidity > 0)) return [];
   // A short roll terminating at the shoulder needs only the curvature
   // of the stand. Leave the turn into the lapel unrestrained.
-  if (left.along.at(-1)! < 1.6 * left.station || left.along.at(-1)! < 1.9 * radius) return [];
+  if (left.along.at(-1)! < 1.6 * left.station || left.along.at(-1)! < 1.8 * radius) return [];
   const springs = [];
   const ratio = Math.min(1, (Math.PI * radius + .25) / left.along.at(-1)!);
   for (let i = 1; i + 1 < left.roll.length; i++) {

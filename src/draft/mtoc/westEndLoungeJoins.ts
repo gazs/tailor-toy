@@ -163,9 +163,8 @@ export function westEndJoinSet(
       // so square to it is not level. `westEndLoungeSeams.ts#backNeck` leaves 0 square to
       // the seam for exactly this reason, and this is the check that says so.
       sides: (() => {
-        // Net, so the corner is 0 in from the seam and ¼in in from the neck; both sides
-        // are the same side, so both get the same corner and the lap is nothing.
-        const withCorner = cornerOf({ ...spine.onto, body: p['13'] }, edge('back neck'), 0, A);
+        // Both lines meet at the nape without an inset.
+        const withCorner = cornerOf({ ...spine.onto, body: p['13'] }, edge('back neck'), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       // The back's hem crosses this seam at its bottom exactly as the neck does at 0.

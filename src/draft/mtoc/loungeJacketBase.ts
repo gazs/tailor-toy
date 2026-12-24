@@ -97,7 +97,7 @@ export function loungeEdges(p: JacketPoints, t?: SeamTuning): Readonly<Record<st
  */
 export const LOUNGE_BACK_WALK: OneOffWalk = {
   start: '0',
-  walk: [['back neck', BACK_NECK_NET], 'back shoulder', 'back scye', ['back step', 0], 'back side seam', 'back hem', ['centre back seam', CENTRE_BACK_NET]],
+  walk: [['back neck', BACK_NECK_NET], 'back shoulder', 'back scye', ['back step', 0], 'back side seam', ['back hem', FINISHED_EDGE], ['centre back seam', CENTRE_BACK_NET]],
 };
 
 /**
@@ -108,7 +108,7 @@ export const LOUNGE_BACK_WALK: OneOffWalk = {
  */
 export const LOUNGE_FOREPART_WALK: OneOffWalk = {
   start: '24',
-  walk: ['forepart shoulder', 'front scye', ['forepart step', 0], 'forepart side seam', 'forepart hem', ['-front edge', FINISHED_EDGE], ['-lapel edge', FINISHED_EDGE], ['-lapel top', FINISHED_EDGE], '-gorge'],
+  walk: ['forepart shoulder', 'front scye', ['forepart step', 0], 'forepart side seam', ['forepart hem', FINISHED_EDGE], ['-front edge', FINISHED_EDGE], ['-lapel edge', FINISHED_EDGE], ['-lapel top', FINISHED_EDGE], ['-gorge', FINISHED_EDGE]],
 };
 
 export const LOUNGE_BASE: OneOffBase<JacketPointId, JacketMeasures, JacketDerived> = {

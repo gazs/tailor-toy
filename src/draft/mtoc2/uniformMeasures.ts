@@ -10,11 +10,13 @@
  * Everything is in inches.
  */
 
+import { defaultStandHeight } from './standCollar';
 import { validateJacket, type JacketMeasures } from '../jacketMeasures';
 
 export interface UniformJacketMeasures extends JacketMeasures {
   /** *"15″ neck (linen collar size)"* — the shirt collar's size, not a girth over the jacket. */
   readonly neck: number;
+  readonly standHeight?: number;
 }
 
 /**
@@ -33,9 +35,14 @@ export const NO1_DRESS_EXAMPLE_MEASURES: UniformJacketMeasures = {
   waist: 32,
   seat: 38.5,
   neck: 15,
+  standHeight: defaultStandHeight,
 };
 
-/** Vol. I's checks, which the body shares; the neck only has to be positive, and that is among them. */
+/** Section A uses an absolute linen size and a bounded stand height. */
 export function validateUniformJacket(m: UniformJacketMeasures): string[] {
-  return validateJacket(m);
+  const issues = validateJacket(m);
+  if (m.neck <= 0.75) issues.push('Half the linen collar must exceed the ⅜ inch setback.');
+  const height = m.standHeight ?? defaultStandHeight;
+  if (height < 1.75 || height > 2.25) issues.push('Stand height must be between 1¾ and 2¼ inches.');
+  return issues;
 }

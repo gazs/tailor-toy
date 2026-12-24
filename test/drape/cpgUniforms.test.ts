@@ -21,7 +21,7 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
     expect(body).toEqual(expect.arrayContaining(['back', 'forepart', 'collar', 'topsleeve', 'undersleeve']));
     const fastening = plan.ties.flatMap((t) => t.at);
     const raf = key === 'cpg-raf-greatcoat';
-    expect(fastening).toHaveLength(raf ? 3 : key === 'cpg-hunt-tail-coat' || key === 'cpg-naval-greatcoat' ? 4 : key === 'cpg-patrol-jacket' ? 5 : key === 'cpg-clerical-frock-coat' ? 6 : 2);
+    expect(fastening).toHaveLength(raf ? 3 : key === 'cpg-hunt-tail-coat' || key === 'cpg-naval-greatcoat' || key === 'cpg-raf-service-jacket' ? 4 : key === 'cpg-patrol-jacket' || key === 'cpg-army-no1-jacket' || key === 'cpg-naval-reefer-jacket' ? 5 : key === 'cpg-clerical-frock-coat' ? 6 : 2);
     if (raf || key === 'cpg-naval-greatcoat') {
       expect(fastening[1]![0].y - fastening[0]![0].y).toBeCloseTo(raf ? 4.125 : 3.5);
       if (raf) {
@@ -86,11 +86,16 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
     const mesh = buildMesh(plan, garment.creases, 'comparison', garment.folds);
     if (!body.includes('sidebody')) {
       // A flat at the top of the side seam changes its segment indices.
-      // The last pair must still meet at both hem corners.
+      // The last pair must meet at the vent tack or hem corners.
       const side = mesh.seams.find(s => s.join === 'sideSeam' && s.a === 'back' && s.b === 'forepart')!;
       const [back, front] = side.pairs.at(-1)!;
       expect(mesh.rest[2 * back + 1]).toBeCloseTo(mesh.rest[2 * front + 1]!, 4);
-      expect(mesh.rest[2 * back + 1]).toBeLessThan(-mod.exampleMeasures.fullLength! + 1);
+      if (diagram === 50) {
+        expect(mesh.rest[2 * back + 1]).toBeCloseTo(6 - mod.exampleMeasures.fullLength! - 0.25);
+        expect(mesh.vents).toHaveLength(2);
+        expect(mesh.seams.filter(s => s.join === 'ventTack' && s.pairs.length > 1)).toHaveLength(2);
+        expect(garment.pockets?.hip.map(([p]) => p)).toEqual(uniform(50, mod.exampleMeasures).hipWelt);
+      } else expect(mesh.rest[2 * back + 1]).toBeLessThan(-mod.exampleMeasures.fullLength! + 1);
     }
     if (raf) {
       expect(defaultButtons(key, 'rafBlue')).toBe('brass');
@@ -116,9 +121,9 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
         return [p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)];
       });
       for (const across of [1, 1 - width * 25.4 / depth]) {
-        // The mess fall is cut away from the shoulder forward. Sample
+        // The peaked jackets and Army fall are reshaped from the shoulder forward. Sample
         // the blank behind that join and still check the full neck edge.
-        const stations = key === 'cpg-mess-jacket' && across !== 1 ? [.25, .32] : [.25, .5];
+        const stations = [48, 50, 53].includes(diagram) && across !== 1 ? [.25, .32] : [.25, .5];
         for (const u of stations) {
           const [a, b] = blankPoint(u, across);
           const y = (a / 93.455 - 1) * depth / 25.4;
@@ -133,7 +138,7 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
       expect(tip.y).toBeLessThan(end.y);
       const jacket = jacketLayers(mesh, false);
       const top = cutTopcollar(mesh, jacket.faced!, Float32Array.from(mesh.rest))!;
-      expect(top.sewnRevers).toBe(raf || key === 'cpg-hunt-tail-coat' || key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket');
+      expect(top.sewnRevers).toBe(raf || key === 'cpg-army-greatcoat' || key === 'cpg-hunt-frock-coat' || key === 'cpg-hunt-tail-coat' || key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket');
       expect(top.source.every(v => top.felt[v] === 1)).toBe(true);
       const pattern = collarPattern(mesh, jacket.collarLayer!, top)!;
       expect(trimBlank(mesh, pattern)?.panels).toHaveLength(2);
@@ -152,15 +157,15 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
   30000,
 );
 
-it.each(['cpg-hunt-tail-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket'])('joins the %s collar to the revers across the closed dart and meets both rolls at one stitch', key => {
+it.each(['cpg-hunt-tail-coat', 'cpg-hunt-frock-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket'])('joins the %s collar to the revers across the closed dart and meets both rolls at one stitch', key => {
   const { plan, folds } = drapeGarment(key);
   for (const suffix of ['', ' mirrored']) {
     const a = 'collar' + suffix, b = 'forepart' + suffix;
     const seams = plan.seams.filter(s => s.a === a && s.b === b);
     const neck = seams.find(s => s.join === 'collar')!;
     const gorge = seams.filter(s => s.join === 'gorge');
-    expect(gorge).toHaveLength(key === 'cpg-mess-jacket' ? 3 : 2);
-    if (key === 'cpg-mess-jacket') {
+    expect(gorge).toHaveLength(key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket' ? 3 : 2);
+    if (key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket') {
       expect(gorge[0]!.pairs.at(-1)).toEqual(gorge[1]!.pairs[0]);
       expect(gorge[0]!.lengthA).toBeGreaterThan(1.5);
     }
@@ -271,7 +276,7 @@ it('sets both Diagram 34 sleeves to the RAF pitch marks and walks the sewn under
   }
 });
 
-it.each(['cpg-naval-greatcoat', 'cpg-raf-greatcoat'])('carries the returns and buttoned belt on both back panels of %s', key => {
+it.each(['cpg-naval-greatcoat', 'cpg-raf-greatcoat', 'cpg-army-greatcoat'])('carries the returns and buttoned belt on both back panels of %s', key => {
   const g = drapeGarment(key);
   const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
   const shell = new Float32Array(mesh.panelOf.length * 3);
@@ -282,7 +287,35 @@ it.each(['cpg-naval-greatcoat', 'cpg-raf-greatcoat'])('carries the returns and b
     return [p.x, p.y];
   }, new Float32Array(shell.length).fill(1))!;
   const surface = update(shell);
-  expect(panels).toEqual(new Set(['back', 'back mirrored']));
+  if (key === 'cpg-army-greatcoat') {
+    expect(panels).toEqual(new Set(['back', 'back mirrored', 'forepart', 'forepart mirrored']));
+    expect(defaultButtons(key, 'khaki')).toBe('brass');
+    expect(frontButtons(g, mesh)?.count).toBe(8);
+    expect(g.buttonMarks!.filter(m => m.holeOnly)).toHaveLength(2);
+    expect(g.pockets?.style).toBe('flap');
+    for (const suffix of ['', ' mirrored']) {
+      const collar = 'collar' + suffix, front = 'forepart' + suffix;
+      const joins = g.plan.seams.filter(s => s.a === collar && s.b === front);
+      const gorge = joins.filter(s => s.join === 'gorge');
+      expect(gorge).toHaveLength(2);
+      for (const seam of gorge) expect(seam.lengthA).toBeCloseTo(seam.lengthB, 4);
+      // The free collar end spreads across the shoulder, clear of the lapel.
+      const outline = g.plan.panels.find(p => p.label === collar)!.points;
+      const notch = outline[gorge[0]!.pairs[0]![0]]!;
+      const tip = outline.reduce((a, b) => Math.abs(a.x) > Math.abs(b.x) ? a : b);
+      expect(notch.y - tip.y).toBeGreaterThan(2.75);
+      expect(Math.abs(tip.x - notch.x)).toBeLessThan(1.5);
+      const joint = joins.find(s => s.join === 'collar')!.pairs.at(-1)!;
+      expect(gorge[1]!.pairs.at(-1)).toEqual(joint);
+      const q = g.plan.panels.find(p => p.label === front)!.points[joint[1]]!;
+      expect(dist(q, g.folds[front]![0]!.at(-1)!)).toBeLessThan(.001);
+    }
+    const box = g.plan.backPleat!;
+    expect(box.shortReturn!.end).toBeLessThan(box.shortReturn!.vent);
+    const joins = mesh.seams.filter(s => s.join === 'centreBackSeam' && s.a === 'back');
+    expect(joins).toHaveLength(2);
+    expect(Math.max(...joins.map(s => s.lengthA))).toBeCloseTo(box.shortReturn!.end);
+  } else expect(panels).toEqual(new Set(['back', 'back mirrored']));
   expect(surface.faces.length).toBeGreaterThan(0);
   expect(surface.positions.every(Number.isFinite)).toBe(true);
   const moved = update(shell.map((x, i) => i % 3 === 2 ? x + 1 : x));
@@ -384,6 +417,37 @@ it('fastens the clerical stand at 54 and leaves the button extension free', () =
   expect(buttonMarks!.map(({ x, y }) => ({ x, y }))).toEqual(buttons);
 });
 
+it.each(['cpg-hunt-frock-coat', 'cpg-clerical-frock-coat'])(
+  'hangs the full %s fronts from the waist without lifting them onto the tail slope',
+  key => {
+    const g = drapeGarment(key);
+    const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+    const { start } = dress(g.family, mesh, g.form, g.waist, useLocalLap(g));
+    const corners: number[] = [];
+    for (const suffix of ['', ' mirrored']) {
+      const label = 'skirt' + suffix;
+      const waist = g.plan.seams.filter(s => s.b === label && s.join === 'waistSeam');
+      const hunting = key === 'cpg-hunt-frock-coat';
+      if (hunting) expect(waist.reduce((ease, s) => ease + s.lengthB - s.lengthA, 0)).toBeCloseTo(0.125, 5);
+      expect(g.plan.panels.find(p => p.label === label)!.darts).toHaveLength(hunting ? 1 : 0);
+      const seam = mesh.seams.filter(s => s.a === 'forepart' + suffix && s.b === label).at(-1)!;
+      const [body, corner] = seam.pairs.at(-1)!;
+      corners.push(corner);
+      const x = (v: number) => Math.abs(mesh.rest[2*v]!);
+      const y = (v: number) => mesh.rest[2*v+1]!;
+      expect(start[3*corner+1]).toBeCloseTo(start[3*body+1]!, 5);
+      let count = 0;
+      mesh.panelOf.forEach((id, v) => {
+        if (mesh.panels[id] !== label || x(v) < x(corner) - 1 || y(v) > y(corner) - 9) return;
+        expect(start[3*v+1]! - start[3*corner+1]!).toBeCloseTo(y(v) - y(corner), 5);
+        count++;
+      });
+      expect(count).toBeGreaterThan(0);
+    }
+    expect(start[3*corners[0]!+2]).toBeGreaterThan(start[3*corners[1]!+2]!);
+  },
+);
+
 it('joins 34 to 38 at the pleat head and keeps the tail folds clear of the centre vent', () => {
   const garment = drapeGarment('cpg-clerical-frock-coat');
   const { plan } = garment;
@@ -476,3 +540,56 @@ it('joins the hunting tails at 34/37, with a separate centre vent and three work
   expect(count('topsleeve')).toBe(8);
   expect(count('topsleeve', 'forepart')).toBe(2);
 });
+
+it('walks the RAF service gorge and leaves the vent free below its tack', () => {
+  const key = 'cpg-raf-service-jacket';
+  const g = drapeGarment(key);
+  const mod = CPG_UNIFORMS.find(m => m.key === key)!;
+  const { table, buttons, patches } = uniform(54, mod.exampleMeasures);
+  const at = (id: string) => table.find(t => t.id === id)!.at;
+  const back = g.plan.panels.find(p => p.label === 'back')!;
+  const [tack, foot] = back.ventEdge!;
+  expect(dist(flipPoint(back.points[tack]!), at('vent'))).toBeLessThan(1e-6);
+  expect(dist(flipPoint(back.points[foot]!), at('7'))).toBeLessThan(1e-6);
+  expect(g.plan.panels.find(p => p.label === 'back mirrored')!.underlap).toBeDefined();
+  expect(g.folds.forepart![0]![0]).toEqual(flipPoint(at('46')));
+  const gorge = g.plan.seams.find(s => s.join === 'gorge')!;
+  expect(gorge.lengthA).toBeCloseTo(gorge.lengthB, 5);
+  expect(g.pockets?.pleat).toEqual(patches!.pleat);
+  expect(g.pockets?.flapButtons).toHaveLength(2);
+  expect(defaultButtons(key, 'rafBlue')).toBe('brass');
+  expect(g.buttonMarks!.map(({ x, y }) => ({ x, y }))).toEqual(buttons);
+  const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+  expect(frontButtons(g, mesh)?.count).toBe(4);
+});
+
+it('unfolds the No. 1 back and carries the flapped and pleated pockets into the fitting', () => {
+  const g = drapeGarment('cpg-army-no1-jacket');
+  const back = g.plan.panels.find(p => p.label === 'back')!;
+  expect(g.plan.panels.some(p => p.label === 'back mirrored')).toBe(false);
+  expect(g.plan.seams.some(s => s.a === 'back' && s.join === 'centreBackSeam')).toBe(false);
+  expect(back.points.some(q => q.x < -1)).toBe(true);
+  expect(back.points.some(q => q.x > 1)).toBe(true);
+  expect(g.pockets?.pleat).toHaveLength(4);
+  expect(g.pockets?.breastFlap?.length).toBeGreaterThan(4);
+  expect(g.pockets?.patchFlap?.length).toBeGreaterThan(4);
+  expect(defaultButtons(g.key, 'navy')).toBe('brass');
+});
+
+it.each(['cpg-army-no1-jacket', 'cpg-naval-reefer-jacket'])(
+  'bastes both vent margins when the forepart is walked upwards on %s', key => {
+    const g = drapeGarment(key);
+    const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+    const { start } = dress(g.family, mesh, g.form, g.waist, useLocalLap(g));
+    const { ventBasting } = torsoSupport(mesh, g.form, start);
+    expect(mesh.vents).toHaveLength(2);
+    for (const { edge, underlap } of mesh.vents!) {
+      const [, top, bottom, foot] = underlap as [number, number, number, number];
+      const guided = ventBasting.filter(([a]) => mesh.panelOf[a] === mesh.panelOf[edge[0]!]!);
+      for (let v = top - 1; v >= bottom; v--) expect(guided.some(([, b]) => b === v)).toBe(true);
+      const hem = guided.find(([a]) => a === edge.at(-1))!;
+      expect(mesh.rest[2 * hem[1] + 1]).toBeCloseTo(mesh.rest[2 * foot + 1]!, 1);
+      expect(Math.abs(mesh.rest[2 * hem[1]]! - mesh.rest[2 * foot]!)).toBeLessThan(0.5);
+    }
+  },
+);

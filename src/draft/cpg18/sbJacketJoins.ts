@@ -105,8 +105,8 @@ export function sbJacketJoinSet(
 
     centreBackSeam: {
       sides: (() => {
-        // Net, so the corner is 0 in from the seam and ¼in in from the neck.
-        const withCorner = cornerOf({ ...spine.onto, body: p['21'] }, leavingDir(edge('back neck')), 0, A);
+        // Both lines meet at the nape without an inset.
+        const withCorner = cornerOf({ ...spine.onto, body: p['21'] }, leavingDir(edge('back neck')), 0, 0);
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),
