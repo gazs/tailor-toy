@@ -689,10 +689,35 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
         ? s.pairs.map(([, v]) => pts[v]!) : []);
       const near = (g: Point) => crown.some(p => dist(p, g) < 1.6);
       const h = spacing / 2;
+      // Follow the roll with parallel rows. A hex grid clipped against
+      // the crown can put adjacent contacts on opposite sides of the
+      // tight turn, folding a single triangle back through the shell.
+      const rows: Point[] = [];
+      if (underShift && unmirrored(panel.label) === 'topsleeve' && !comparison) {
+        const runs = crownRuns(plan.seams).filter(s => s.b === panel.label);
+        const front = runs.find(s => isCoatFront(s.a)), back = runs.find(s => !isCoatFront(s.a));
+        if (front && back) {
+          const edge = [...front.pairs, ...back.pairs.slice(1)].map(([,v]) => pts[v]!);
+          const direction = edge[0]!.x < edge.at(-1)!.x ? 1 : -1;
+          for (let row = 1; row <= 4; row++) {
+            for (let j = 1; j < edge.length - 1; j++) {
+              const a = edge[j-1]!, b = edge[j]!, c = edge[j+1]!;
+              const dx = c.x-a.x, dy = c.y-a.y;
+              const step = direction*h/Math.hypot(dx,dy);
+              if (!Number.isFinite(step)) continue;
+              const shift = row % 2 ? 0.5 : 0;
+              const p = { x:b.x+shift*(c.x-b.x)+row*step*dy, y:b.y+shift*(c.y-b.y)-row*step*dx };
+              if (!insidePolygon(outline,p) || distanceToPolygon(outline,p) < 0.7*h ||
+                  fixed.some(q => dist(p,q)<0.8*h) || rows.some(q => dist(p,q)<0.72*h)) continue;
+              rows.push(p);
+            }
+          }
+        }
+      }
       const outside = grid.filter(g => !near(g));
       const extra = sample(h).filter(g => near(g) && distanceToPolygon(outline, g) > STAND_OFF * h &&
         fixed.every(p => dist(p, g) > STAND_OFF * h) && outside.every(p => dist(p, g) > 0.8 * h));
-      grid.splice(0, grid.length, ...outside, ...extra);
+      grid.splice(0, grid.length, ...outside, ...rows, ...extra.filter(p => rows.every(q => dist(p,q) >= 0.8*h)));
     }
     const interior = [...fixed, ...grid];
     const { vertices, vertexOf: outlineVertex, triangles, missingOutlineEdges } = triangulateInside(outline, interior);

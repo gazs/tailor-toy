@@ -70,7 +70,10 @@ it('lifts above the seam then pushes outwards on both arms only with the roll at
   expect(marshHead(mesh,0).contacts).toHaveLength(0);
   for (const suffix of ['', ' mirrored']) {
     const arm = contacts.filter(c => mesh.panels[mesh.panelOf[c.v]!] === 'topsleeve'+suffix);
-    expect(arm.some(c => !c.side && c.rise > 0.005)).toBe(true);
+    // At 3/16″ spacing the first row lifts straight up and the next
+    // already turns out. Check the radial component across the fold.
+    expect(arm.some(c => !c.side && c.rise > 0.004)).toBe(true);
+    expect(arm.some(c => c.rise * Math.sqrt(1-c.side*c.side) > 0.005)).toBe(true);
     expect(arm.some(c => (suffix ? -c.side : c.side) > 0.9)).toBe(true);
     expect(arm.every(c => c.v !== c.a && c.v !== c.b && c.rise > 0)).toBe(true);
   }
@@ -131,5 +134,23 @@ it('keeps lateral support across the shallow settings while lowering the crown',
     expect(bearing.every(c=>outward.has(c.v))).toBe(true);
     const lift = (head: typeof shallow) => Math.max(...head.contacts.filter(c=>!c.side).map(c=>c.rise));
     expect(lift(shallow)).toBeLessThan(lift(standard));
+  }
+});
+
+it('supports the front turn beside each shoulder with a regular first row of cloth', () => {
+  const m = fittingMesh(jacket, {crown:marshTrial.shares,plainShoulder:marshTrial.plainShoulder,under:null});
+  for (const suffix of ['', ' mirrored']) {
+    const panel = m.panels.indexOf('topsleeve'+suffix);
+    expect(m.missing[m.panels[panel]!]).toBe(0);
+    const front = crownRuns(m.seams).find(s=>s.a==='forepart'+suffix)!;
+    // The first row follows the stitch midpoints one local grid step in.
+    for (let i=front.pairs.length-5; i<front.pairs.length-1; i++) {
+      const a = front.pairs[i]![1], b = front.pairs[i+1]![1];
+      const x = (m.rest[2*a]!+m.rest[2*b]!)/2;
+      const y = (m.rest[2*a+1]!+m.rest[2*b+1]!)/2;
+      const supported = m.panelOf.some((id,v) => id === panel && m.rest[2*v+1]! < y &&
+        Math.abs(Math.hypot(m.rest[2*v]!-x,m.rest[2*v+1]!-y)-0.1875) < 1e-5);
+      expect(supported).toBe(true);
+    }
   }
 });
