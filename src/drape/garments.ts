@@ -1252,7 +1252,7 @@ function mtocDinner(t: SeamTuning | undefined): ReturnType<typeof mtocCoat> {
   const pieces = draftDinnerPieces(m, t);
   const p = pieces.points as unknown as JacketPoints;
   const gorge = gorgeDart(pieces.points, pieces.edges.gorge!);
-  return mtocCoat(m, { ...pieces, followPeak: 'dinner' },
+  return mtocCoat(m, { ...pieces, followPeak: 'close' },
     { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [p['30']],
     { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
     4, undefined, 'A', t);
@@ -1340,7 +1340,7 @@ function mtocDbDinner(draft: typeof draftDbDinnerPieces | typeof draftShawlPiece
     const fastening = dbButtons(p)[1]!;
     const shawl = draft === draftShawlPieces;
     const gorge = gorgeDart(pieces.points, pieces.edges.gorge!, shawl ? SHAWL_DART_ALONG : undefined);
-    return mtocCoat(m, shawl ? pieces : { ...pieces, followPeak: 'dinner' },
+    return mtocCoat(m, shawl ? pieces : { ...pieces, followPeak: 'close' },
       { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [fastening],
       { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
       4, [{ x: 2 * p['22'].x - fastening.x, y: fastening.y }], shawl ? 'B' : 'A', t, dbButtons(p));
@@ -1471,7 +1471,7 @@ function sewFittedCollar<C extends FittingCollar>(collar: C, sew: (c: C) => Sewi
   // Sample the shoulder match explicitly so rounding to the nearest mesh
   // stitch cannot transfer length from the back neck to the gorge.
   const ring = collar.rings.collar;
-  const stand = collar.seams.map(s => ({ by: 0, segments: applyToPath(FLIP, s.onto.run).segments }));
+  const stand = collar.seams.filter(s => s.join === 'collar').map(s => ({ by: 0, segments: applyToPath(FLIP, s.onto.run).segments }));
   const sewn = sew({ ...collar, rings: { collar: { ...ring, stretches: [...stand, ...ring.stretches.slice(1)] } } });
   const plan = {
     ...sewn, mirrorGrid: true,
@@ -1931,7 +1931,7 @@ function hisDinnerMeasures(t: SeamTuning | undefined): JacketMeasures {
 
 /** A Ch X coat as it comes off its pieces file: the lounge's pieces, or a variation's named alike. */
 interface MtocCoatPieces {
-  readonly followPeak?: 'sewn' | 'dinner';
+  readonly followPeak?: 'sewn' | 'close';
   readonly fitStand?: boolean;
   readonly rings: Readonly<Record<string, AllowedRing>>;
   readonly points: Readonly<Record<string, Point>>;
@@ -2051,6 +2051,7 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
   }, section, t);
   const forepart = section === 'A' ? gorgeTo(run, lapel.notch) : gorge;
   const stand = collar.edges['collar stand'];
+  const revers = collar.edges.revers;
   // Close the wedge before walking the collar. Both mouths meet one
   // stand stitch and no stitch on a dart leg belongs to the collar.
   const runs = dart ? [head(forepart, lengthTo(forepart, dart.mouthA)),
@@ -2067,6 +2068,10 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
     seams: [
       { join: 'collar' as const, onto: on('collar', head(stand, atShoulder)), moving: on('back', backNeck) },
       ...runs.map((r, i) => ({ join: 'collar' as const, onto: on('collar', spans[i]!), moving: on('forepart', r) })),
+      ...(revers ? [{
+        join: 'gorge' as const, onto: on('collar', reverseRun(revers)),
+        moving: on('forepart', reverseRun(head({ start: lapel.notch, segments: lineRun([lapel.notch, lapel.point]) }, len(revers)))),
+      }] : []),
     ],
     mirror: { join: 'centreBackSeam' as const, ...(neck && { construction: pressedOpen }), edge: { piece: 'collar', run: collar.edges['collar centre back'] } },
     folds: pressed('collar', collar.edges['collar roll line']),

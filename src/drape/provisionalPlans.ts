@@ -541,7 +541,7 @@ export function provisionalEntries(
         const sew: Parameters<typeof stepCollarPlan>[3] = (collar) => garmentSewingPlan({ ...rings, ...collar.rings }, {
           ...joins, seams: [...seams, ...collar.seams], mirrors: [...joins.mirrors, collar.mirror],
         }, unitName);
-        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart, key === 'mtoc-morning-coat' ? 'sewn' : undefined);
+        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart, c?.lapel === 'peaked' ? 'close' : undefined);
         const joined = sewnUnder ? joinDartToScye(plan, sewnUnder.tipUp) : plan;
         // Leave the tails free below the fashion waist. Diagram 27
         // gives no underlap width, so use the other MTOC coats' inlay.

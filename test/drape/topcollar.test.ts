@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { ENTRIES } from '../../src/draft/coatCatalog';
 import { loungeNeckline } from '../../src/drape/loungeSewing';
 import { dist } from '../../src/geom/vec';
 import { CM_PER_IN } from '../../src/units';
@@ -347,7 +348,8 @@ function peakOpening(key: string, peakDrop?: number) {
     const at = points[i]!, start = points[free]!, after = points[free + step]!;
     return Math.atan2(after.y - start.y, after.x - start.x) - Math.atan2(at.y - before.y, at.x - before.x);
   }
-  return (turn(1) - turn(0)) * 180 / Math.PI;
+  const opening = (turn(1) - turn(0)) * 180 / Math.PI;
+  return { opening, plan, seam };
 }
 
 it.each([
@@ -355,20 +357,50 @@ it.each([
   ['mtoc-db-dinner-jacket', 1.28], ['mtoc-db-dinner-jacket', 0], ['mtoc-db-dinner-jacket', 2.5],
   ['mtoc-dinner-jacket', 0.9], ['mtoc-dinner-jacket', 0], ['mtoc-dinner-jacket', 2.5],
 ] as const)('keeps a narrow opening beside the %s peak at a %sin drop', (key, peakDrop) => {
-  const opening = peakOpening(key, peakDrop);
+  const { opening } = peakOpening(key, peakDrop);
   const target = key.includes('dinner') ? 2 : 8.5;
   expect(opening).toBeGreaterThan(0);
   expect(Math.abs(opening - target)).toBeLessThan(2.5);
 });
 
+it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat'])('%s uses a close formal collar beyond D', key => {
+  const { opening, plan } = peakOpening(key);
+  expect(plan.peakedLapel).toBe(true);
+  expect(opening).toBeGreaterThan(0);
+  expect(opening).toBeLessThan(4.5);
+});
+
 it.each([
-  'mtoc-db-overcoat', 'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'tc-db-reefer-jacket',
+  'mtoc-db-overcoat', 'mtoc-reefer-jacket', 'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'tc-db-reefer-jacket',
+  'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket',
+])('%s sizes the collar end to the exposed peak', key => {
+  const { plan, seam } = peakOpening(key);
+  expect(seam.join).toBe('gorge');
+  const stand = plan.seams.filter(s => s.join === 'collar' && s.b === seam.b).at(-1)!;
+  expect(seam.pairs.at(-1)).toEqual(stand.pairs.at(-1));
+  const [start] = seam.pairs.at(-1)!;
+  const [stop] = seam.pairs[0]!;
+  const points = plan.panels.find(p => p.label === seam.a)!.points;
+  const tip = points[stop + 1]!;
+  expect(dist(points[stop]!, tip)).toBeCloseTo(0.125, 5);
+  // The fall sweeps back at an acute angle to the rising seam.
+  const fall = points[stop + 2]!, base = points[start]!;
+  expect((base.x - tip.x) * (fall.x - tip.x) + (base.y - tip.y) * (fall.y - tip.y)).toBeGreaterThan(0);
+  const entry = ENTRIES.find(e => e.key === key)!;
+  const { lapel, points: draft } = entry.build(entry.example);
+  const corner = key === 'mtoc-morning-coat' ? draft.D! : lapel!.notch;
+  const length = dist(corner, lapel!.point) * 2 / 3;
+  expect(Math.abs(dist(base, tip) - length)).toBeLessThan(0.1);
+});
+
+it.each([
+  'mtoc-db-overcoat', 'tc-db-reefer-jacket',
   'cpg-direct-sb-jacket', 'cpg-corpulent-sb-jacket', 'cpg-db-jacket', 'cpg-sb-dinner-jacket',
   'cpg-db-tuxedo', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'cpg-morning-coat',
   'cpg-corpulent-morning-coat', 'cpg-block-overcoat', 'cpg-db-ulster', 'cpg-guards-coat',
   'cpg-corpulent-chesterfield', 'cpg-hunt-tail-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket', 'cpg-naval-greatcoat',
 ])('the %s collar follows the exposed peak after sewing', key => {
-  const opening = peakOpening(key);
+  const { opening } = peakOpening(key);
   expect(opening).toBeGreaterThan(0);
   expect(opening).toBeLessThan(11);
 });

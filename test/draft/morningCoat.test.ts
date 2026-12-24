@@ -33,7 +33,8 @@ import {
 import { morningCoatBreaks } from '../../src/draft/mtoc/morningCoatJoins';
 import { SIZE_CHARTS, suggestFromChart } from '../../src/draft/sizeCharts';
 import { sample } from '../../src/draft/plateTrace';
-import { cross, sub } from '../../src/geom/vec';
+import { startTangent, endTangent } from '../../src/geom/path';
+import { cross, sub, dot, normalize } from '../../src/geom/vec';
 import { lapelMeasures } from '../../src/draft/lapel';
 
 const m = MORNING_COAT_EXAMPLE_MEASURES;
@@ -170,17 +171,9 @@ describe('the armhole, which three pieces share', () => {
     expect(p['SF'].y).toBeGreaterThan(p['19'].y);
   });
 
-  it('carries across the shoulder seam within about the break the plate draws', () => {
-    // The scye is what this draft will be judged on when a sleeve is set into it. The
-    // blade and sidebody seams are drafted with a gap, so only the shoulder is asked to
-    // be smooth; the other two are measured and reported, not asserted.
-    //
-    // Ten degrees, not the six this asked for while the front scye left 25 along its own
-    // chord: the drawing's own armhole breaks about nine there — its back scye leaves 15
-    // at 23.2 degrees and its front leaves 25 at 31.4 — and the front's traced departure
-    // is what keeps the hollow from inflecting. See `frontScyeAt25` and the open list.
+  it('limits the break when aligned over two inches of shoulder seam', () => {
     const breaks = morningCoatBreaks(m);
-    expect(Math.abs(breaks.shoulderSeam)).toBeLessThan(10);
+    expect(Math.abs(breaks.shoulderSeam)).toBeLessThan(5);
     expect(Number.isFinite(breaks.bladeSeam)).toBe(true);
     expect(Number.isFinite(breaks.sidebodySeam)).toBe(true);
   });
@@ -274,6 +267,12 @@ it('keeps the half-inch hollow in one continuous turn across the MTOC chart', ()
   for (const chest of chart.rows.chest!) {
     const values = suggestFromChart(chart, 'chest', chest, 'in', Object.keys(m))!.values;
     const { points, edges } = draftMorningCoatPieces({ ...m, ...values, chest });
+    // At the actual corner the two interior angles must sum to 180°.
+    const corner = (shoulder: string, armhole: string) => {
+      const a = edges[shoulder]!, b = edges[armhole]!;
+      return dot(normalize(endTangent(a.start, a.segments)), normalize(startTangent(b.start, b.segments)));
+    };
+    expect(corner('back shoulder', 'back scye') + corner('forepart shoulder', 'front scye'), String(chest)).toBeCloseTo(0, 7);
     const scye = edges['front scye']!;
     const q = sample(scye.segments, scye.start);
     expect(Math.min(...q.map(v => Math.hypot(v.x - points.SH.x, v.y - points.SH.y)))).toBeLessThan(1e-8);

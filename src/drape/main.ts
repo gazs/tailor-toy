@@ -1839,6 +1839,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     // reinforced faces and edge bending, without a separate tensioned tape.
     const scyeWidth = controls.scyeStay;
     const scye = stays ? backScyeStay(intact, scyeWidth, controls.scyeDraw) : undefined;
+    const openScyes = crown ? scye?.open : mesh.openScyes;
     const hems = garment.canvas ? hemBands(mesh, garment.key) : undefined;
     if (updateDisplay && crown) {
       crown.setStay(mesh, scye, scyeWidth);
@@ -1958,7 +1959,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       ...(inverseTakeUp && { inverseTakeUp }),
       ...(scye && { stayScale: scye.scale }),
       // The sleeved fit already carries curvature along the stitch line.
-      ...(crown && scye?.open.length && { openScyes: scye.open }),
+      ...(openScyes?.length && { openScyes }),
       ...(((canCrop && !trial?.pitch) || tailoredSleeves) && { formEdgeSeeds: shoulderContact(mesh).concat(sleeveContact(mesh), mesh.seams
         .filter(s => s.join === 'armhole' && isCoatFront(s.a) && unmirrored(s.b) === 'topsleeve')
         .flatMap(s => s.pairs.flat())) }),

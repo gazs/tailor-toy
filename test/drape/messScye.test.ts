@@ -1,3 +1,4 @@
+import { crownWindows } from '../../src/drape/seamBending';
 import { expect, it } from 'vitest';
 import { drapeGarment } from '../../src/drape/garments';
 import { backScyeStay } from '../../src/drape/interlining';
@@ -80,3 +81,22 @@ it.each([
     }
   }
 });
+
+it.each(['mtoc-evening-dress-coat', 'mtoc-morning-coat', 'mtoc-lounge-jacket'])(
+  'retains curvature across both shoulder stitches when removing the sleeves of %s', key => {
+    const g = drapeGarment(key);
+    const full = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+    expect(fittingStage(full, 'without-collar').openScyes).toBeUndefined();
+    for (const stage of ['bodice', 'without-sleeves'] as const) {
+      const mesh = fittingStage(full, stage);
+      const stitches = mesh.seams.flatMap(s => s.pairs);
+      const windows = crownWindows([], () => true, mesh.openScyes, stitches);
+      expect(mesh.openScyes).toHaveLength(4);
+      for (const seam of mesh.seams.filter(s => s.join === 'shoulderSeam')) {
+        const crosses = windows.filter(w => seam.pairs.some(([a,b]) =>
+          w.body.some(([v]) => v === a) && w.body.some(([, v]) => v === b)));
+        expect(crosses).toHaveLength(2);
+      }
+    }
+  },
+);

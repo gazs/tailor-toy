@@ -45,6 +45,8 @@ export interface MeshSeam {
 }
 
 export interface DrapeMesh {
+  /** Body edges at a shoulder formerly joined by a continuous sleeve crown. */
+  readonly openScyes?: readonly (readonly number[])[];
   /** Support the collar fall on the shoulder and upper front during dressing. */
   readonly collarOverShoulders?: boolean;
   /** A continuous topcollar and facing over the sewn gorge. */
@@ -926,7 +928,19 @@ export function fittingParts(panels: readonly string[]) {
 export function fittingStage(mesh: DrapeMesh, stage: 'without-collar' | 'without-sleeves' | 'bodice'): DrapeMesh {
   const omit = stage === 'without-collar' ? collarPanels : stage === 'without-sleeves' ? sleevePanels : [...collarPanels, ...sleevePanels];
   const keep = (label: string) => !omit.includes(unmirrored(label));
-  const cut = cropMesh(mesh, Infinity, omit);
+  // Keep the three edges on either side of the shoulder needed by the
+  // four-point curvature stencil. Use the original sleeve match to avoid
+  // guessing which free edges form an armhole on the reduced mesh.
+  const openScyes: number[][] = [];
+  if (stage !== 'without-collar') {
+    const runs = crownRuns(mesh.seams);
+    for (const front of runs.filter(s => isCoatFront(s.a))) {
+      const tip = front.pairs.at(-1)![1];
+      const back = runs.find(s => s.b === front.b && unmirrored(s.a) === 'back' && s.pairs[0]![1] === tip);
+      if (back) openScyes.push(front.pairs.slice(-4).map(([v]) => v), back.pairs.slice(0, 4).map(([v]) => v));
+    }
+  }
+  const cut = cropMesh(openScyes.length ? { ...mesh, openScyes } : mesh, Infinity, omit);
   const panels = mesh.panels.filter(keep);
   const panelIndex = mesh.panels.map(label => panels.indexOf(label));
   const retained = <T>(entries: Readonly<Record<string, T>>) =>
@@ -983,6 +997,8 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
   }
   return {
     ...mesh,
+    ...(mesh.openScyes && { openScyes: mesh.openScyes.filter(path => path.every(v => used[v]))
+      .map(path => path.map(v => index[v]!)) }),
     rest: Float64Array.from(rest),
     faces: Uint32Array.from(faces, (v) => index[v]!),
     panelOf: Uint16Array.from(panelOf),

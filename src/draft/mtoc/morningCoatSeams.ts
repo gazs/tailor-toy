@@ -40,8 +40,8 @@
  */
 
 import { shapeBetween } from '../../geom/shaper';
-import { add, sub, cross, scale, lerp } from '../../geom/vec';
-import { endTangent, reverseRun } from '../../geom/path';
+import { add, sub, cross, dot, rotate, scale, lerp } from '../../geom/vec';
+import { endTangent, startTangent, reverseRun } from '../../geom/path';
 import type { Path, Point, Segment } from '../../geom/types';
 import { buildRun, type SeamRun } from '../seams';
 import { placeRulerPortion } from '../armholeRuler';
@@ -172,7 +172,7 @@ export const MORNING_COAT_FIGURES: readonly SeamFigure[] = [
     step: 0.5,
     unit: 'deg',
     basis: 'read',
-    why: 'Traced off the ink between the two drawn dots and fitted at the end: the run leaves 25 at 31.4 degrees off plumb, 15.9 degrees AHEAD of its own 25-26 chord. Carrying the back scye\'s arrival at 15 across the shoulder seam instead — the lounge\'s construction, and the one that keeps an armhole from cornering at a seam — gives 23.4, which is too flat to reach the hollow without an S. The DRAWING breaks about 9 degrees there itself: its back scye leaves 15 at 23.2 degrees the other way. See the open list',
+    why: 'The engraving leaves 25 at 31.4 degrees off plumb. Keep enough turn to reach the ½″ hollow without an inflection and true the forepart shoulder to this direction.',
   },
   {
     key: 'frontScyeAt26',
@@ -539,27 +539,20 @@ export function sidebodyBottom(p: MorningPoints, t?: SeamTuning): SeamRun<Mornin
 // -- the forepart ----------------------------------------------------------------
 
 /**
- * The forepart's shoulder, 23 → 25, **rounded by what the back is hollowed**.
- *
- * The tailor, on Diagram 15 and then on the chapter: *"the front shoulder should have a
- * similar curve to the back curve. this also applies to most drafts in mtoc."* The two
- * edges are sewn to each other, and a hollowed back against a ruled straight front does
- * not lie together — the front bows out by what the back bows in, and the pair nests.
- *
- * The engraving draws it, which makes a straight front shoulder a misreading rather than
- * a simplification: sampled across the drawn 23→25 line the ink stands about **0.10in**
- * off its own chord over the middle two thirds, on the neck side, and the same method
- * reads **0.18in** on this page's back shoulder. So the round takes `backShoulderHollow`
- * rather than a figure of its own — one shape, spent on both sides of the one seam.
+ * Keep the neck end of the forepart's round paired with the back hollow.
+ * True the other end against the two scyes. Changing the front scye's
+ * departure instead can force an inflection on the way to the ½″ hollow.
  */
 export function forepartShoulder(p: MorningPoints, t?: SeamTuning): SeamRun<MorningPointId> {
+  const back = endTangent(p['8'], backShoulder(p, t).segments);
+  const rear = startTangent(p['15'], backScye(p, t).segments);
+  const front = startTangent(p['25'], frontScye(p, t).segments);
+  // Both shoulders run neck to tip. When they coincide, the two outgoing
+  // armhole tangents must be opposite. Carry the back turn onto the front.
+  const arrival = rotate(scale(front, -1), Math.atan2(cross(rear, back), dot(rear, back)));
+  const [, neck] = evenBow(p['23'], p['25'], figure('backShoulderHollow', t), awayFrom(p['23'], p['25'], p['19']));
   return buildRun(p, '23', [
-    {
-      kind: 'curve',
-      to: '25',
-      // Away from 19, the bottom of the scye: the round stands on the neck side.
-      shape: evenBow(p['23'], p['25'], figure('backShoulderHollow', t), awayFrom(p['23'], p['25'], p['19'])),
-    },
+    { kind: 'placed', to: '25', segments: bow(p['23'], p['25'], neck.dir, arrival) },
   ]);
 }
 
