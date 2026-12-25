@@ -55,10 +55,6 @@ export interface NewtonSetup extends DrapeSetup {
   readonly seamBending?: readonly SeamBend[];
   /** Temporary dressing guides. Depths of the front's sewing pins in metres, NaN elsewhere. */
   readonly support?: {
-    /** Metres off the figure all round while sewing. */
-    readonly slim?: number;
-    /** Leaves the pins behind the body out. */
-    readonly looseBack?: boolean;
     readonly ventTacks?: readonly (readonly [number, number])[];
     readonly ventBasting?: readonly (readonly [back: number, side: number, dx: number, dy: number, dz: number])[];
     readonly depth: Float32Array;
@@ -66,8 +62,6 @@ export interface NewtonSetup extends DrapeSetup {
   };
   /**
    * The comparison mesh: a narrower stencil on canvas, and fewer iterations while folds lie down.
-   * Sewn round the full figure with the back pinned: the growing neck catches cloth this coarse
-   * inside it, and the coat slips off the shoulder.
    */
   readonly quick?: boolean;
   /** Local pleat number within each panel, zero outside a folded stack. */
@@ -119,10 +113,19 @@ export const NEWTON_TIMESTEP = 1 / 5;
  * solved exactly close the seams in a few steps, and the waistcoat rests by about 4 s.
  */
 export const NEWTON_SCHEDULE = { sew: 0.6, release: 0.4 };
-/** A coat or waistcoat, sewn round a slimmer figure (`support.slim`) that then needs time to grow. */
+/** A coat or waistcoat has more seams to close. */
 export const TORSO_SCHEDULE = { sew: 1, release: 0.4 };
-/** Seconds: the seams are nearly closed, and the figure starts to grow. Full size once sewn. */
-const GROW = 0.4;
+/**
+ * Smoothing by hand: seconds after sewing that the back is drawn down and outward along the
+ * figure, as a tailor does on the stand. The closing seams crowd slack between the blades, and the
+ * cloth would rest in those folds. The moulding comes before the hands let go; without it the
+ * folds return. This, `DRAW` and `REACH` are guesses, judged on the coats.
+ */
+const HANDS = 2;
+/** The draw each way, × the cloth's weight. */
+const DRAW = 3;
+/** How far the hands reach each side of the centre back, metres. */
+const REACH = 5 * 0.0254;
 /**
  * How closely a step is solved: Newton iterations at most while sewing and after, the scale on
  * `STEP_DROP`, and the membrane Hessian's least eigenvalue, × shear. At zero that Hessian and the
@@ -147,7 +150,7 @@ const QUICK_LAYING: Effort = { ...LAYING, sew: 3, step: 2 };
 /** Seconds after sewing for a turned fold to lie down. */
 const LAY = 1;
 /**
- * Limits of the moulding: once, when a lapel would have lain down (`LAY`), each face of a coat,
+ * Limits of the moulding: once, as the hands let go (`HANDS`), each face of a coat,
  * waistcoat, cape or shirt keeps some of the stretch and skew it has on the figure as its rest
  * shape. Nothing pushes on the cloth. On the reefer it is mostly skew, 1¼° on average in the body
  * and most round the blades and scyes; stretch averages ¼% and cancels to under 1/32in down the
@@ -187,8 +190,8 @@ const STEP_DROP = 1e-6;
 const SECOND_DROP = 3;
 /** The form's push, N/m³: times a vertex's area, the spring holding it out of the form. */
 const FORM_STIFFNESS = 1e7;
-/** Cloth on the form. */
-const FRICTION = 0.6;
+/** Cloth on the form. A guess: a lining sliding over a shirt. */
+const FRICTION = 0.25;
 /** Below this speed, m/s, friction is a spring rather than a constant drag (IPC's smoothing). */
 const FRICTION_SPEED = 0.01;
 /** Pin pull while sewing, N/m per vertex. */
@@ -326,16 +329,14 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const turns = !!setup.faced || !!setup.pleatOf?.some(Boolean);
   const laidAt = turns ? schedule.sew + LAY - 1e-6 : 0;
   const moulding = !!setup.support;
-  const mouldedAt = schedule.sew + LAY;
+  const mouldedAt = schedule.sew + HANDS;
   /** Lapel and collar: shaped by their roll instead of the moulding. */
   const turnedOver = (v: number) => !!setup.faced?.[v] || !!setup.collarLayer?.[v];
   const hungAt = schedule.sew + 2 * schedule.release + HANG - 1e-6;
   const faces = setup.faces;
   const F = faces.length / 3;
   let rest = setup.rest;
-  let figure = setup.distance;
-  let slim = 0;
-  const distance = (x: number, y: number, z: number) => figure(x, y, z) + slim;
+  let distance = setup.distance;
 
   // Rest frames, areas, masses.
   const dinv = new Float64Array(4 * F); // Dm⁻¹ row-major: [d00, d01, d10, d11], f_c = (x1−x0)·d0c + (x2−x0)·d1c
@@ -525,11 +526,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   // Pins: the sewing pins fade out; `pin()` adds permanent ones.
   const pinTarget = new Float64Array(N);
   const sewPin = new Uint8Array(n);
-  const behind = (v: number) => setup.start[3 * v + 2]! < 0;
-  // A cape is pinned only at the back: held there alone, its fronts tangle.
-  const looseBack = setup.support?.looseBack && !(setup.quick && !Array.from(setup.pins).every(behind));
   for (const v of setup.pins) {
-    if (looseBack && behind(v)) continue;
     sewPin[v] = 1;
     for (let k = 0; k < 3; k += 1) pinTarget[3 * v + k] = setup.start[3 * v + k]!;
     const depth = setup.support?.depth[v];
@@ -790,6 +787,20 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     return distance(x, y, z) - (setup.formLoft?.[v] ?? 0);
   }
 
+  /** The hands' draw on the cloth behind (`HANDS`), along the figure, added to where the step is heading. */
+  function drawBack(h: number): void {
+    const k = h * h * GRAVITY * DRAW, g = new Float64Array(3);
+    for (let v = 0; v < n; v += 1) {
+      const [x, y, z] = [X[3 * v]!, X[3 * v + 1]!, X[3 * v + 2]!];
+      if (z > 0 || Math.abs(x) > REACH || turnedOver(v)) continue;
+      formGradient(0, x, y, z, g);
+      const out = Math.sign(x), into = (out * g[0]! - g[1]!) / (g[0]! ** 2 + g[1]! ** 2 + g[2]! ** 2 || 1);
+      inertial[3 * v]! += k * (out - into * g[0]!);
+      inertial[3 * v + 1]! += k * (-1 - into * g[1]!);
+      inertial[3 * v + 2]! -= k * into * g[2]!;
+    }
+  }
+
   function probe(P: Float64Array, withNormal: boolean, project = false): void {
     if (P === X && samplesAtX === 'complete') return;
     const reuse = P === X && samplesAtX === 'distances';
@@ -822,6 +833,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     readonly pin: number;
     /** Vent basting, 1 while sewing to 0 once hung. */
     readonly baste: number;
+    /** The hands are on the back: the figure does not grip the cloth, but for lapel and collar. */
+    readonly hands: boolean;
     readonly divide: boolean;
     readonly friction: number;
     readonly effort: Effort;
@@ -979,7 +992,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         uz -= un * nz;
         const y = Math.hypot(ux, uy, uz);
         const eps = FRICTION_SPEED * ph.h;
-        const c = ph.friction * lam;
+        const c = ph.hands && !turnedOver(v) ? 0 : ph.friction * lam;
         E += c * (y < eps ? -(y * y * y) / (3 * eps * eps) + (y * y) / eps + eps / 3 : y);
         if (derivatives) {
           const f1y = y < eps ? -y / (eps * eps) + 2 / eps : 1 / y;
@@ -1624,24 +1637,21 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     // Moving the panels onto the body sets the eventual hang. Only stop
     // early and project trials once the stitches have drawn up.
     const sewn = steps * h >= sew;
-    const slimmer = (setup.quick ? 0 : setup.support?.slim ?? 0) * (1 - smooth(GROW, sew, t));
-    if (slimmer !== slim) {
-      slim = slimmer;
-      samplesAtX = 'none';
-      factorPhase = undefined;
-    }
+    const smoothing = moulding && !moulded && t > sew + 1e-6;
     const ph: Phase = {
       h,
       // The stayed scye can pull the undersleeve through the body
       // as gravity comes on. Keep the temporary guide through loading,
       // then let go before judging the drape.
       divide: !!setup.support?.divider && steps * h < sew + (stays.length ? 1.5 * release : 0),
-      baste: basting.length ? 1 - smooth(sew + release, sew + 2 * release, t) : 0,
+      // Vents stay basted until the hands let go: their draw would open them.
+      baste: basting.length ? 1 - smooth(mouldedAt, mouldedAt + release, t) : 0,
       g: GRAVITY * smooth(sew, sew + release, t),
       stitch: S || B ? cloth.stitch * smooth(0, 0.5, t) : 0,
       pin: PIN_STIFFNESS * (1 - smooth(sew - release, sew, t)),
       // Friction comes in with gravity: while the stitches drag the panels together over the
       // form, it would hold the cloth wherever they left it.
+      hands: smoothing,
       friction: FRICTION * smooth(sew, sew + release, t),
       effort: steps * h < laidAt ? (setup.quick ? QUICK_LAYING : LAYING) : steps * h < hungAt ? HANGING : SETTLING,
     };
@@ -1649,6 +1659,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       previous[i] = X[i]!;
       inertial[i] = X[i]! + h * V[i]!;
     }
+    if (smoothing) drawBack(h);
     // Replay only the initial weightless steps. Reconstruct velocity from
     // the same two double-precision positions as in an ordinary step.
     const cached = sewing?.lookup(steps, steps * h < sew);
@@ -1706,7 +1717,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       for (let k = 0; k < 3; k += 1) V[3 * v + k] = (X[3 * v + k]! - previous[3 * v + k]!) / h;
       maxSpeed = Math.max(maxSpeed, Math.hypot(V[3 * v]!, V[3 * v + 1]!, V[3 * v + 2]!));
     }
-    stationary = wasStill && maxSpeed === 0 && steps * h >= sew && t >= Math.max(0.5, sew + release) && !ph.baste;
+    stationary = wasStill && maxSpeed === 0 && steps * h >= sew && t >= Math.max(0.5, sew + release) && !ph.baste && (!moulding || !!moulded);
     if (moulding && !moulded && t >= mouldedAt - 1e-6) mould();
     steps += 1;
   }
@@ -1731,7 +1742,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     // Inertia and gravity change the gradient even at unchanged positions.
     // The timestep is fixed. All other stiffness changes invalidate factorPhase.
     const reuse = factorPhase && ph.stitch === factorPhase.stitch && ph.pin === factorPhase.pin
-      && ph.friction === factorPhase.friction && ph.baste === factorPhase.baste && ph.divide === factorPhase.divide
+      && ph.friction === factorPhase.friction && ph.hands === factorPhase.hands && ph.baste === factorPhase.baste && ph.divide === factorPhase.divide
       && ph.effort === factorPhase.effort;
     factorPhase = undefined;
     let it = 0;
@@ -1827,7 +1838,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     adjustForm(next) {
       if (released || steps * timestep < schedule.sew + schedule.release)
         throw new Error('Figure adjustments require a dressed garment');
-      figure = next;
+      distance = next;
       samplesAtX = 'none';
       resume();
     },

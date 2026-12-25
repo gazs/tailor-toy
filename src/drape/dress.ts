@@ -162,9 +162,9 @@ export function capeButtonLine(mesh: DrapeMesh) {
 
 // Diagram 66 has no armhole. Keep both shoulders inside the same tube,
 // with the stands already overlapping in fastening order at centre front.
+// The tube needs no pins: held at the back neck alone, its fronts tangle.
 function dressCape(mesh: DrapeMesh, form: Form, waist: number): Dressing {
   const start = new Float64Array(mesh.panelOf.length * 3);
-  const pins: number[] = [];
   const fold = mesh.seams.find(s => s.join === 'centreFold' && s.a === 'collar')!;
   const base = fold.pairs[0]![0];
   const foldX = mesh.rest[2*base]!, foldY = mesh.rest[2*base+1]!;
@@ -185,9 +185,8 @@ function dressCape(mesh: DrapeMesh, form: Form, waist: number): Dressing {
     const height = collar ? form.levels.nape.y + 3 + y-foldY : form.levels.waist.y+y-waist;
     const lap = label.startsWith('front') ? (panel === front ? CLEARANCE : -CLEARANCE) : 0;
     start.set([label.endsWith(' mirrored') ? -u : u,height,z+lap+(collar ? form.levels.nape.z : form.levels.chest.z)],3*v);
-    if (!collar && y >= 0) pins.push(v);
   });
-  return {start,pins};
+  return {start,pins:[]};
 }
 
 // One tube around both legs. Preserve arc length along each panel and leave
@@ -1390,16 +1389,9 @@ function sleeveDivider(mesh: DrapeMesh, start: Float64Array, nape: number, staye
 }
 
 /**
- * Inches off the figure all round while a coat or waistcoat is sewn. Closed on the full figure, the
- * back crumples between the blades. A guess: 4in hangs much the same.
- */
-const SLIM = 2;
-
-/**
  * The wide starting cylinder clears the arms, but its front is much too
  * far out to serve as a pin target. Baste at the depth of the chest at
- * the same height, without fixing the cloth laterally. The back closes round a
- * figure `SLIM` smaller, which grows into it before the cloth takes its weight.
+ * the same height, without fixing the cloth laterally.
  * Allowances and extent of this temporary support are estimates in inches.
  */
 export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, stayed = false) {
@@ -1499,10 +1491,7 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
   const ventTacks = mesh.seams.filter(s => s.join === 'ventTack').flatMap(s =>
     s.pairs.map(([, v]) => [v, s.a.endsWith(' mirrored') ? -1 : 1] as const));
   const divider = sleeveDivider(mesh, start, nape.y, stayed);
-  // The back starts well off the body. Held there, it would crease as the seams close. An open
-  // coat has nothing else to keep it from swinging round, nor a neck strap from slipping off.
-  const looseBack = mesh.openFrontX === undefined && !mesh.panels.includes('waist strap');
-  return { depth, slim: SLIM * IN, looseBack, ventBasting, ventTacks, ...(divider && { divider }) };
+  return { depth, ventBasting, ventTacks, ...(divider && { divider }) };
 }
 
 /**

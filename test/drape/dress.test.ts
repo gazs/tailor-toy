@@ -62,8 +62,9 @@ describe.each(DRAPE_KEYS.map((key) => ({ key })))('dressing $key', ({ key }) => 
     }
   });
 
-  it('pins something while sewing', () => {
-    expect(pins.length).toBeGreaterThan(0);
+  // A cape starts as a tube round both shoulders: pinned at the back neck alone, its fronts tangle.
+  it('pins something while sewing, unless it is a cape', () => {
+    expect(pins.length > 0).toBe(key !== 'mtoc2-naval-cape');
   });
 
   /**

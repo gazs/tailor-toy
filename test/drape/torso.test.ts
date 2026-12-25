@@ -136,20 +136,17 @@ it('trues the lounge neckline across both shoulder joins without moving the nape
   }
 }, 15000);
 
-it('sews round a slimmer figure and grows it to size', () => {
-  // A patch of cloth 1cm inside a wall, which stands 5cm further back until it grows.
-  const depth = new Float32Array(3).fill(NaN);
-  const sewn = (quick: boolean) => createNewtonDrape({ quick,
-    rest: Float64Array.of(0, 0, .02, 0, 0, .02), start: Float32Array.of(0, 0, -.01, .02, 0, -.01, 0, .02, -.01),
-    faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3), stitches: [], pins: [], creaseEdges: [],
-    support: { depth, slim: .05 }, distance: (_x, _y, z) => z,
+it('draws the back outward by hand', () => {
+  // One scrap of cloth hung by a corner behind the figure and one in front.
+  const at = (z: number) => [.05, 0, z, .07, 0, z, .05, -.02, z];
+  const start = Float32Array.from([...at(-.1), ...at(.1)]);
+  const drape = createNewtonDrape({
+    rest: Float64Array.of(0, 0, .02, 0, 0, -.02, 0, 0, .02, 0, 0, -.02), start,
+    faces: Uint32Array.of(0, 1, 2, 3, 4, 5), panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1), stitches: [], pins: [], creaseEdges: [],
+    support: { depth: new Float32Array(6).fill(NaN) }, distance: (_x, _y, z) => Math.abs(z),
   }, cloth, TORSO_SCHEDULE);
-  const drape = sewn(false), preview = sewn(true);
-  while (drape.time < .4) drape.step();
-  expect(drape.snapshot()[2]).toBeCloseTo(-.01, 4);
-  // Quick preview's figure is full size from the start.
-  while (preview.time < .4) preview.step();
-  expect(preview.snapshot()[2]).toBeGreaterThan(-.001);
-  while (drape.time < TORSO_SCHEDULE.sew) drape.step();
-  expect(drape.snapshot()[2]).toBeGreaterThan(-.001);
+  drape.pin([0, 3], Float32Array.from([...start.slice(0, 3), ...start.slice(9, 12)]), 1000);
+  const run = (t: number) => { while (drape.time < t - 1e-6) drape.step(); const p = drape.snapshot(); return p[6]! - p[15]!; };
+  expect(run(1)).toBeCloseTo(0, 5);
+  expect(run(2.8)).toBeGreaterThan(.0005);
 });
