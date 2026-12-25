@@ -58,7 +58,9 @@ function collarFit(key: string) {
     run = Math.sign(run) === Math.sign(turn) ? run + turn : turn;
     if (Math.abs(run) > 8 && Math.sign(run) !== way) { way = Math.sign(run); bends++; }
   }
-  return { rise: corner - 180, open: 360 - corner - inside(c, notch, 0.2, 0.6), bends };
+  // Müller's outline ends at the notch, so it has no fall to read here.
+  const end = edge[0] ? gap(c[notch]!, edge[0]) / inch : 0;
+  return { end, rise: corner - 180, open: 360 - corner - inside(c, notch, 0.2, 0.6), bends };
 }
 
 const fits = DRAPE_KEYS.flatMap(key => { const fit = collarFit(key); return fit ? [{ key, ...fit }] : []; });
@@ -66,7 +68,9 @@ const PEAK_RISE = 25;
 // The 18th-edition collar takes Diagram 25's figures on a wide lapel. The greatcoats follow photographs.
 const NARROW = ['cpg18-sb-jacket', 'cpg-army-greatcoat', 'cpg-raf-greatcoat', 'cpg-raf-greatcoat-sleeve'];
 
-it.each(fits.filter(f => f.rise > PEAK_RISE))('lays the $key collar along its peak', ({ open, bends }) => {
+it.each(fits.filter(f => f.rise > PEAK_RISE))('lays the $key collar along its peak', ({ key, end, open, bends }) => {
+  // Diagram 58B's 2″ less two seams. The ulster and naval greatcoat have deeper falls.
+  if (key.startsWith('cpg-') && !['cpg-db-ulster', 'cpg-naval-greatcoat'].includes(key)) expect(end).toBeCloseTo(1.5, 1);
   expect(Math.abs(open)).toBeLessThan(6);
   expect(bends).toBeLessThan(3);
 });

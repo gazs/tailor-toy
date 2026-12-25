@@ -1,5 +1,5 @@
 import { openPeakTip } from './peakCollar';
-import { peakReach } from '../draft/peakMouth';
+import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { draftLandmarks } from './customFigure';
 import { turnedCoatCollar } from './cpgUniforms';
 import { body, example, type Body } from '../draft/cpg/overcoats/body';
@@ -220,7 +220,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       }
       // Walk the curved Chesterfield peak to the same mouth mark.
       const peak = edge(forepart, frontNeck - 3, frontNeck - 4);
-      const sewnLength = peakReach(edgeLength(peak));
+      const sewnLength = cpgPeakEnd(edgeLength(peak)) - FREE_TIP;
       const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand), 3.25, edgeLength(gorge), 'plain',
         { gorge, point: cut.lapel!, sewnLength });
       const lapelEnd = h.head(peak, sewnLength);

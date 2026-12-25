@@ -1,4 +1,4 @@
-import { peakReach, FREE_TIP } from '../draft/peakMouth';
+import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { wholeBack } from './wholeBack';
 import { tuned, type SeamFigure } from '../draft/figures';
 import { defaultStandHeight, fittedStandCollar } from '../draft/mtoc2/standCollar';
@@ -51,6 +51,10 @@ const NOTCH_END = 1.5;
 // GUESSED: where the reshaped fall leaves the blank, in eighteenths back from the front. Diagram
 // 58 sweeps 6–10 in one line on both lapels, so join behind the shoulder.
 const FALL_JOIN = 8;
+
+// Diagram 58B gives the 2″ peak end for a jacket's 2″ fall. The deeper overcoat falls of the
+// ulster and naval greatcoat carry the end up a long lapel, as 58D draws, to Marsh's mark.
+const JACKET_WIDTH = 3.25;
 
 // Fig. 7.18, turned through 90 degrees into the coat's drafting axes.
 // Keep the two independent outlines and the sloped end. Grade the CB
@@ -126,7 +130,7 @@ export function turnedCoatCollar(
     finish = [{ kind: 'cubic', c1: { x: notch.x - 1.25, y: notch.y + 0.75 },
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(7)];
   } else if (rising) {
-    const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength);
+    const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength, width > JACKET_WIDTH);
     const join = point(fall, FALL_JOIN);
     peakEnd = { start: notch, segments: [line(tip)] };
     finish = [line(tip), { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y + 0.25 },
@@ -570,7 +574,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   const rising = topEdge && peaked
     ? { gorge: frontNeck, point: hunt
         ? add(at('53'), rotate(sub(topEdge.to, at('56')), swing)) : topEdge.to,
-        ...((hunt || mess || reefer) && { sewnLength: peakReach(edgeLength(slice(free, 0, 1))) }),
+        ...((hunt || mess || reefer) && { sewnLength: cpgPeakEnd(edgeLength(slice(free, 0, 1))) - FREE_TIP }),
         ...(topEdge.kind === 'cubic' && { departure: topEdge.c1 }) } : undefined;
   const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, notched ? 'notch' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
   const collar = turned?.path ?? fittedStandCollar(span, shoulder, height);
