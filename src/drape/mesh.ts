@@ -410,7 +410,8 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     // The comparison mesh preserves the stitch plan and roll sampling.
     // Keep detail on narrow pieces and where folded layers overlap.
     const comparison = outerSpacing === 'comparison';
-    const coarse = panel.label.includes('collar') || pleats[panel.label]?.length ? 0.5
+    const coarse = panel.label.includes('collar') || pleats[panel.label]?.length ||
+      plan.backPleat && unmirrored(panel.label) === 'back' ? 0.5
       : folds[panel.label]?.length ? 0.75 : 1;
     // Keep the finer crown sampling local. The rest of the jacket,
     // especially the folded collar, keeps the selected mesh spacing.

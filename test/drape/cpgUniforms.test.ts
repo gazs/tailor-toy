@@ -284,6 +284,10 @@ it('sets both Diagram 34 sleeves to the RAF pitch marks and walks the sewn under
 it.each(['cpg-naval-greatcoat', 'cpg-raf-greatcoat', 'cpg-army-greatcoat'])('carries the returns and buttoned belt on both back panels of %s', key => {
   const g = drapeGarment(key);
   const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds);
+  // Contact needs more than one triangle across a folded layer.
+  const fine = buildMesh(g.plan, g.creases, 0.5, g.folds);
+  const backs = (m: typeof mesh) => m.panelOf.filter(p => m.panels[p]!.startsWith('back')).length;
+  expect(backs(mesh)).toBe(backs(fine));
   const shell = new Float32Array(mesh.panelOf.length * 3);
   mesh.panelOf.forEach((_, i) => shell.set([mesh.rest[2*i]!, mesh.rest[2*i+1]!, 0], 3*i));
   const panels = new Set<string>();

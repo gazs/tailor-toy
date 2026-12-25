@@ -5,7 +5,8 @@ import { CONTACT_STRIDE, instantiateDrapeKernel } from './wasmFactor';
 type ContactMesh = Pick<NewtonSetup, 'faces' | 'panelOf' | 'frontLayer' | 'collarLayer' | 'pleatOf'>;
 
 type ContactWorker = NonNullable<ReturnType<typeof parallelFactor>>['contacts'];
-type Search = (P: Float64Array, turned: boolean) => Float64Array | undefined;
+/** `ordered` false leaves the fronts to the closest-side rule. */
+type Search = (P: Float64Array, turned: boolean, ordered?: boolean) => Float64Array | undefined;
 
 export function wasmContacts(setup: ContactMesh, neighbours: Set<number>[] | (() => Set<number>[]), bits: number,
   reach: number, gap: number, half: number, worker?: ContactWorker): Search {
@@ -21,13 +22,13 @@ export function wasmContacts(setup: ContactMesh, neighbours: Set<number>[] | (()
     if (error instanceof RangeError) return privateSearch();
     throw error;
   }
-  return (P, turned) => {
-    if (fallback) return fallback(P, turned);
-    const result = worker.active ? search(P, turned) : undefined;
+  return (P, turned, ordered) => {
+    if (fallback) return fallback(P, turned, ordered);
+    const result = worker.active ? search(P, turned, ordered) : undefined;
     if (worker.active) return result;
     // A timed-out worker may still be reading the grid. Retry privately.
     fallback = privateSearch();
-    return fallback(P, turned);
+    return fallback(P, turned, ordered);
   };
 }
 
@@ -84,11 +85,11 @@ function createSearch(setup: ContactMesh, near: Set<number>[], bits: number,
   }
   start[n] = at;
 
-  return (P: Float64Array, turned: boolean) => {
+  return (P: Float64Array, turned: boolean, ordered = true) => {
     new Float64Array(memory.buffer, positions, 3 * n).set(P);
     if (!contact_grid(n, positions, bits, heads, next, keys, settings)) return undefined;
     const end = faces.length / 3;
-    const args = [positions, triangles, panels, layers, turned ? collar : 0, pleats, +turned,
+    const args = [positions, triangles, panels, ordered ? layers : 0, turned ? collar : 0, pleats, +turned,
       offsets, neighbours, bits, heads, next, keys, settings];
     const lanes = worker ? 2 : 1;
     for (;;) {

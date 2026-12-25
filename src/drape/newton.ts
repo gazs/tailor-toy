@@ -1487,10 +1487,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     return (point ? 1 : -1) * (nx * fallen[0]! + ny * fallen[1]! + nz * fallen[2]!) < -0.25;
   }
   const collarPanel = new Set(Array.from(setup.panelOf).filter((_, v) => setup.collarLayer?.[v]));
-  let turned = false, laying = false;
+  // The fronts keep their order (`frontLayer`) no longer than the collar: where two turned lapels
+  // cross at the neck it can drive them against each other, and the coat creeps without end.
+  let turned = false, laying = false, laid = false;
   function findContacts(P: Float64Array): void {
     contacts.length = 0;
-    packedContacts = search?.(P, turned);
+    packedContacts = search?.(P, turned, !laid);
     if (packedContacts && assembly) {
       if (laying && setup.collarLayer) {
         const hits = packedContacts;
@@ -1518,7 +1520,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     buckets ??= new Int32Array(2 ** bits);
     cellKey ??= new Float64Array(n);
     nextVertex ??= new Int32Array(n);
-    const layers = setup.frontLayer;
+    const layers = laid ? undefined : setup.frontLayer;
     const collar = turned && setup.collarLayer;
     const cell = CONTACT_REACH;
     const key = (i: number, j: number, k: number) => ((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512);
@@ -1685,7 +1687,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       inertial[i] = X[i]! + h * V[i]!;
     }
     if (smoothing) drawBack(h);
-    laying = turned && steps * h < laidAt;
+    laid = steps * h >= schedule.sew + LAY - 1e-6;
+    laying = turned && !laid;
     // Replay only the initial weightless steps. Reconstruct velocity from
     // the same two double-precision positions as in an ordinary step.
     const cached = sewing?.lookup(steps, steps * h < sew);

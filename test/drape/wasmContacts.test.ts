@@ -34,14 +34,16 @@ it('applies collar, pleat and front ordering rules on either side of the turn', 
   const search = wasmContacts(mesh, near, 5, 0.02, 0.003, 0.001);
   const p = Float64Array.of(0, 0, 0, 0.01, 0, 0, 0, 0.01, 0,
     0.002, 0.002, 0, 0.002, 0.002, -0.001, 0.002, 0.002, 0.001);
-  function pairs(turned: boolean) {
-    const data = search(p, turned)!;
+  function pairs(turned: boolean, ordered = true) {
+    const data = search(p, turned, ordered)!;
     const result = [];
     for (let i = 0; i < data.length; i += CONTACT_STRIDE) result.push([data[i], data[i + 2], data[i + 7]]);
     return result;
   }
   expect(pairs(false)).toEqual([[4, 0.002, -1], [5, 0.003, -1]]);
   expect(pairs(true)).toEqual([[4, 0.002, 1], [5, 0.003, -1], [3, 0.004, -1]]);
+  // Once the folds are laid each front keeps the side it is on.
+  expect(pairs(true, false).find(([v]) => v === 5)).toEqual([5, 0.003, 1]);
 });
 
 it.each([1, 9])('accumulates %i packed contacts without touching the factor in gradient mode', count => {
