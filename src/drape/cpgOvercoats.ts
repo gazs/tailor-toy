@@ -221,9 +221,8 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       // Walk the curved Chesterfield peak to the same mouth mark.
       const peak = edge(forepart, frontNeck - 3, frontNeck - 4);
       const sewnLength = peakReach(edgeLength(peak));
-      const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand), 3.25, edgeLength(gorge), {
-        peak: cut.lapel!, notch: vertex(forepart, frontNeck - 3), gorgeFrom: vertex(forepart, frontNeck - 2), sewnLength,
-      });
+      const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand), 3.25, edgeLength(gorge), 'plain',
+        { gorge, point: cut.lapel!, sewnLength });
       const lapelEnd = h.head(peak, sewnLength);
       const collarEnd = h.head(turned.peakEnd!, sewnLength);
       const rim = paths.forepart;

@@ -53,17 +53,16 @@ it('carries the side slit folds through 33 and 35 and flares both feet', () => {
   }
 });
 
-it('squares the collar point to the notch and shortens the fall', () => {
+it('opens the collar at the shared notch angle', () => {
   const { plan } = drapeGarment(key);
   const collar = plan.panels.find(q => q.label === 'collar')!;
   const corners = collar.drafted!;
-  const notch = corners.reduce((a, b) => a.cut.x >= b.cut.x ? a : b);
-  const tip = corners[corners.indexOf(notch) + 1]!;
-  expect(tip.cut.x).toBeCloseTo(notch.cut.x);
-  expect(notch.cut.y - tip.cut.y).toBeCloseTo(1.5);
+  const tip = corners.reduce((a, b) => a.cut.x > b.cut.x ? a : b);
+  const notch = corners[corners.indexOf(tip) - 1]!;
+  expect(dist(tip.cut, notch.cut)).toBeCloseTo(1.5);
   const edge = collar.points.slice(tip.index, corners.at(-2)!.index + 1);
   const fall = edge.slice(1).reduce((length, q, i) => length + dist(edge[i]!, q), 0);
-  expect(fall).toBeCloseTo(8.92, 1);
+  expect(fall).toBeCloseTo(9.05, 1);
 });
 
 it('sews the notched collar around the dart and tacks each underlap to the back', () => {

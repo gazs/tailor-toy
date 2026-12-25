@@ -121,9 +121,9 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
         return [p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)];
       });
       for (const across of [1, 1 - width * 25.4 / depth]) {
-        // The peaked jackets and Army fall are reshaped from the shoulder forward. Sample
+        // The peaked and notched falls and the Army fall are reshaped from the shoulder forward. Sample
         // the blank behind that join and still check the full neck edge.
-        const stations = [48, 50, 53].includes(diagram) && across !== 1 ? [.25, .32] : [.25, .5];
+        const stations = [45, 46, 48, 50, 51, 53, 54].includes(diagram) && across !== 1 ? [.25, .32] : [.25, .5];
         for (const u of stations) {
           const [a, b] = blankPoint(u, across);
           const y = (a / 93.455 - 1) * depth / 25.4;

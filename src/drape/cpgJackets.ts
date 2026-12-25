@@ -370,7 +370,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     // Diagram 60 gives no collar dimensions. Use the Section A lounge
     // proportions (1″ stand, 1⅝″ fall) on the measured neckline.
     const collar = turnedCoatCollar(shoulder, shoulder + len(stand), wholesale ? 2.625 : 3.25, gorgeLength,
-      wholesale ? 'lounge' : n === 24 ? 'semiHacking' : n === 23 ? 'hacking' : n === 22 ? 'blazer' : n === 30 || n === 31 ? 'morning' : n === 19 || n === 20 || tail ? 'dinner' : 'plain',
+      wholesale ? 'lounge' : notched ? 'notch' : n === 30 || n === 31 ? 'morning' : n === 19 || n === 20 || tail ? 'dinner' : 'plain',
       notched ? undefined : { gorge, point: front.segments.at(-3)!.to,
         ...(waistCuts && { sewnLength: peakReach(len(f(-2, -1).run)) }) });
     paths.collar = collar.path;

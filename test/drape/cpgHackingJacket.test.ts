@@ -55,10 +55,10 @@ it('sews the notched collar around 44 and closes the upper of two buttons', () =
   const corners = collar.drafted!;
   const tip = corners.reduce((a, b) => a.cut.x > b.cut.x ? a : b);
   const notch = corners[corners.indexOf(tip) - 1]!;
-  expect(tip.cut.x - notch.cut.x).toBeCloseTo(0.25);
+  expect(dist(tip.cut, notch.cut)).toBeCloseTo(1.5);
   const edge = collar.points.slice(tip.index, corners.at(-2)!.index + 1);
   const fall = edge.slice(1).reduce((length, q, i) => length + dist(edge[i]!, q), 0);
-  expect(fall).toBeCloseTo(9.47, 1);
+  expect(fall).toBeCloseTo(9.38, 1);
   expect(plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(3);
   expect(buttonMarks!.map(q => q.mirrored)).toEqual([false, true]);
   expect(pockets?.style).toBe('flap');

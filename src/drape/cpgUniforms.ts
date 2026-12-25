@@ -20,6 +20,7 @@ import { garmentSewingPlan, type GarmentJoins, type PieceRun, type SewnJoin } fr
 import { flipRing, flipPoint } from '../draft/pieces';
 import { edgeLength, trimRun } from '../geom/arclen';
 import { flatten, reverseRun } from '../geom/path';
+import { add, cross, dot, rotate, sub } from '../geom/vec';
 import type { Point, Path, Segment } from '../geom/types';
 
 const B = 'back',
@@ -42,12 +43,21 @@ function ring(path: Path, by = 0) {
   return flipRing({ start: path.start, stretches: path.segments.map((seg) => ({ by, segments: [seg] })) });
 }
 
+// GUESSED: how far a notched collar's end opens off the run of the gorge, and its length.
+// The angle is the Diagram 14 collar's, off Marsh's template. Diagram 58A prints 2″ for 9–10
+// with a seam at 9. The net length follows MTOC Diagram 25's 1½″.
+const NOTCH_OPENING = 62 * Math.PI / 180;
+const NOTCH_END = 1.5;
+// GUESSED: where the reshaped fall leaves the blank, in eighteenths back from the front. Diagram
+// 58 sweeps 6–10 in one line on both lapels, so join behind the shoulder.
+const FALL_JOIN = 8;
+
 // Fig. 7.18, turned through 90 degrees into the coat's drafting axes.
 // Keep the two independent outlines and the sloped end. Grade the CB
 // depth to the style, then walk the neckline before marking the shoulder.
 export function turnedCoatCollar(
   shoulder: number, span: number, width: number, gorgeLength = 0,
-  style: 'plain' | 'lounge' | 'peak' | 'blazer' | 'hacking' | 'semiHacking' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' | { peak: Point; notch: Point; gorgeFrom: Point; sewnLength: number } = 'plain',
+  style: 'plain' | 'lounge' | 'peak' | 'notch' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' = 'plain',
   rising?: { gorge: Path; point: Point; departure?: Point; stand?: number; sewnLength?: number },
 ) {
   const [depth] = blankPoint(0, 1);
@@ -97,40 +107,19 @@ export function turnedCoatCollar(
   // Estimate the angle for each style. Walk the seam from the turned
   // front, excluding the dart mouth on the mess jacket.
   const raf = style === 'raf';
-  const shortPoint = style === 'hacking' || style === 'semiHacking' || style === 'lounge';
-  const gorgeAngle = typeof style === 'object' ? 47 : raf ? 40 : style === 'morning' ? 28 : style === 'dinner' || shortPoint ? 20 : 35;
+  const notched = style === 'notch' || style === 'lounge';
+  const gorgeAngle = raf ? 40 : style === 'morning' ? 28 : style === 'dinner' || notched ? 20 : 35;
   const angle = gorgeAngle * Math.PI / 180;
   const notch = { x: end.x + gorgeLength * Math.cos(angle), y: end.y + gorgeLength * Math.sin(angle) };
   const gorge: Path = { start: end, segments: gorgeLength ? [line(notch)] : [] };
   let finish: Segment[] = [line(fall.start), ...fall.segments];
   let peakEnd: Path | undefined;
-  if (typeof style === 'object') {
-    // Carry the peak's direction across the gorge seam onto the turned
-    // blank. Keep the end broad enough to lie against the rising lapel.
-    const { peak, notch: base, gorgeFrom } = style;
-    const top = Math.atan2(peak.y - base.y, peak.x - base.x);
-    const seam = Math.atan2(base.y - gorgeFrom.y, base.x - gorgeFrom.x);
-    const direction = angle + top - seam;
-    const reach = style.sewnLength;
-    const tip = { x: notch.x + (reach + FREE_TIP) * Math.cos(direction), y: notch.y + (reach + FREE_TIP) * Math.sin(direction) };
-    peakEnd = { start: notch, segments: [line(tip)] };
-    const join = point(fall, 8);
-    finish = [
-      line(tip),
-      { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y - 0.15 },
-        c2: { x: join.x + 1.55, y: join.y - 0.12 }, to: join },
-      ...fall.segments.slice(8),
-    ];
-  } else if (style === 'blazer' || shortPoint) {
-    // Set the point square on the lounge and Diagram 24, and ¼″ ahead
-    // on Diagram 23. Keep both stitched sections of the gorge intact.
-    const tip = shortPoint
-      ? { x: notch.x + (style === 'hacking' ? 0.25 : 0), y: notch.y + 1.5 }
-      : { x: notch.x + 0.75, y: notch.y + 1.625 };
-    const join = point(fall, 6);
+  if (notched) {
+    const tip = { x: notch.x + NOTCH_END * Math.cos(angle + NOTCH_OPENING), y: notch.y + NOTCH_END * Math.sin(angle + NOTCH_OPENING) };
+    const join = point(fall, FALL_JOIN);
     peakEnd = { start: notch, segments: [line(tip)] };
     finish = [line(tip), { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y + 0.25 },
-      c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(6)];
+      c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(FALL_JOIN)];
   } else if (style === 'shawl') {
     // The seam reaches the rim. Blend directly into the fall without a step.
     const join = point(fall, 7);
@@ -138,13 +127,10 @@ export function turnedCoatCollar(
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(7)];
   } else if (rising) {
     const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength);
-    // On the peaked jacket fronts the handles would cross near the
-    // point. Fair the fall from the shoulder to keep the edge smooth.
-    const blend = style === 'morning' || style === 'dinner' || style === 'peak' ? 8 : gorgeLength ? 2 : 4;
-    const join = point(fall, blend);
+    const join = point(fall, FALL_JOIN);
     peakEnd = { start: notch, segments: [line(tip)] };
     finish = [line(tip), { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y + 0.25 },
-      c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(blend)];
+      c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(FALL_JOIN)];
   } else if (style === 'army') {
     // The 1940 Pattern photograph shows a broad, softly rounded end.
     // Carry the fall out across the chest, leaving an open lapel notch.
@@ -578,13 +564,15 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   // The mess revers curves into its point. Match the tangent at the
   // gorge and measure the mouth along the curved edge.
   const topEdge = free.segments[0];
-  // Walk the sewn portion of 56–57 from the closed notch at 53.
+  // Closing 53–14–56 swings the hunting lapel about 14. Walk 56–57 from the notch at 53.
+  const fromTip = (id: string) => sub(at(id), at('14'));
+  const swing = hunt ? Math.atan2(cross(fromTip('56'), fromTip('53')), dot(fromTip('56'), fromTip('53'))) : 0;
   const rising = topEdge && peaked
     ? { gorge: frontNeck, point: hunt
-        ? { x: topEdge.to.x + at('53').x - at('56').x, y: topEdge.to.y } : topEdge.to,
+        ? add(at('53'), rotate(sub(topEdge.to, at('56')), swing)) : topEdge.to,
         ...((hunt || mess || reefer) && { sewnLength: peakReach(edgeLength(slice(free, 0, 1))) }),
         ...(topEdge.kind === 'cubic' && { departure: topEdge.c1 }) } : undefined;
-  const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, number === 46 ? 'hacking' : service ? 'blazer' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
+  const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, notched ? 'notch' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
   const collar = turned?.path ?? fittedStandCollar(span, shoulder, height);
   rings.collar = ring(collar);
   pair('collar', on('collar', turned?.back ?? slice(collar, 0, 1)), on(B, neck));

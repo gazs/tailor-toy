@@ -63,7 +63,7 @@ Start the front on the upright grain beneath its own waist corner, blending into
 
 ### Diagram 46, hunt frock coat
 
-Measure 53–54 along the guide to 14 and walk back ¾″ to 57. Estimate the gorge cut at ¼″ wide and 3″ deep. Carry the roll from 56 to a break ¾″ above 48. Round the neck into the intersection with 55–54 and extend that line 2⅜″ beyond 54. End the stand at the roll and sew the fall across both sides of the closed cut. The open notch uses the hacking collar’s estimated 20° gorge and matching scarlet wool.
+Measure 53–54 along the guide to 14 and walk back ¾″ to 57. Estimate the gorge cut at ¼″ wide and 3″ deep. Carry the roll from 56 to a break ¾″ above 48. Round the neck into the intersection with 55–54 and extend that line 2⅜″ beyond 54. End the stand at the roll and sew the fall across both sides of the closed cut. The open notch uses the jackets’ shared estimate and matching scarlet wool.
 
 Use the straight 1¼″ front extension and two fastening stations. Estimate the break, sloping waist cut and breast welt from p. 103. Keep the 2½″ spring and round the lower front in the fitting. Register the engraving on the breast and natural waist lines. The illustrated skirt is short relative to the printed length.
 
