@@ -150,3 +150,19 @@ it('draws the back outward by hand', () => {
   expect(run(1)).toBeCloseTo(0, 5);
   expect(run(2.8)).toBeGreaterThan(.0005);
 });
+
+it.each(['typescript', 'wasm'] as const)('lifts a collar turned under the coat back onto it (%s)', factorBackend => {
+  // A scrap of coat behind the figure, and a scrap of the fall swung just inside it.
+  const scrap = (z: number, s: number) => [-s, -s, z, s, -s, z, 0, s, z];
+  const start = Float32Array.from([...scrap(-.1, .01), ...scrap(-.098, .004)]);
+  const drape = createNewtonDrape({
+    rest: Float64Array.of(-.01, -.01, .01, -.01, 0, .01, -.004, -.004, .004, -.004, 0, .004), start,
+    faces: Uint32Array.of(0, 1, 2, 3, 4, 5), panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1), stitches: [], pins: [], creaseEdges: [],
+    collarLayer: Int8Array.of(0, 0, 0, 1, 1, 1), faced: Uint8Array.of(0, 0, 0, 1, 1, 1), distance: (_x, _y, z) => Math.abs(z), factorBackend,
+  }, cloth, TORSO_SCHEDULE);
+  while (drape.time < 1 - 1e-6) drape.step();
+  drape.turn!(start);
+  drape.step();
+  const p = drape.snapshot();
+  expect(p[11]!).toBeLessThan(p[2]!);
+});

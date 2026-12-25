@@ -1472,11 +1472,35 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     if (radial[2*v]! * radial[2*a]! + radial[2*v+1]! * radial[2*a+1]! < 0) return false;
     return side * (radial[2*v]! * nx + radial[2*v+1]! * nz) < -0.35;
   }
-  let turned = false;
+  // A turned collar's fall lies farther from the figure than the coat. The turn can swing a point of
+  // it under the coat, where the closest-side rule would hold it. Only while it is laid: kept on, the
+  // evening coat's collar never rests. The lapel is sewn to the fall, not under it.
+  const fallen = new Float64Array(3);
+  const isLapel = (v: number) => !!setup.frontLayer?.[v] && setup.frontLayer[v]! % 2 === 0;
+  function underCoat(P: Float64Array, v: number, a: number, b: number, c: number, nx: number, ny: number, nz: number) {
+    const collar = setup.collarLayer;
+    if (!laying || !collar) return false;
+    const point = collar[v]! > 0, face = collar[a]! > 0 && collar[b]! > 0 && collar[c]! > 0;
+    if (point === face || (point ? collarPanel.has(setup.panelOf[a]!) || isLapel(a) || isLapel(b) || isLapel(c)
+      : collarPanel.has(setup.panelOf[v]!) || isLapel(v))) return false;
+    formGradient(0, P[3 * v]!, P[3 * v + 1]!, P[3 * v + 2]!, fallen);
+    return (point ? 1 : -1) * (nx * fallen[0]! + ny * fallen[1]! + nz * fallen[2]!) < -0.25;
+  }
+  const collarPanel = new Set(Array.from(setup.panelOf).filter((_, v) => setup.collarLayer?.[v]));
+  let turned = false, laying = false;
   function findContacts(P: Float64Array): void {
     contacts.length = 0;
     packedContacts = search?.(P, turned);
     if (packedContacts && assembly) {
+      if (laying && setup.collarLayer) {
+        const hits = packedContacts;
+        for (let i = 0; i < hits.length; i += CONTACT_STRIDE) {
+          const t = 3 * hits[i+1]!;
+          if (underCoat(P, hits[i]!, faces[t]!, faces[t+1]!, faces[t+2]!, hits[i+5]!, hits[i+6]!, hits[i+7]!)) {
+            for (let j = i+5; j <= i+7; j++) hits[j] = -hits[j]!;
+          }
+        }
+      }
       if (setup.hemLayers) {
         const hits = packedContacts;
         for (let i = 0; i < hits.length; i += CONTACT_STRIDE) {
@@ -1592,6 +1616,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
                 if (order) side = Math.sign(order * nz);
               }
               if (setup.hemLayers && reverseHem(v, a, b, c, side*nx/l, side*nz/l)) side = -side;
+              if (underCoat(P, v, a, b, c, side*nx/l, side*ny/l, side*nz/l)) side = -side;
               if (!side) continue;
               // Within the same pleat the three layers are already ordered.
               // The larger safety gap for unrelated panels would prise them apart.
@@ -1660,6 +1685,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       inertial[i] = X[i]! + h * V[i]!;
     }
     if (smoothing) drawBack(h);
+    laying = turned && steps * h < laidAt;
     // Replay only the initial weightless steps. Reconstruct velocity from
     // the same two double-precision positions as in an ordinary step.
     const cached = sewing?.lookup(steps, steps * h < sew);
