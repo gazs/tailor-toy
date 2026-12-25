@@ -12,7 +12,7 @@ function cut(key: string) {
   return { g, m };
 }
 
-it.each(['mtoc-plain-top-trousers', 'mtoc-pleated-top-trousers', 'cpg-normal-trousers'])(
+it.each(['mtoc-plain-top-trousers', 'mtoc-pleated-top-trousers', 'mtoc-west-end-trousers', 'cpg-normal-trousers'])(
   'makes up the two halves of %s on their own sewing lines', key => {
     const { g, m } = cut(key);
     const { bands, density, plies, stayedEdges, seams } = trouserMaking(m, g)!;
@@ -34,7 +34,8 @@ it.each(['mtoc-plain-top-trousers', 'mtoc-pleated-top-trousers', 'cpg-normal-tro
       band.coverage.forEach((f,t) => {
         if (f > 0) panels.add(m.panels[m.panelOf[m.faces[3*t]!]!]!);
       });
-      if (name === 'fork' || name === 'fly') expect(panels).toEqual(new Set(['topside','topside mirrored']));
+      if (name === 'fly' && m.flyOpening) expect(panels).toEqual(new Set(['button catch', 'topside mirrored']));
+      else if (name === 'fork' || name === 'fly' || name === 'bag') expect(panels).toEqual(new Set(['topside','topside mirrored']));
       else if (name === 'hem' && g.turnUp) expect(panels.size).toBe(0);
       else if (name === 'waist' && !m.braces.length) expect(panels.size).toBe(2);
       else expect(panels.size).toBe(4);
@@ -43,6 +44,45 @@ it.each(['mtoc-plain-top-trousers', 'mtoc-pleated-top-trousers', 'cpg-normal-tro
     const live = m.seams.filter(s => s.join !== 'inseam');
     expect(trouserMaking(m, g, live)!.seams.some(s => s.join === 'inseam')).toBe(false);
   });
+
+it.each([.5, .75])('carries each pocket lip into its own bag at %s inch spacing', spacing => {
+  const g = drapeGarment('mtoc-west-end-trousers');
+  const m = buildMesh(g.plan, g.creases, spacing, g.folds, g.pleatFolds);
+  const { threads, bands, openings } = trouserMaking(m, g)!;
+  const panel = (v: number) => m.panels[m.panelOf[v]!]!;
+  const sides = m.seams.filter(s => s.join === 'sideSeam');
+  for (const seam of sides) {
+    const front = new Map(seam.pairs);
+    const links = threads.filter(([, , a]) => panel(a) === seam.a);
+    expect(links.length).toBeGreaterThan(8);
+    for (const [back, interior, a] of links) {
+      expect(openings.has(a)).toBe(true);
+      expect(front.get(a)).toBe(back);
+      expect(panel(interior)).toBe(seam.a);
+      expect(front.has(interior)).toBe(false);
+      expect(bands.bag.margin[interior]).toBeGreaterThanOrEqual(0);
+    }
+    const unpicked = trouserMaking(m, g, m.seams.filter(s => s !== seam))!;
+    expect(unpicked.threads.some(([, , a]) => panel(a) === seam.a)).toBe(false);
+    expect(unpicked.threads.length).toBeGreaterThan(0);
+  }
+});
+
+it('sews both Diagram 69 pleats into each waistband half without braces', () => {
+  const { g, m } = cut('mtoc-west-end-trousers');
+  expect(m.braces).toHaveLength(0);
+  for (const label of ['topside', 'topside mirrored']) {
+    const widths = g.pleatFolds[label]!.map(({ ridge, under }) =>
+      Math.hypot(ridge.x - under.x, ridge.y - under.y));
+    expect(widths).toEqual([expect.closeTo(1.75), expect.closeTo(1.25)]);
+    const seam = m.seams.find(s => s.join === 'waistband' && s.b === label)!;
+    const sewn = new Set(seam.pairs.map(([, v]) => v));
+    const starts = m.foldEdges.filter(([a], i) =>
+      m.panels[m.panelOf[a]!] === label && a !== m.foldEdges[i - 1]?.[1]);
+    expect(starts).toHaveLength(4);
+    for (const [v] of starts) expect(sewn.has(v)).toBe(true);
+  }
+});
 
 it('fits six brace ends to the front waist level without levelling the fishtail', () => {
   const { g, m } = cut('mtoc-plain-top-trousers');

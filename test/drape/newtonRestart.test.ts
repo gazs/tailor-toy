@@ -309,3 +309,26 @@ it('limits live corrections for one step and resumes normal solving on release',
     d.destroy();
   }
 });
+
+it('presses a coat into the shape it stands in, up to 1% of stretch', () => {
+  // A right-angled face skewed 2° and stretched 5% down the warp, falling free of the form.
+  const skew = Math.sin(2 * Math.PI / 180) * .02;
+  const settle = (extra: object) => {
+    const d = createNewtonDrape({
+      ...setup, rest: Float64Array.of(0, 0, .02, 0, 0, .02), faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
+      start: Float32Array.of(0, 1, 0, .02, 1, 0, skew, 1.021, 0), pins: [], distance: () => 1, alreadyDressed: true, ...extra,
+    }, cloth, NEWTON_SCHEDULE);
+    for (let i = 0; i < 3; i++) d.step();
+    const p = d.snapshot(), a = [p[3]! - p[0]!, p[4]! - p[1]!, p[5]! - p[2]!], b = [p[6]! - p[0]!, p[7]! - p[1]!, p[8]! - p[2]!];
+    d.destroy();
+    const [u, v] = [Math.hypot(...a), Math.hypot(...b)];
+    return { warp: v / .02, skew: Math.asin((a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) / (u * v)) * 180 / Math.PI };
+  };
+  const support = { depth: new Float32Array(3).fill(NaN) };
+  const loose = settle({}), coat = settle({ support, faced: new Uint8Array(3) }), lapel = settle({ support, faced: new Uint8Array(3).fill(1) });
+  expect(loose.warp).toBeCloseTo(1, 3);
+  expect(loose.skew).toBeCloseTo(0, 1);
+  expect(coat.warp).toBeCloseTo(1.01, 3);
+  expect(coat.skew).toBeCloseTo(2, 0);
+  expect(lapel.warp).toBeCloseTo(1, 3);
+});

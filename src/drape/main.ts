@@ -23,7 +23,7 @@ import { figurePanel } from './figurePanel';
 import { hasAlteration, type WaistcoatFit } from '../draft/muller/waistcoatAlteration';
 import { waistcoatFit } from './waistcoatFit';
 import { waistcoatPanel } from './waistcoatPanel';
-import { collarPattern, fitCollar } from './automaticCollar';
+import { blockPeakCollar, collarPattern, fitCollar } from './automaticCollar';
 import { trimBlank, pressBlank, rollChords } from './universalCollar';
 import { undercollarGrain, undercollarRoll, softenStand, easeLoungeCollar } from './undercollar';
 import { poseKey, loadPose, savePose } from './poseCache';
@@ -31,6 +31,7 @@ import { startViewer } from './startup';
 import { greatcoatBackDetails } from './greatcoatBackDetails';
 import { cutFlaps } from './flaps';
 import { uniformTexture } from './patrolCuffs';
+import { flyStitching } from './buttonFly';
 import { pocketTexture } from './pockets';
 import { draftPrint } from './draftPrint';
 import { FABRICS, feltUndercollar, liningBack } from './fabrics';
@@ -268,7 +269,7 @@ root.innerHTML = `
         <span style="--swatch:${interliningColours.pads}">Pads</span>
         <span id="scye-key" hidden style="--swatch:${interliningColours.scye}">Back scye stays</span>
         <span id="neck-key" hidden style="--swatch:${interliningColours.neck}">Back neck stay</span>
-        <span id="trouser-key" hidden style="--swatch:${interliningColours.linen}">Fork, fly and pocket stays</span>
+        <span id="trouser-key" hidden style="--swatch:${interliningColours.linen}">Fork, fly, pocket stays and bags</span>
         <span id="tail-key" hidden style="--swatch:${interliningColours.linen}">Skirt and back waist stays</span>
         <span id="hem-key" hidden style="--swatch:${interliningColours.hem}">Hems and vents</span>
         <span id="roll-key" hidden style="--swatch:${interliningColours.roll}">Sleeve heads</span>
@@ -341,7 +342,8 @@ buttonFrontRow.hidden = true;
 const buttonFront = Object.assign(document.createElement('input'), { id: 'button-front', type: 'checkbox', checked: true, disabled: true });
 const buttonHint = document.createElement('small');
 const buttonHelp = 'In Orbit, click a button or buttonhole to toggle it.';
-buttonFrontRow.append(buttonFront, 'Button front', buttonHint);
+const buttonLabel = document.createTextNode('Button front');
+buttonFrontRow.append(buttonFront, buttonLabel, buttonHint);
 const runButton = document.getElementById('run') as HTMLButtonElement;
 
 const mobileRun = document.getElementById('mobile-run')!;
@@ -814,8 +816,9 @@ function renderLayers() {
       const label = document.createElement('label');
       label.append('Buttons', buttons);
       row.append(label);
-      if (active) row.append(buttonFrontRow, collarRow);
+      if (active) row.append(collarRow);
     }
+    if (active) row.append(buttonFrontRow);
     if (adjustableShoulder(layer.key)) {
       const input = document.createElement('select');
       for (let n = 0; n <= 8; n++) {
@@ -1726,14 +1729,15 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   if (fitting && hasAlteration(fitPanel.values)) mesh = fitting.cut(fitPanel.values);
   drawingCache = undefined;
   flat = null;
-  buttonFrontRow.hidden = embedded || garment.family !== 'torso' ||
+  buttonLabel.data = mesh.flyOpening ? 'Button fly' : 'Button front';
+  buttonFrontRow.hidden = embedded || (garment.family !== 'torso' && !mesh.flyOpening) ||
     !mesh.seams.some(s => s.join === 'fastening' && s.pairs.length);
   buttonHint.textContent = peer ? 'Turn off Compare figures' : outfit.length !== 1 ? 'Single garment only'
     : fitting ? 'Unavailable in pattern editor' : '';
   buttonFront.disabled = !!buttonHint.textContent;
   buttonLayout = frontButtons(garment, mesh, buttonFront.disabled || buttonFrontRow.hidden ? false : outfit[0]!.buttoned);
   syncButtonFront();
-  if (!buttonFront.disabled) buttonHint.textContent = buttonHelp;
+  if (!buttonFront.disabled) buttonHint.textContent = mesh.flyOpening ? 'Concealed buttons. The waistband stays fastened.' : buttonHelp;
   peer?.configure(solveState());
   seamStrips = stripsOf(mesh);
   bandRow.style.display = mesh.braces.length || mesh.panels.some((p) => p.startsWith('waistband')) ? '' : 'none';
@@ -1774,7 +1778,9 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     if (collarDraft && layer) finishCollar = pose => {
       const locked = new Set(collarDraft.locked);
       for (const grip of grips) for (const v of grip.vertices) locked.add(v);
-      const fit = fitCollar(mesh, layer, { ...collarDraft, locked }, pose);
+      const pattern = { ...collarDraft, locked };
+      const blocked = garment.plan.peakedLapel ? blockPeakCollar(mesh, layer, pattern, pose, garment.form) : pose;
+      const fit = fitCollar(mesh, layer, pattern, blocked);
       // Apply the wider cut to the felt only. Keep the original pattern
       // and pose cache intact for repeat fittings and other figures.
       const felt = blank && trimBlank(mesh, collarDraft, fit.cut);
@@ -1856,7 +1862,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     // multiplier. Blend both properties by the area cut on each triangle.
     const faceStiffness = Float32Array.from(faceLayers, (_, t) =>
       making ? 1 + (controls.band - 1) * making.bands.waist.coverage[t]! +
-        2 * making.bands.fork.coverage[t]! + making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]!
+        2 * making.bands.fork.coverage[t]! + making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]! + .5 * making.bands.bag.coverage[t]!
       : panelOfFace(t).startsWith('waistband') ? controls.band : 1 + stayCoverage(t));
     // Include faces touching the roll line, so there is no unsupported strip along the hinge.
     const f3 = (t: number) => [mesh.faces[3 * t]!, mesh.faces[3 * t + 1]!, mesh.faces[3 * t + 2]!];
@@ -1865,7 +1871,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     const faceBending = Float32Array.from(faceLayers, (l, t) => {
       // Pressed plies bend together but can slide against one another.
       if (making) return 1 + (extraPlies?.[t] ?? 0) + (controls.band - 1) * making.bands.waist.coverage[t]! +
-        3 * making.bands.fork.coverage[t]! + 2 * making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]!;
+        3 * making.bands.fork.coverage[t]! + 2 * making.bands.fly.coverage[t]! + making.bands.pocket.coverage[t]! + .5 * making.bands.bag.coverage[t]!;
       if (extraPlies?.[t]) return 1 + extraPlies[t]!;
       if (stand && stand.coverage[t]) return 1 + 7 * stand.coverage[t]!;
       // Let the linen move with the skirt like the sewn fly stay.
@@ -1968,7 +1974,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
           .map(s => s.pairs.map(([body]) => body)),
         ...(mess ? [] : scye?.open ?? []),
       ] } : {}),
-      ...(making && { interliningDensity: making.density, stayedEdges: making.stayedEdges }),
+      ...(making && { interliningDensity: making.density, stayedEdges: making.stayedEdges, pocketThreads: making.threads }),
       ...(head && { headStrips: head.strips }),
       ...(head && { rollContacts: head.contacts }),
       seamBending: seamBending(sewn, canCrop ? controls.backSeam : 0, tailoredSleeves,
@@ -2110,7 +2116,7 @@ function holdNeck(): void {
   neckHeld = neck.vertices;
 }
 
-/** The temporary chest guide fades out over a second release interval. */
+/** Its own guides fade out over a second release interval. */
 const dressedAt = NEWTON_SCHEDULE.sew + 2 * NEWTON_SCHEDULE.release;
 let dressed = false;
 
@@ -2713,7 +2719,8 @@ function report(P: Float32Array, t: number): string {
   };
   const lines: string[] = [`${t.toFixed(2)} s simulated, ${mesh.rest.length / 2} mesh points`,
     ...(custom && figureInput !== sharedInput ? ['Custom figure · unchanged garment cut', 'Original cut details'] : []), ...(garment.drafted === undefined ? [] : [garment.drafted])];
-  if (pocketOpenings?.size) lines.push('Canvassed waist · stayed fork and fly · 6½″ side pockets' + (garment.turnUp ? '' : garment.key === 'cpg-ski-trousers' ? ' · trial ½″ ankle facing' : ' · 2″ hem turning'));
+  if (pocketOpenings?.size) lines.push('Canvassed waist · stayed fork and fly · 6½″ side pockets with bags' + (garment.turnUp ? '' : garment.key === 'cpg-ski-trousers' ? ' · trial ½″ ankle facing' : ' · 2″ hem turning'));
+  if (mesh.flyOpening && buttonLayout) lines.push(`Button fly · ${buttonLayout.closed.filter(Boolean).length} of ${buttonLayout.closed.length} fastened · right button catch`);
   if (garment.turnUp) lines.push('Permanent turn-ups · ' + formatInches(garment.turnUp[0]) + ' cuff · ' + formatInches(garment.turnUp[2]) + ' inlay');
   const gap = (s: MeshSeam): number => {
     let g = 0;
@@ -2799,16 +2806,22 @@ function report(P: Float32Array, t: number): string {
   lines.push(`lowest point ${low < 0 ? `${len(-low)} through` : `${len(low)} above`} the floor`);
   let open = 0;
   let widest = 0;
+  let pocketGap = 0;
   for (const s of mesh.seams) {
     for (const [a, b] of s.pairs) {
-      if (s.join === 'sideSeam' && pocketOpenings?.has(a)) continue;
+      if (s.join === 'fastening' && buttonLayout && !buttonLayout.ties.some(([v,w]) => a === v && b === w)) continue;
       const p = at(a);
       const q = at(b);
       const g = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+      if (s.join === 'sideSeam' && pocketOpenings?.has(a)) {
+        pocketGap = Math.max(pocketGap, g);
+        continue;
+      }
       if (g > OPEN) open += 1;
       widest = Math.max(widest, g);
     }
   }
+  if (pocketOpenings?.size) lines.push(`widest pocket opening: ${len(pocketGap)}`);
   let inside = 0;
   let deepest = 0;
   let where = 0;
@@ -3330,6 +3343,7 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
     && !hidden.has('forepart') && !hidden.has('front') && !hidden.has('side panel') && !hidden.has('sidebody')
     ? cutFlaps(garment.pockets, garment.plan.units === 'cm', mesh, clothUV.point, colours) : undefined;
   const pockets = print ? undefined
+    : mesh.flyOpening ? flyStitching(mesh, source, size)
     : garment.pockets && (garment.pockets.patrol || garment.key === 'cpg-army-greatcoat')
       ? uniformTexture(garment.pockets, mesh, source, size, !!flaps)
     : garment.pockets ? pocketTexture(garment.pockets, garment.plan.units === 'cm', mesh, source, size, !!flaps) : undefined;

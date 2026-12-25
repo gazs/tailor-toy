@@ -14,11 +14,68 @@
 import { describe, expect, it } from 'vitest';
 
 import { REEFER_EXAMPLE_MEASURES, REEFER_SEAM_ALLOWANCE } from '../../src/draft/tailorAndCutter/reeferMeasures';
-import { reeferEase } from '../../src/draft/tailorAndCutter/reeferPieces';
+import { draftReeferPieces, reeferEase } from '../../src/draft/tailorAndCutter/reeferPieces';
 import { draftReeferSleevePieces } from '../../src/draft/tailorAndCutter/sleevePieces';
-import { edgeLength } from '../../src/geom/arclen';
+import { endTangent, startTangent } from '../../src/geom/path';
+import { reeferBreaks } from '../../src/draft/tailorAndCutter/reeferJoins';
+import { closestOnPath } from '../../src/geom/intersect';
+import { cross, dir, dot, normalize } from '../../src/geom/vec';
+import { edgeLength, runPointAtLength } from '../../src/geom/arclen';
 
 const m = REEFER_EXAMPLE_MEASURES;
+
+it.each([36, 38])('fairs the %i reefer through FH, FK and FW without hooking at the hem', breast => {
+  const { points: p, edges } = draftReeferPieces({ ...m, breast });
+  const side = edges['forepart side seam']!;
+  expect(side.start).toEqual(p.FH);
+  let x = p.FH.x;
+  const length = edgeLength(side);
+  for (let i = 1; i <= 100; i++) {
+    const q = runPointAtLength(side.start, side.segments, length * i / 100);
+    expect(q.x).toBeGreaterThanOrEqual(x - 1e-9);
+    x = q.x;
+  }
+  for (const at of [p.FK, p.FW, p.FB]) {
+    const i = side.segments.findIndex(s => s.to.x === at.x && s.to.y === at.y);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const before = endTangent(side.start, side.segments.slice(0, i + 1));
+    const after = startTangent(at, side.segments.slice(i + 1));
+    expect(dot(normalize(before), normalize(after))).toBeCloseTo(1, 8);
+  }
+});
+
+describe.each([36, 38])('1938 reefer, %i breast', breast => {
+  const measures = { ...m, breast };
+  const { points: p, edges, annotations } = draftReeferPieces(measures);
+
+  it('marks both sides of the blade at the same level', () => {
+    expect(p.BM.y).toBe(p.FB.y);
+    expect(closestOnPath(edges['back side seam']!, p.BM).dist).toBeLessThan(1e-5);
+    for (const at of [p.BM, p.FB]) {
+      expect(annotations).toContainEqual(expect.objectContaining({
+        kind: 'guide', role: 'marking', a: { x: at.x, y: -at.y },
+      }));
+    }
+  });
+
+  it('leans the waist darts towards one another and ends both on the pocket', () => {
+    expect(p.D1T.x).toBeLessThan(p.D1P.x);
+    expect(p.D2T.x).toBeGreaterThan(p.D2P.x);
+    expect(p.D1A.y).toBeCloseTo(p.WC.y + 0.5);
+    expect(p.D2A.y).toBe(p.WC.y);
+    for (const tip of [p.D1P, p.D2P]) {
+      expect(tip.x).toBeGreaterThan(p.PK1.x);
+      expect(tip.x).toBeLessThan(p.PK2.x);
+      expect(cross(dir(p.PK1, p.PK2), dir(p.PK1, tip))).toBeCloseTo(0, 8);
+    }
+  });
+
+  it('carries the armhole across both seams', () => {
+    const breaks = reeferBreaks(measures);
+    expect(breaks.shoulderSeam).toBeCloseTo(0, 6);
+    expect(breaks.sideSeam).toBeCloseTo(0, 6);
+  });
+});
 
 describe('what the D.B. reefer finishes at', () => {
   it('gives the chapter constant of body + 4½in on the breast, because CF is ½ breast + 2¾', () => {

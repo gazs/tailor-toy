@@ -621,9 +621,10 @@ export const ENTRIES: readonly CoatEntry[] = [
       { a: 'back side seam', b: 'forepart side seam', allow: 0.33, why: 'open: the back\'s ½in of level underarm against the forepart\'s ¼ with the page\'s "1/4 down" between them; the pair differs by 0.33' },
     ],
     breaks: [
-      { join: 'shoulderSeam', deg: 18.3, why: 'open: reported by reeferJoins' },
-      { join: 'sideSeam', deg: 5.4, why: 'level at SB and BU is what carries the hole across the stitching' },
+      { join: 'shoulderSeam', deg: 0, why: 'carry the back scye tangent across the shoulder' },
+      { join: 'sideSeam', deg: 0, why: 'carry the level forepart underarm across the side seam' },
     ],
+    inflects: { 'front scye': 'The level step at FA rounds down into the bottom sweep through SZ.' },
     lapel: 'peaked',
     chestY: (p) => p.BC.y,
     waistY: (p) => p.WC.y,

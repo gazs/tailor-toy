@@ -136,7 +136,7 @@ export interface Panel {
  * to the waist, or a **fastening** — the two halves held where they button, which is not
  * a seam in the cloth but holds like one while the garment is worn.
  */
-export type SewnJoin = JoinName | 'kneeGore' | 'centreFold' | 'garter' | 'buckle' | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
+export type SewnJoin = JoinName | 'buttonCatch' | 'kneeGore' | 'centreFold' | 'garter' | 'buckle' | 'dart' | 'waistband' | 'fastening' | 'collar' | 'gorge' | 'pocket' | 'armhole' | 'collarStand' | 'yoke' | 'cuff' | 'wrist';
 
 /** Making-up decisions independent of the paper outline and stitch spacing. */
 export interface SeamConstruction {
@@ -194,6 +194,7 @@ export interface BackPleat {
 }
 
 export interface SewingPlan {
+  readonly buttonFly?: boolean;
   /** Support the collar fall on the shoulder and upper front during dressing. */
   readonly collarOverShoulders?: boolean;
   /** A continuous topcollar and facing over the sewn gorge. */

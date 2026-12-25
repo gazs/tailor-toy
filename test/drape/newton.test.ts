@@ -51,31 +51,6 @@ describe('newton drape', () => {
     expect(await spread(.10)).toBeCloseTo(.10, 5);
   });
 
-  it('seats the turned neckline along the form normal then releases it under load', async () => {
-    const start = Float32Array.of(.02, 0, 0, .02, .02, 0, .02, 0, .02);
-    const drape = createNewtonDrape({
-      rest: Float64Array.of(0, 0, .02, 0, 0, .02), start,
-      faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
-      stitches: [], pins: [], creaseEdges: [], distance: x => x,
-      neckline: [0, 1, 2],
-      support: { depth: new Float32Array(3).fill(NaN), chest: new Float32Array(3).fill(NaN) },
-    }, { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },
-    { sew: .2, release: .4 }, .2);
-    try {
-      // A weak outward spring stands in for the pull from the lapel.
-      drape.pin([0, 1, 2], start.slice(), 1);
-      drape.step();
-      expect((await drape.positions())[0]).toBeCloseTo(.02, 5);
-      drape.turn!(start.slice());
-      drape.step();
-      expect((await drape.positions())[0]).toBeLessThan(.006);
-      for (let i = 0; i < 5; i++) drape.step();
-      expect((await drape.positions())[0]).toBeCloseTo(.02, 4);
-    } finally {
-      drape.destroy();
-    }
-  });
-
   it('takes up the extra sleeve length on the sleeve when the body edge is stayed', async () => {
     async function sew(stayedEdges: number[][], stayScale?: number[]) {
       // A 24 mm cap sewn to a 20 mm armhole, free to move in space.
@@ -141,7 +116,7 @@ describe('newton drape', () => {
       faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
       stitches: [], pins: [], creaseEdges: [], distance: () => 1,
       support: {
-        depth: new Float32Array(3).fill(NaN), chest: new Float32Array(3).fill(NaN),
+        depth: new Float32Array(3).fill(NaN),
         divider: { limit: new Float32Array(3).fill(sign * 0.005), direction: new Int8Array(3).fill(sign) },
       },
     }, { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 0 },

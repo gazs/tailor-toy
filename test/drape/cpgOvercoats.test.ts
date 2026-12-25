@@ -148,7 +148,13 @@ it('continues the Chesterfield collar along both peaks without sewing the tips d
     expect(outer!.pairs.at(-1)).toEqual(inner!.pairs[0]);
     const ps = plan.panels.find(p => p.label === 'forepart' + side)!.points;
     const a = ps[outer!.pairs[0]![1]]!, b = ps[outer!.pairs.at(-1)![1]]!;
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(1.875, 1);
+    expect(outer!.lengthA).toBeCloseTo(outer!.lengthB, 5);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(outer!.lengthB, 1);
+    const mark = outer!.pairs[0]![1];
+    let mouth = 0;
+    for (let i = mark; i > 0 && ps[i - 1]!.y < ps[i]!.y; i--)
+      mouth += Math.hypot(ps[i]!.x - ps[i - 1]!.x, ps[i]!.y - ps[i - 1]!.y);
+    expect(mouth).toBeCloseTo(Math.hypot(7 / 8, 1.25), 1);
   }
 });
 

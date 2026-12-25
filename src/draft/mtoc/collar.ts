@@ -19,6 +19,7 @@
  */
 
 import { type DraftPoints, type PointDef, resolvePoints } from '../engine';
+import { peakReach, FREE_TIP, TIP_CLEARANCE } from '../peakMouth';
 import { along, halfway } from '../bookGeometry';
 import type { AllowedRing } from '../allowances';
 import { NOTCH_FROM_LAPEL_EDGE, type Lapel } from '../lapel';
@@ -39,8 +40,10 @@ export interface CollarCoat {
   readonly backNeck: number;
   /** Fitting adaptation for a sewn stand. Omit for the book draft. */
   readonly sewnNeckline?: number;
-  /** Follow the exposed peak in the flat draft or with seams aligned. Formal coats have a closer opening. */
-  readonly followPeak?: 'flat' | 'sewn' | 'close';
+  /** Corner after removing the gorge allowance, where the rising seam begins. */
+  readonly sewnPeakBase?: Point;
+  /** Follow the exposed peak in the flat draft or with seams aligned. */
+  readonly followPeak?: 'flat' | 'sewn';
 }
 
 export type CollarSection = 'A' | 'B';
@@ -205,7 +208,7 @@ function sectionDefs(s: CollarSection): readonly Def[] {
 }
 
 function peakEnd(coat: CollarCoat, start: Point, shoulder: Point, notch: Point): Point {
-  const edge = sub(coat.lapel.point, coat.lapel.notch);
+  const edge = sub(coat.lapel.point, coat.sewnPeakBase ?? coat.lapel.notch);
   const peak = unit(edge);
   let end = peak;
   if (coat.followPeak !== 'flat') {
@@ -216,8 +219,7 @@ function peakEnd(coat: CollarCoat, start: Point, shoulder: Point, notch: Point):
     const cos = dot(from, to), sin = from.x * to.y - from.y * to.x;
     end = { x: cos * end.x - sin * end.y, y: sin * end.x + cos * end.y };
   }
-  // Estimate the peak collar end at two thirds of the exposed lapel top.
-  const length = Math.min(2.5, Math.hypot(edge.x, edge.y) * 2 / 3);
+  const length = peakReach(Math.hypot(edge.x, edge.y)) + FREE_TIP;
   return plus(notch, end, length);
 }
 
@@ -404,9 +406,9 @@ export function draftCollar(coat: CollarCoat, section: CollarSection, t?: SeamTu
       // Only the short free tip opens away from the lapel.
       const base = p['11'], end = p['12'];
       const rise = unit(sub(end, base));
-      const stop = plus(end, rise, -0.125);
+      const stop = plus(end, rise, -FREE_TIP);
       const inside = squareToward(rise, base, p['9']);
-      const tip = plus(stop, unit(plus(rise, inside, coat.followPeak === 'close' ? 0.035 : 0.15)), 0.125);
+      const tip = plus(stop, unit(plus(rise, inside, Math.tan(TIP_CLEARANCE))), FREE_TIP);
       revers = { start: base, segments: lineRun([base, stop]) };
       p = { ...p, '12': tip };
       // Sweep the fall back from the point, then return square to centre back.

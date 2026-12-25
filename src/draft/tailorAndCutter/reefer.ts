@@ -39,6 +39,9 @@
  * the back neck point at `NP` is the one point above the top line.
  */
 
+import { edgeLength, runPointAtLength } from '../../geom/arclen';
+import { lerp } from '../../geom/vec';
+import { backSideSeam } from './reeferSeams';
 import { BREAST_WELT_HEIGHT } from '../pockets';
 import type { Point } from '../../geom/types';
 import { resolvePoints, type PointDef as GenericPointDef } from '../engine';
@@ -56,7 +59,7 @@ export type ReeferPointId =
   | 'O' | 'BC' | 'WC' | 'KC' | 'HC'
   // the back
   | 'NW' | 'NP' | 'SL' | 'SU' | 'SP' | 'SN' | 'UA' | 'BU' | 'BX'
-  | 'WB' | 'WK' | 'KB' | 'HB' | 'HK'
+  | 'BM' | 'WB' | 'WK' | 'KB' | 'HB' | 'HK'
   // the forepart
   | 'FZ' | 'FU' | 'FP' | 'SB' | 'FA' | 'SZ' | 'NV' | 'NF' | 'FS'
   | 'CF' | 'GE' | 'GN' | 'LP' | 'LB' | 'FE' | 'EW' | 'BF' | 'EH'
@@ -100,19 +103,8 @@ const BACK_SHOULDER_RISE = 0.5;
  * to 8.75, and the scye bottom springs from its far end. Between them the page's lone
  * `¼ ↓`, drawn 0.15.
  *
- * Both runs are the **armhole's own underarm**, one on each piece — the back's ½in and the
- * forepart's ¼in — and the two SIDE SEAMS both start where they end, at 8.5. That is what
- * makes the hole continuous across the stitching: the back's armhole arrives at `BU`
- * running level and the forepart's leaves `SB` running level, so there is no break in the
- * armhole at the seam at all. It is also the ¾in the page's own *"Scye Circumference
- * 18½″"* needs.
- *
- * The ¼in between the two is the wedge that drops the forepart's underarm below the
- * back's; it is not a gap in the hole.
- *
- * `UA` stays the page's construction point — the `2″` up the back side line — and the ½in
- * is squared out from it. `UA` and `SB` are where each piece's armhole meets its side
- * seam, and each carries the balance notch `reeferAnnotations.ts` marks.
+ * UA locates the back corner before rounding. True the approach to BU
+ * against the level run from SB. Match the side seams again at BM and FB.
  */
 const UNDERARM_STEP = 0.5;
 const UNDERARM_DROP = 0.25;
@@ -180,20 +172,11 @@ const LAPEL_POINT = at(23.7, -0.65);
 const NOTCH_OUT = 0.6;
 const NOTCH_DOWN = 0.2;
 
-/**
- * The two waist darts: where each stands, how far it runs up, and how far down.
- *
- * Traced leg by leg off the committed frame, the back dart's two legs are still apart at
- * 13.9 below the top line and its ink runs out at **10.25**; the front dart's at
- * **11.65**. The plate draws both points on the hip pocket's mouth, at 19.21. Drafted,
- * both stop at 19.1, short of the drafted mouth, which is 19.24 at the back dart and 19.44
- * at the front one — on the open list.
- */
-const DART_ONE_AT = 11.26;
-const DART_TWO_AT = 16.14;
-const DART_TOP = 10.25;
-const DART_TWO_TOP = 11.65;
-const DART_POINT = 19.1;
+// The two axes lean towards each other. Locate the lower tips from FU,
+// the pocket centre, interpolating each height on the sloping opening.
+function onPocket(back: Point, front: Point, fromCentre: number): Point {
+  return lerp(back, front, 0.5 + fromCentre / HIP_POCKET_MOUTH);
+}
 
 /**
  * **"Button One · Show Two"** — and the page means it exactly.
@@ -610,7 +593,7 @@ export const REEFER_POINTS: readonly PointDef[] = [
   {
     id: 'FB',
     part: 'forepart',
-    book: '[where the drawn seam runs back onto the back side line]',
+    book: '[forepart balance notch opposite the back notch]',
     reading:
       'The forepart\'s side seam where it reaches the back side line and goes plumb — 3.2in BELOW the breast line, not at it. Followed off the plate the seam leaves `SB` at 8.49 and comes in gently, 8.30 at the breast line and 8.03 by 11.81, holding 8.00 from about 12.2 down to the waist.',
     resolve: (c) => at(c.p('SL').x, c.p('BC').y - FOREPART_SIDE_MEETS),
@@ -624,62 +607,95 @@ export const REEFER_POINTS: readonly PointDef[] = [
     resolve: (c) => at(FRONT_HEM, c.p('HC').y),
   },
 
+  {
+    id: 'BM',
+    part: 'back',
+    book: '[paired side seam notches]',
+    reading: 'The back balance mark opposite FB, at the same height on the shaped blade seam.',
+    resolve: ({ p, t }) => {
+      const start = p('BU');
+      const { segments } = backSideSeam({ BU: start, WK: p('WK'), KB: p('KB'), HK: p('HK'), BC: p('BC') }, t);
+      const y = p('FB').y;
+      let lo = 0, hi = edgeLength({ start, segments });
+      for (let i = 0; i < 30; i++) {
+        const mid = (lo + hi) / 2;
+        if (runPointAtLength(start, segments, mid).y > y) lo = mid;
+        else hi = mid;
+      }
+      return at(runPointAtLength(start, segments, lo).x, y);
+    },
+  },
+  {
+    id: 'PK1',
+    part: 'pockets',
+    book: '[the drawn mouth, with a serif at each end]',
+    reading:
+      'The **hip pocket\'s** back end. The mouth is the trade\'s 6½in, centred on the vertical the page squares down from `FU`: drawn 10.31 and 16.78, whose centre is 13.55 against `FU`\'s 13.53. Both waist darts run into it. The page draws no flap, no jets and no depth.',
+    resolve: (c) => at(c.p('FU').x - HIP_POCKET_MOUTH / 2, -HIP_POCKET_BACK_DEPTH),
+  },
+  {
+    id: 'PK2',
+    part: 'pockets',
+    book: '[the drawn mouth, with a serif at each end]',
+    reading: 'And its front end, a quarter of an inch lower — the mouth slopes down toward the front. Drawn 16.78.',
+    resolve: (c) => at(c.p('FU').x + HIP_POCKET_MOUTH / 2, -HIP_POCKET_FRONT_DEPTH),
+  },
   // -- the two waist darts -------------------------------------------------------
   {
     id: 'D1T',
     part: 'darts',
     book: '[the drawn dart]',
-    reading: 'The back dart\'s top. Off the plate — its ink runs out 10.25 below the top line.',
-    resolve: () => at(DART_ONE_AT, -DART_TOP),
+    reading: 'The upper tip, 1.25in below the breast line, at 10.95in across on the model.',
+    resolve: (c) => at(c.p('FU').x - 2.55, c.p('BC').y - 1.25),
   },
   {
     id: 'D1A',
     part: 'darts',
     book: '¾″',
-    reading: 'Its back leg on the waist line. The page states ¾; the plate draws 0.56, and the stated figure is drafted.',
-    resolve: (c) => at(DART_ONE_AT - 0.375, c.p('WC').y),
+    reading: 'Back leg at the printed intake, half an inch above the waist.',
+    resolve: (c) => at(c.p('FU').x - 2.33 - 0.375, c.p('WC').y + 0.5),
   },
   {
     id: 'D1B',
     part: 'darts',
     book: '¾″',
-    reading: 'Its front leg — the mouth is drafted symmetric about the dart\'s own line, which the plate draws it as.',
-    resolve: (c) => at(DART_ONE_AT + 0.375, c.p('WC').y),
+    reading: 'Front leg at the stated intake.',
+    resolve: (c) => at(c.p('D1A').x + 0.75, c.p('D1A').y),
   },
   {
     id: 'D1P',
     part: 'darts',
     book: '[the drawn dart]',
-    reading: 'And its point, below the waist. Off the plate — 19.1.',
-    resolve: () => at(DART_ONE_AT, -DART_POINT),
+    reading: 'The lower tip meets the pocket opening.',
+    resolve: (c) => onPocket(c.p('PK1'), c.p('PK2'), -2.31),
   },
   {
     id: 'D2T',
     part: 'darts',
     book: '[the drawn dart]',
-    reading: 'The front dart\'s top. Off the plate — its ink runs out 11.65 below the top line.',
-    resolve: () => at(DART_TWO_AT, -DART_TWO_TOP),
+    reading: 'The upper tip, 2.65in below the breast line, at 16.45in across on the model.',
+    resolve: (c) => at(c.p('FU').x + 2.95, c.p('BC').y - 2.65),
   },
   {
     id: 'D2A',
     part: 'darts',
     book: '½″',
-    reading: 'Its back leg on the waist line. Drawn 0.50 — this one the plate and the page agree about.',
-    resolve: (c) => at(DART_TWO_AT - 0.25, c.p('WC').y),
+    reading: 'Back leg at the waist, centred with the other leg at 16.13in on the model.',
+    resolve: (c) => at(c.p('FU').x + 2.63 - 0.25, c.p('WC').y),
   },
   {
     id: 'D2B',
     part: 'darts',
     book: '½″',
-    reading: 'Its front leg, symmetric about the dart\'s line in the same way.',
-    resolve: (c) => at(DART_TWO_AT + 0.25, c.p('WC').y),
+    reading: 'Front leg at the stated intake.',
+    resolve: (c) => at(c.p('D2A').x + 0.5, c.p('D2A').y),
   },
   {
     id: 'D2P',
     part: 'darts',
     book: '[the drawn dart]',
-    reading: 'And its point, at the back dart\'s own depth — the plate draws the two within a twentieth of each other.',
-    resolve: () => at(DART_TWO_AT, -DART_POINT),
+    reading: 'The lower tip meets the pocket opening.',
+    resolve: (c) => onPocket(c.p('PK1'), c.p('PK2'), 2.4),
   },
 
   // -- "Button One · Show Two" ---------------------------------------------------
@@ -739,22 +755,7 @@ export const REEFER_POINTS: readonly PointDef[] = [
     resolve: () => at(LAPEL_DART_POINT.x, LAPEL_DART_POINT.y),
   },
 
-  // -- the two pockets -----------------------------------------------------------
-  {
-    id: 'PK1',
-    part: 'pockets',
-    book: '[the drawn mouth, with a serif at each end]',
-    reading:
-      'The **hip pocket\'s** back end. The mouth is the trade\'s 6½in, centred on the vertical the page squares down from `FU`: drawn 10.31 and 16.78, whose centre is 13.55 against `FU`\'s 13.53. Both waist darts run into it. The page draws no flap, no jets and no depth.',
-    resolve: (c) => at(c.p('FU').x - HIP_POCKET_MOUTH / 2, -HIP_POCKET_BACK_DEPTH),
-  },
-  {
-    id: 'PK2',
-    part: 'pockets',
-    book: '[the drawn mouth, with a serif at each end]',
-    reading: 'And its front end, a quarter of an inch lower — the mouth slopes down toward the front. Drawn 16.78.',
-    resolve: (c) => at(c.p('FU').x + HIP_POCKET_MOUTH / 2, -HIP_POCKET_FRONT_DEPTH),
-  },
+  // -- the chest pocket -----------------------------------------------------------
   {
     id: 'CP1',
     part: 'pockets',

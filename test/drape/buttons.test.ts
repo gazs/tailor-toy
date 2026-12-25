@@ -153,12 +153,11 @@ it('fastens Diagram 39 at the single break button and bastes both front panels t
   const ties = m.seams.filter(s => s.join === 'fastening').flatMap(s => s.pairs);
   expect(ties).toHaveLength(1);
   const { start } = dress(g.family, m, g.form, g.waist);
-  const { depth, chest } = torsoSupport(m, g.form, start);
+  const { depth } = torsoSupport(m, g.form, start);
   for (const [i, v] of ties[0]!.entries()) {
     expect(m.rest[2 * v]).toBeCloseTo(i ? -BT.x : BT.x);
     expect(m.rest[2 * v + 1]).toBeCloseTo(BT.y);
     expect(Number.isFinite(depth[v])).toBe(true);
-    expect(chest.some((target, k) => m.panelOf[k] === m.panelOf[v] && Number.isFinite(target))).toBe(true);
   }
 });
 

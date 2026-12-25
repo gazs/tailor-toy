@@ -336,9 +336,9 @@ export function hisPlusFourMeasures(rise: number, tuning?: SeamTuning) {
  * The English trouser measures taken off him, inches. The waist and seat at his natural waist
  * and widest section, over the clothes (`CLOTHES_UNDER_TROUSER_TAPES`). The side seam from
  * `rise` above his waist, where the draft's top line is, and both lengths to the top of the
- * sole, `sole` cm off the floor. Knee and bottom are style, passed through.
+ * sole, `sole` cm off the floor.
  */
-export function hisEnglishTrouserMeasures(rise: number, sole: number, knee: number, bottom: number, tuning?: SeamTuning): Measures {
+export function hisEnglishTrouserTapes(rise: number, sole: number, tuning?: SeamTuning) {
   const r = (v: number) => Math.round(v * 8) / 8;
   const over = tuned(CLOTHES_UNDER_TROUSER_TAPES, tuning);
   return {
@@ -346,9 +346,11 @@ export function hisEnglishTrouserMeasures(rise: number, sole: number, knee: numb
     seat: r(hisGirth(HIP_Y) / CM_PER_IN + over),
     sideseam: r((HIS.waist - sole) / CM_PER_IN + rise),
     leg: r((CROTCH.y - sole) / CM_PER_IN),
-    knee,
-    bottom,
   };
+}
+
+export function hisEnglishTrouserMeasures(rise: number, sole: number, knee: number, bottom: number, tuning?: SeamTuning): Measures {
+  return { ...hisEnglishTrouserTapes(rise, sole, tuning), knee, bottom };
 }
 
 /**

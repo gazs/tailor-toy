@@ -1,3 +1,5 @@
+import { openPeakTip } from './peakCollar';
+import { peakReach, FREE_TIP } from '../draft/peakMouth';
 import { coatRings } from '../draft/cpg/bodySeams';
 import { turnedCoatCollar } from './cpgUniforms';
 import { wholeBack } from './wholeBack';
@@ -369,7 +371,8 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     // proportions (1″ stand, 1⅝″ fall) on the measured neckline.
     const collar = turnedCoatCollar(shoulder, shoulder + len(stand), wholesale ? 2.625 : 3.25, gorgeLength,
       wholesale ? 'lounge' : n === 24 ? 'semiHacking' : n === 23 ? 'hacking' : n === 22 ? 'blazer' : n === 30 || n === 31 ? 'morning' : n === 19 || n === 20 || tail ? 'dinner' : 'plain',
-      notched ? undefined : { gorge, point: front.segments.at(-3)!.to });
+      notched ? undefined : { gorge, point: front.segments.at(-3)!.to,
+        ...(waistCuts && { sewnLength: peakReach(len(f(-2, -1).run)) }) });
     paths.collar = collar.path;
     seam(seams, 'collar', on('collar', collar.back), on('back', backNeck));
     seam(seams, 'collar', on('collar', collar.front), on('forepart', stand));
@@ -377,17 +380,11 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       // Follow the rising revers as on the hunt tail coat. Leave ⅛″ of
       // the collar tip and the outer part of the peak free.
       const peak = reverse(f(-2, -1).run);
-      const sewn = len(collar.peakEnd) - 0.125;
+      const sewn = len(collar.peakEnd) - FREE_TIP;
       const collarJoin = h.head(collar.peakEnd, sewn);
       const peakJoin = h.head(peak, sewn);
       const corner = collar.path.segments.findIndex(s => s.to === collar.peakEnd!.start) + 1;
-      const tip = h.tail(collar.peakEnd, sewn);
-      const angle = 5 * Math.PI / 180;
-      const freeTip = h.mapPath(tip, p => {
-        const a = tip.start, dx = p.x - a.x, dy = p.y - a.y;
-        return { x: a.x + dx * Math.cos(angle) - dy * Math.sin(angle),
-          y: a.y + dx * Math.sin(angle) + dy * Math.cos(angle) };
-      });
+      const freeTip = openPeakTip(h.tail(collar.peakEnd, sewn));
       paths.collar = { ...collar.path, segments: [
         ...collar.path.segments.slice(0, corner), ...collarJoin.segments,
         ...freeTip.segments, ...collar.path.segments.slice(corner + 1),

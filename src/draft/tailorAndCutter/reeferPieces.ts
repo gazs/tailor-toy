@@ -6,7 +6,7 @@
  * lounge, which cuts a sidebody. But it does the side body's work differently from either
  * of the Tailor & Cutter books: **there is no under-arm dart at all.** The forepart's side
  * seam is the back side line, plumb from the waist up to 3.2in below the breast line and
- * then ruled out to its underarm at `SB`, and everything the other two lounges suppress in
+ * then curved out to its underarm at `SB`, and everything the other two lounges suppress in
  * a dart this coat suppresses in the inch it leaves between the two side seams below the
  * waist. Two waist darts in the forepart, and that is the whole of its shaping.
  *
@@ -17,13 +17,8 @@
  *   and at the skirt line and the hem the back's is in front. That crossing is what opens
  *   the skirt, and it means the back's hem corner is the FRONT of the two. See
  *   `reefer.ts#BACK_HEM` for how the two branches were told apart on the plate.
- * - **The armhole ends in a level run on each piece, and the two side seams meet under
- *   it.** The back's armhole leaves the back side line at `UA`, two inches above the breast
- *   line, and runs level half an inch out to `BU`; the forepart's leaves `SB` a quarter
- *   lower on the same vertical and runs level a quarter out to `FA`. Both runs are what the
- *   plate draws, both are outline, and the two side seams start at `BU` and `SB` — so sewn,
- *   the armhole runs on across the stitching with a 3° break in it. The page marks only the
- *   drop, with a lone `¼ ↓`.
+ * - **The armhole crosses the side seam at BU and SB.** Its two short underarm
+ *   runs share a direction when sewn. Match BM to FB below them.
  * - **The darts float.** Neither touches an edge, so both are *marked* on the piece rather
  *   than routed into its ring — a dart on a pattern is something you sew, not a hole you
  *   cut.
@@ -118,8 +113,8 @@ export function reeferLapel(p: ReeferPoints, edges: Readonly<Record<string, Path
 }
 
 /**
- * The back, walked: the neck out to `NP`, the shoulder to `SP`, the scye down to `UA` and
- * level out to `BU`, the side seam past the breast and waist lines to the hem corner, the
+ * The back, walked: the neck out to `NP`, the shoulder to `SP`, the scye round `UA` and
+ * out to `BU`, the side seam past the breast and waist lines to the hem corner, the
  * hem home to `HB`, and the centre back seam up to `O`.
  *
  * No dart. All of this back's suppression is in two places — the half inch the centre back
@@ -169,11 +164,8 @@ function forepartOutline(p: ReeferPoints, edges: Readonly<Record<string, Path>>)
  *
  * > Scye Circumference 18½″ For Sleeve
  *
- * written inside the drawn armhole. The back's stretch is `SP → SN → UA → BU`, the
- * forepart's `SB → FA → FP → FS`, and the ¾in of level underarm the plate draws is inside
- * both of them — half on the back, a quarter on the forepart — because the two side seams
- * start where those runs end. This is the only external ruler this draft has, and the
- * module prints it first.
+ * written inside the drawn armhole. Include the rounded underarm on both pieces,
+ * from SP to BU on the back and SB to FS on the forepart.
  */
 export function reeferScyeLength(m: ReeferMeasures = REEFER_EXAMPLE_MEASURES): {
   back: number;

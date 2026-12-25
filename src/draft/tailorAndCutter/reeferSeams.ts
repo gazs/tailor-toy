@@ -19,47 +19,14 @@
  * The one shape figure the **page itself** states is the front scye's `½″` off its chord,
  * and it is a constant here rather than a slider: a book's own printed figure never gets
  * one.
- *
- * ---------------------------------------------------------------------------
- * WHAT THE CONSTRUCTION SETTLES, SO NEEDS NO FIGURE
- * ---------------------------------------------------------------------------
- * - **the back neck leaves `O` horizontally** — the centre back is a mirror join and the
- *   seam is plumb there, so square to it is horizontal (`docs/reading-tailoring-drafts.md`
- *   §4);
- * - **the back scye runs out flat at `SN`**, because the two inches below `SN` are a
- *   straight down the back side line and a curve running into a straight must not corner;
- * - **the scye bottom runs out flat at `SB`**, because the quarter inch that leaves `SB`
- *   is the forepart's level underarm run and a curve running into a straight must not
- *   corner;
- * - **it is level at `SZ` and plumb at `FP`** — the armhole's lowest point and its
- *   frontmost — so the whole of the scye bottom is settled by the extremum rule and
- *   carries no figure at all;
- * - **the lapel edge leaves the point straight and arrives at the break flat** — the house
- *   rule in `lapel.ts`, shared by every coat in the repo;
- * - **neither side seam turns a corner at the skirt line** — a side seam is one run from
- *   the underarm to the hem, and `KB` and `FK` are points it passes through. Each seam's
- *   last stretch takes the tangent the one above it arrives with, which is also why the
- *   forepart's is built DOWNWARD from `SB` and handed back reversed: `smooth` only reaches
- *   back to the stretch already built, and on this seam every join takes its tangent from
- *   above.
- *
- * ---------------------------------------------------------------------------
- * THE ARMHOLE IS ONE RUN AND IT MEETS THE SIDE SEAM SQUARE
- * ---------------------------------------------------------------------------
- * Back: `SP → SN → UA → BU`. Forepart: `SB → FP → FS`. The last stretch of the back's and
- * the first of the forepart's are the two **level underarm runs the plate draws** — the
- * back's half inch out from the `2″` dot and the forepart's quarter, with the page's lone
- * `¼ ↓` between them (`reefer.ts#UNDERARM_STEP`). Both are outline, not notches, and both
- * SIDE SEAMS start where they end, at 8.5: the back's armhole arrives at `BU` level and
- * the forepart's leaves `SB` level, so the hole runs on across the stitching with no break
- * in it. That ¾in of underarm is also what the page's own *"Scye Circumference 18½″"* was
- * short of — `reeferScyeLength` prints both.
  */
 
+import { applyToVector } from '../../geom/mat';
 import { reverseRun } from '../../geom/path';
 import type { Path, Point } from '../../geom/types';
-import { copy } from '../../geom/vec';
+import { add, copy, dir, dot, normalize, scale, sub } from '../../geom/vec';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
+import { joinSide, sewnFlat } from '../joins';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
 import { buildRun, type SeamRun } from '../seams';
 import type { ReeferPointId, ReeferPoints } from './reefer';
@@ -176,28 +143,33 @@ export function backShoulder(p: ReeferPoints): SeamRun<ReeferPointId> {
   return buildRun(p, 'NP', [{ kind: 'line', to: 'SP' }]);
 }
 
-/**
- * The back's armhole, `SP → SN → UA → BU` — hollowed to `SN`, then two inches of the back
- * side line ruled, then the **level half inch of underarm** out to `BU`.
- *
- * Flat at `SN` so the straight takes over with no corner. The plate draws exactly this:
- * the outline reaches 8.00 by four inches down and holds it, then runs level from 8.03 to
- * 8.52 at 6.96 — with the drawn corner at `UA` rounded by hand, which is why the ink
- * stands 0.19 forward of the line in its last tenth of an inch.
- */
-export function backScye(p: ReeferPoints, t?: SeamTuning): SeamRun<ReeferPointId> {
-  return buildRun(p, 'SP', [
-    {
-      kind: 'curve',
-      to: 'SN',
-      shape: [
-        { kind: 'depth', by: figure('backScyeHollow', t), toward: p['BC'] },
-        { kind: 'flat', end: 'end' },
-      ],
-    },
-    { kind: 'line', to: 'UA' },
-    { kind: 'line', to: 'BU' },
-  ]);
+// Keep SN plumb. Round the last 0.18in at UA, then carry the forepart's
+// level underarm across the sewn side seam to set the approach to BU.
+export function backScye(p: ReeferPoints, t?: SeamTuning): Path {
+  const { SP, SN, UA, BU } = p;
+  const drop = SP.y - SN.y;
+  const hollow = figure('backScyeHollow', t);
+  const round = 0.18;
+  const turn = { x: UA.x, y: UA.y + round };
+  const sides = sewnFlat(
+    { ...joinSide({ start: BU, segments: backSideSeam(p, t).segments }), body: p.BC },
+    { ...joinSide(reverseRun(forepartSideSeam(p, t))), body: p.CF },
+  );
+  const across = applyToVector(sides, { x: 1, y: 0 });
+  const level = sub(BU, scale(across, BU.x - UA.x - round));
+  const handle = round * 0.552285;
+  return { start: SP, segments: [
+    { kind: 'cubic', c1: add(SP, scale(backEntry(p), drop * 0.45)),
+      c2: { x: SN.x, y: SN.y + drop * 0.30 + (hollow - 0.17) * 3 }, to: SN },
+    { kind: 'line', to: turn },
+    { kind: 'cubic', c1: { x: turn.x, y: turn.y - handle },
+      c2: sub(level, scale(across, handle)), to: level },
+    { kind: 'line', to: BU },
+  ] };
+}
+
+function backEntry({ SP, SN }: ReeferPoints): Point {
+  return { x: 1.45 * (SN.x - SP.x) / (SP.y - SN.y), y: -1 };
 }
 
 /**
@@ -215,7 +187,7 @@ export function backScye(p: ReeferPoints, t?: SeamTuning): SeamRun<ReeferPointId
  * the one above it arrives with. The waist is the one turn the seam makes — 3.6°, where the
  * drawing turns 2.9°; ruled above the waist it turns 8.3°.
  */
-export function backSideSeam(p: ReeferPoints, t?: SeamTuning): SeamRun<ReeferPointId> {
+export function backSideSeam(p: Pick<ReeferPoints, 'BU' | 'WK' | 'KB' | 'HK' | 'BC'>, t?: SeamTuning): SeamRun<ReeferPointId> {
   return buildRun(p, 'BU', [
     {
       // Ruled out of the underarm and hollowed into the waist, by the amount the plate
@@ -343,90 +315,69 @@ export function forepartHem(p: ReeferPoints, t?: SeamTuning): SeamRun<ReeferPoin
  * The forepart's side seam, `SB → FB → FW → FK → FH` — **one run, no corner at the skirt
  * line** — handed back walked the other way, from the hem.
  *
- * Ruled from the underarm at `SB` down to `FB`, **3.2in below the breast line** — 5.5° off
- * plumb over five inches, not the 16° a corner at the breast line would spend in 1¾in
- * (`reefer.ts#FOREPART_SIDE_MEETS`) — then plumb down the back side line to the waist,
- * which is what the plate holds dead at 8.00 from 12.3 to 16.5. Below the waist it **swings
- * back behind the back's**, crossing it at 21.4 and finishing an inch behind it at the
- * skirt line and at the hem.
+ * Ease onto the plumb at FB, 3.2in below the breast line. Keep the
+ * straight from the balance mark down to the waist.
  *
- * `FK` is a point the run passes through, not a corner. The waist still is one — 8.4°,
- * where the drawing turns about 4.6 — because above it the seam is the ruled back side line
- * and there is nowhere for the turn to go. On the module's `open` list.
+ * Leave FW plumb. Use both sides of FK to set the tangent there, with
+ * matching curvature through FK and zero curvature at FH.
  */
 export function forepartSideSeam(p: ReeferPoints, t?: SeamTuning): Path {
-  // Built DOWNWARD, from the underarm to the hem, and handed back reversed. `smooth` only
-  // reaches backwards to the stretch already built (`seams.ts`), and every join on this
-  // seam has to take its tangent from the stretch ABOVE it: the skirt is what the waist
-  // leaves, not the other way about. Walked up from the hem the two would corner.
-  const down = buildRun(p, 'SB', [
-    { kind: 'line', to: 'FB' },
-    { kind: 'line', to: 'FW' },
-    {
-      // Plumb out of the waist, because the run above it is the back side line ruled — so
-      // there is no corner at `FW` either — and bowed by the measured amount.
-      kind: 'curve',
-      to: 'FK',
-      shape: [
-        { kind: 'depth', by: figure('forepartSideBow', t), toward: p['EH'] },
-        { kind: 'flat', end: 'end' },
-      ],
-    },
-    {
-      // And on to the hem with no corner at the skirt line.
-      kind: 'curve',
-      to: 'FH',
-      shape: [
-        { kind: 'smooth', end: 'start' },
-        { kind: 'flat', end: 'end' },
-      ],
-    },
-  ]);
-  return reverseRun({ start: copy(p['SB']), segments: [...down.segments] });
+  const { SB, FB, FW, FK, FH } = p;
+  const h = FW.y - FK.y;
+  const l = FK.y - FH.y;
+  const a = FW.x - FK.x;
+  const b = FK.x - FH.x;
+  // A longer vertical handle holds the waist farther forward of the chord.
+  const lead = h * Math.max(0.04, 3 * figure('forepartSideBow', t) / a);
+
+  // Solve for dx/dy at FK by equating the two cubics' second derivatives
+  // with respect to height. Bound the handles inside their respective spans
+  // when the hem is nearly plumb or falls on the other side of FK.
+  const slope = l > 0 && b > 0
+    ? Math.min(3 * a / h, 3 * b / l, (2 * a * l + b * h * h / l) / (2 * (h - lead) * l + h * h))
+    : 0;
+  return reverseRun({ start: copy(SB), segments: [
+    { kind: 'cubic', c1: add(SB, scale(dir(SB, FB), 0.44)),
+      c2: { x: FB.x, y: FB.y + (SB.y - FB.y) * 0.16 }, to: copy(FB) },
+    { kind: 'line', to: copy(FW) },
+    { kind: 'cubic', c1: { x: FW.x, y: FW.y - lead },
+      c2: { x: FK.x + slope * h / 3, y: FK.y + h / 3 }, to: copy(FK) },
+    { kind: 'cubic', c1: { x: FK.x - slope * l / 3, y: FK.y - l / 3 },
+      c2: { x: FH.x + (3 * b - slope * l) / 6, y: FH.y + l / 3 }, to: copy(FH) },
+  ] });
 }
 
-/**
- * The forepart's armhole, `SB → FA → FP → FS`.
- *
- * **Level at `SB`** — the plate's own quarter inch of underarm, and what makes the hole run
- * on unbroken from the back's, which arrives at `BU` level — smooth through the front
- * pitch, and `½″` off its chord from `FP` up to the shoulder, the one shape figure this
- * page prints, written along the chord it is measured from.
- */
-export function frontScye(p: ReeferPoints, t?: SeamTuning): SeamRun<ReeferPointId> {
-  return buildRun(p, 'SB', [
-    // The quarter inch of level underarm the plate draws, ruled: 8.49 to 8.75 at 7.11 down.
-    // It is the forepart's half of the ¾in of underarm, and the back's half arrives at BU
-    // level to meet it, which is what carries the armhole across the stitching unbroken.
-    { kind: 'line', to: 'FA' },
-    {
-      // Straight out of the corner at FA — the drawn scye leaves it diving at about 60° and
-      // that turn is the drawing's, not a shape figure — and level into SZ, the armhole's
-      // lowest point, by the extremum rule.
-      kind: 'curve',
-      to: 'SZ',
-      shape: [
-        { kind: 'flat', end: 'start' },
-        { kind: 'tangent', end: 'end', dir: { x: 1, y: 0 } },
-      ],
-    },
-    {
-      // And this one's are too: level out of SZ, and PLUMB into FP, which is the
-      // armhole's frontmost point — the extremum rule again. The plate's own frontmost ink
-      // is at 13.06, nine tenths of an inch above FP and six hundredths in front of it.
-      kind: 'curve',
-      to: 'FP',
-      shape: [
-        { kind: 'smooth', end: 'start' },
-        { kind: 'tangent', end: 'end', dir: { x: 0, y: 1 } },
-      ],
-    },
-    {
-      kind: 'curve',
-      to: 'FS',
-      shape: [{ kind: 'smooth', end: 'start' }, { kind: 'depth', by: FRONT_SCYE_BOW, toward: p['FE'] }],
-    },
-  ]);
+// The traced scye levels at SZ and passes FP still moving forward.
+// Carry the back's entry across the sewn shoulder for the tangent at FS.
+export function frontScye(p: ReeferPoints): Path {
+  const { SB, FA, SZ, FP, FS, NF, SP, NP } = p;
+  const opened = sewnFlat(
+    { at: FS, along: dir(FS, NF), body: p.CF },
+    { at: SP, along: dir(SP, NP), body: p.BC },
+  );
+  const shoulder = applyToVector(opened, backEntry(p));
+  const pitch = { x: 0.3, y: 1 };
+  const rise = FS.y - FP.y;
+  const bottom = FP.x - SZ.x;
+  const chord = normalize(dir(FP, FS));
+  const normal = { x: chord.y, y: -chord.x };
+  // Fit the printed half-inch bow near the pitch. Cubic depth normal
+  // to the chord is 3t(1-t)((1-t)d1 + t d2).
+  const exit = scale(shoulder, -rise * 0.44 / shoulder.y);
+  const u = 0.38;
+  const d1 = (FRONT_SCYE_BOW / (3 * u * (1 - u)) - u * dot(normal, exit)) / (1 - u);
+  return { start: SB, segments: [
+    { kind: 'line', to: FA },
+    // Round the departure from the short step with room for the inset.
+    { kind: 'cubic', c1: add(FA, { x: 0.15, y: 0 }),
+      c2: add(FA, { x: 0.27, y: -0.09 }), to: add(FA, { x: 0.33, y: -0.23 }) },
+    { kind: 'cubic', c1: add(FA, { x: 0.75, y: -1.21 }),
+      c2: { x: SZ.x - (SZ.x - FA.x) * 0.49, y: SZ.y }, to: SZ },
+    { kind: 'cubic', c1: { x: SZ.x + bottom * 0.54, y: SZ.y },
+      c2: sub(FP, scale(pitch, (FP.y - SZ.y) * 0.63)), to: FP },
+    { kind: 'cubic', c1: add(FP, scale(pitch, d1 / dot(normal, pitch))),
+      c2: add(FS, exit), to: FS },
+  ] };
 }
 
 /** The forepart's shoulder, `FS → NF`. Straight — `Back Shoulder − ¼` is a length, not a shape. */
@@ -442,7 +393,7 @@ export function reeferEdges(p: ReeferPoints, t?: SeamTuning): Record<string, Pat
   return {
     'back neck': asPath(backNeck(p, t), p['O']),
     'back shoulder': asPath(backShoulder(p), p['NP']),
-    'back scye': asPath(backScye(p, t), p['SP']),
+    'back scye': backScye(p, t),
     'back side seam': asPath(backSideSeam(p, t), p['BU']),
     'back hem': asPath(backHem(p), p['HK']),
     'centre back seam': asPath(centreBackSeam(p), p['HB']),
@@ -452,7 +403,7 @@ export function reeferEdges(p: ReeferPoints, t?: SeamTuning): Record<string, Pat
     'front edge': asPath(frontEdge(p), p['BF']),
     'forepart hem': asPath(forepartHem(p, t), p['EH']),
     'forepart side seam': forepartSideSeam(p, t),
-    'front scye': asPath(frontScye(p, t), p['SB']),
+    'front scye': frontScye(p),
     'forepart shoulder': asPath(forepartShoulder(p), p['FS']),
   };
 }

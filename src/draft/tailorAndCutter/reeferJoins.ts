@@ -1,18 +1,7 @@
 /**
- * How the D.B. reefer is put together: the **shoulder seam**, the **side seam** and the
- * **centre back seam**, and the corner each leaves in the edge that crosses it.
- *
- * Three joins between two pieces, as both Tailor & Cutter lounges have. What is this
- * draft's own is where the armhole crosses the side seam:
- *
- * > `¼ ↓`
- *
- * — the only thing the page writes there. The back's armhole leaves the back side line at
- * `UA`, two inches above the breast line, and runs **level half an inch** out to `BU`; the
- * forepart's leaves `SB` a quarter lower on that same vertical and runs **level a quarter**
- * out to `FA` (`reefer.ts#UNDERARM_STEP`). Both runs are outline, and the side seam is the
- * two of them sewn `BU` to `SB` — so the armhole arrives level and leaves level and runs on
- * across the stitching, with the ¼in drop as the wedge the underarm's ease comes out of.
+ * The 1938 reefer joins at the shoulder and side seam. BU meets SB at
+ * the underarm, with the back eased onto the forepart down to BM and FB.
+ * The centre back is a mirror join for checking the neckline.
  */
 
 import { reverseRun, startTangent } from '../../geom/path';
@@ -82,7 +71,7 @@ export function reeferJoinSet(
   // because that is the end the armhole crosses. The two seams differ by the page's own
   // quarter inch, which the forepart is stretched onto the back to get back.
   const shoulder = joinSides({ onto: reverseRun(edge('back shoulder')), moving: edge('forepart shoulder') });
-  // The side seam is taken at the armhole end of each: the back's run starts at `UA` and
+  // The side seam is taken at the armhole end of each: the back's run starts at `BU` and
   // the forepart's, walked from the hem, ends at `SB`, so the forepart's is reversed.
   const side = joinSides({ onto: edge('back side seam'), moving: reverseRun(edge('forepart side seam')) });
   const spine = mirrorJoinSides(reverseRun(edge('centre back seam')));
@@ -157,25 +146,11 @@ export function sewnAlong(join: ReeferJoin): Mat {
   return sewnFlat(join.sides.onto, join.sides.moving);
 }
 
-/**
- * The joins in the space the finished pieces are handed back in — y down.
- *
- * **The side seam is not handed over, and this is a finding rather than a nicety.** Its
- * two edges come out 21.79in and 21.45in. Below the waist they close to a thousandth; the
- * third of an inch is all above it, and the page's own drawing has a quarter of it — see
- * the module's `open`. The back's is the longer of the two because it is ruled where the
- * plate draws it hollow, by about 0.15in at its worst three inches below the breast line.
- *
- * The armhole's break across the stitching is **3.2°** — the back's arrives at `BU` level
- * and the forepart's leaves `SB` level, which is what the two drawn underarm runs are for.
- * The join stays in `reeferJoinSet` so `reeferBreaks` keeps printing the number.
- */
 export function reeferJoins(m: ReeferMeasures = REEFER_EXAMPLE_MEASURES): Joins {
   const { points, edges } = draftReeferPieces(m);
   const set = reeferJoinSet(points, edges);
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [ReeferJoinName, ReeferJoin][]) {
-    if (name === 'sideSeam') continue;
     out[name] = toWorld(join);
   }
   return out;

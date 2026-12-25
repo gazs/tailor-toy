@@ -6,11 +6,12 @@
  * each starts in space and the solver works in metres.
  */
 
+import { buttonFly } from './buttonFly';
 import { backSection } from './backPleat';
 import { ROLL_END, ROW_COUNT, ROW_PITCH } from './lapelRoll';
 import { crownRuns, isCoatFront } from './coatSleeves';
 import type { Point } from '../geom/types';
-import { lerp } from '../geom/vec';
+import { add, dot, lerp, normalize, scale, sub } from '../geom/vec';
 import { distanceToPolygon, distanceToSegment, insidePolygon, triangulateInside } from '../geom/triangulate';
 import type { SeamConstruction, SewingPlan, SewnJoin } from '../draft/sewingPlan';
 import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
@@ -45,6 +46,8 @@ export interface MeshSeam {
 }
 
 export interface DrapeMesh {
+  /** Unsewn front edges, waist to tack, retained for wrapping and facing. */
+  readonly flyOpening?: MeshSeam['pairs'];
   /** Body edges at a shoulder formerly joined by a continuous sleeve crown. */
   readonly openScyes?: readonly (readonly number[])[];
   /** Support the collar fall on the shoulder and upper front during dressing. */
@@ -205,6 +208,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       spreadEase(flatPanels[panels.indexOf(s.b)]!, span.map(k => s.pairs[k]![1]));
     }
   });
+
+  // Transfer after spreading ease, when each stitch has its final position.
+  const drawn = Object.fromEntries(Object.entries(folds).map(([label, ls]) => [label, ls.map(l => l.map(flat))]));
+  const fittedFolds = plan.peakedLapel ? fittedPeakRoll(plan, flatPanels, drawn) : drawn;
 
   // From the last gorge stitch the front runs backwards to the lapel
   // tip and the collar runs forwards to its point. Keep sharp turns on
@@ -550,7 +557,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
 
     // Interior: creases, ties, then a hex grid clear of all of them.
     const pressedLines = creases[panel.label] ?? [];
-    const turned = (folds[panel.label] ?? []).map(line => line.map(flat));
+    const turned = fittedFolds[panel.label] ?? [];
     const lines = [...pressedLines.map(line => line.map(flat)), ...turned].map(line => clipInside(line, pts, foldSpacing));
     // The two halves of a collar roll must meet at a stitch. Clipping
     // alone leaves an uncreased strip bridging the stand and fall at CB.
@@ -829,7 +836,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     });
   }
 
-  return {
+  const mesh: DrapeMesh = {
     ...(plan.shawlFacing && { shawlFacing: true }),
     ...(plan.collarOverShoulders && { collarOverShoulders: true }),
     ...(plan.backPleat && { backPleat: plan.backPleat }),
@@ -860,9 +867,10 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     ...(plan.openFrontX !== undefined && { openFrontX: plan.openFrontX * scale }),
     foldSides: Int8Array.from(foldSides),
     pleats: flatPleats,
-    folds: Object.fromEntries(Object.entries(folds).map(([label, ls]) => [label, ls.map((l) => l.map(flat))])),
+    folds: fittedFolds,
     missing,
   };
+  return plan.buttonFly ? buttonFly(mesh) : mesh;
 }
 
 function dist(a: Point, b: Point): number {
@@ -1012,6 +1020,41 @@ export function cropMesh(mesh: DrapeMesh, y: number, panels?: readonly string[])
     foldEdges: mesh.foldEdges.filter(([a, b]) => used[a] && used[b]).map(([a, b]) => [index[a]!, index[b]!] as const),
     foldSides: mesh.foldSides.filter((_, i) => mesh.foldEdges[i]!.every((v) => used[v])),
   };
+}
+
+// Walk the crease onto the net stand. The cut gorge and the sewn edge
+// differ by the allowances and any dart taken out of the front.
+function fittedPeakRoll(plan: SewingPlan, panels: readonly Point[][], folds: DrapeMesh['folds']) {
+  const seams = plan.seams.filter(s => s.join === 'collar' && s.evenStitches && s.a === 'collar' && isCoatFront(s.b) && !s.b.endsWith(' mirrored'));
+  const label = seams[0]?.b;
+  const crease = label && folds[label]?.[0], roll = folds.collar?.[0];
+  if (!label || !crease || !roll || roll.length < 3 || !folds['collar mirrored']) return folds;
+  const front = panels[plan.panels.findIndex(p => p.label === label)]!;
+  const stand = panels[plan.panels.findIndex(p => p.label === 'collar')]!;
+  const origin = crease[0]!, tip = crease.at(-1)!;
+  const axis = normalize(sub(tip, origin));
+  const offset = (v: number) => dot(sub(front[v]!, origin), { x: -axis.y, y: axis.x });
+  const [shoulder, neck] = seams[0]!.pairs[0]!;
+  for (const { pairs } of seams) for (let i = 1; i < pairs.length; i++) {
+    const [a, u] = pairs[i - 1]!, [b, v] = pairs[i]!;
+    const l = offset(u), r = offset(v);
+    if (l * r > 0 || l === r) continue;
+    const end = add(stand[a]!, scale(sub(stand[b]!, stand[a]!), l / (l - r)));
+    const back = roll[0]!;
+    const span = dist(back, end);
+    const inward = scale({ x: end.y - back.y, y: back.x - end.x }, 1 / span);
+    // Match the front's stand height at the shoulder without disturbing
+    // the height or direction at centre back.
+    const height = Math.min(...roll.map(p => dist(p, stand[shoulder]!)));
+    const change = height - Math.abs(offset(neck));
+    const line = roll.slice(0, -1).map(p => {
+      const t = dist(back, p) / span;
+      return add(p, scale(inward, change * Math.sin(Math.PI * t) ** 2));
+    });
+    line.push(end);
+    return { ...folds, collar: [line], 'collar mirrored': [line.map(p => ({ x: -p.x, y: p.y }))] };
+  }
+  return folds;
 }
 
 /**

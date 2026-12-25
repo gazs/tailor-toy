@@ -1,3 +1,4 @@
+import type { Form } from './body';
 import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
 import type { DrapeMesh } from './mesh';
 import type { Facing } from './facing';
@@ -477,4 +478,87 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
   const positions = pose.slice();
   for (const v of free) positions.set(mul(best.x[v]!, .001), 3 * v);
   return { positions, cut: best.cut, width: best.width, original, gaps: best.gaps };
+}
+
+// Block the stand and fall together before the final edge press. A collapsed
+// roll in the settled cloth would otherwise become a fixed, twisted boundary.
+// Work in mm, leaving the sewn neckline, gorge, grips and coat untouched.
+export function blockPeakCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern,
+  pose: Float32Array, form: Form) {
+  const { sides, flat, centre, vertices, locked } = pattern;
+  if (centre.join !== 'centreBackSeam' || sides.length !== 2) return pose;
+  const x = Array.from(mesh.panelOf, (_, v): V => [pose[3 * v]! * 1000, pose[3 * v + 1]! * 1000, pose[3 * v + 2]! * 1000]);
+  const heights = vertices.map(v => x[v]![1]);
+  const coat = coatSurface(mesh, x, Math.max(...heights), Math.min(...heights));
+  const free = new Set(vertices.filter(v => !locked.has(v)));
+  for (const [a, b] of centre.pairs) {
+    if (locked.has(a) || locked.has(b)) { free.delete(a); free.delete(b); }
+  }
+  function clear(p: V, gap: number, minimum = 0) {
+    const { normal, distance } = form.closest({ x: p[0] / mm, y: p[1] / mm, z: p[2] / mm });
+    return add(p, mul([normal.x, normal.y, normal.z], Math.max(minimum, gap - distance * mm)));
+  }
+
+  // Project each roll mark onto the neckline in the flat pattern. Carry
+  // that fraction along the sewn segment, then raise the measured stand.
+  for (const { panel, roll } of sides) {
+    const seams = mesh.seams.filter(s => s.a === mesh.panels[panel]);
+    const neck = seams.filter(s => s.join === 'collar').flatMap(s => s.pairs.slice(1).map(
+      ([b], i) => [s.pairs[i]![0], b] as const));
+    if (!neck.length || !seams.some(s => s.join === 'gorge')) return pose;
+    for (const v of roll) {
+      if (!free.has(v)) continue;
+      let height = Infinity, base = x[v]!;
+      for (const [a, b] of neck) {
+        const t = segment(flat[v]!, flat[a]!, flat[b]!);
+        const h = length(sub(flat[v]!, mix(flat[a]!, flat[b]!, t))) * mm;
+        if (h < height) { height = h; base = mix(x[a]!, x[b]!, t); }
+      }
+      x[v] = clear(add(base, [0, height, 0]), 1, -height / 2);
+    }
+  }
+
+  // Fair both curves across centre back. Preserve the sharp turn at the
+  // mouth. Probe the coat from outside so the edge sits on the shoulder.
+  const passes = 10;
+  for (let k = 0; k < passes; k++) {
+    const old = x.slice();
+    for (const [index, side] of sides.entries()) for (const key of ['roll', 'hem'] as const) {
+      const row = side[key];
+      for (let i = 0; i + 1 < row.length; i++) {
+        const v = row[i]!;
+        if (!free.has(v)) continue;
+        const a = i ? row[i - 1]! : sides[1 - index]![key][1]!, b = row[i + 1]!;
+        const left = sub(flat[v]!, flat[a]!), right = sub(flat[b]!, flat[v]!);
+        if (i && key === 'hem' && dot(unit(left), unit(right)) < .93) continue;
+        const t = i ? length(left) / Math.max(1e-9, length(left) + length(right)) : .5;
+        const p = mix(old[v]!, mix(old[a]!, old[b]!, t), .35);
+        if (key === 'roll') x[v] = clear(p, 1);
+        else if (k < passes - 1) x[v] = mix(p, old[v]!, .55);
+        else {
+          const probe = clear(p, 0, 3);
+          const { point } = coat(probe);
+          x[v] = point ? add(point, mul(unit(sub(probe, point)), 1.3)) : p;
+        }
+      }
+    }
+  }
+  for (const [a, b] of centre.pairs) {
+    if (free.has(a) && free.has(b)) x[a] = x[b] = mix(x[a]!, x[b]!, .5);
+  }
+
+  // Relax each side of the fold independently. Leave clearance for the
+  // stand under the fall and a slight outward crown between its edges.
+  const boundary = new Set(sides.flatMap(s => [...s.hem, ...s.roll]));
+  const interior = pressStencils(mesh, pattern, free).filter(({ v }) => !boundary.has(v));
+  for (let k = 0; k < 35; k++) {
+    for (const { v, weights } of interior) {
+      let p: V = [0, 0, 0];
+      for (const { a, w } of weights) p = add(p, mul(x[a]!, w));
+      x[v] = layer[v]! > 0 ? clear(p, 6, .55) : clear(p, 1);
+    }
+  }
+  const result = pose.slice();
+  for (const v of free) result.set(mul(x[v]!, .001), 3 * v);
+  return result;
 }

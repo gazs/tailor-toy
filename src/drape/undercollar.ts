@@ -75,9 +75,13 @@ export function undercollarRoll(mesh: DrapeMesh, radius: number, yielding = fals
     // back turn there so the felt cannot kick out at the gorge. The
     // transition length and exponent are fitted estimates, in radians
     // of neck arc and dimensionless power respectively.
-    // The mesh stops the crease short of the seam. The last hinge
-    // carries the turn up to the midpoint of that unsampled interval.
-    const reach = arc.at(-1)! + Math.min(toSeam, length(tip, row.at(-2)!)) / 2;
+    // A sewn revers fixes the end of the roll on the gorge. Use the
+    // full line there, since clipping away the boundary triangles can
+    // otherwise change the press with mesh spacing.
+    const line = mesh.folds[label]?.[0];
+    const reach = line && mesh.seams.some(s => s.join === 'gorge' && s.a === label)
+      ? line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - line[i]!.x, p.y - line[i]!.y), 0)
+      : arc.at(-1)! + Math.min(toSeam, length(tip, row.at(-2)!)) / 2;
     const release = closed ? 0 : yielding ? Math.min(1, (radius * 2.15 / reach) ** 9) : 1;
     // Estimated roll set. The canvas yields towards the lapel, unlike
     // the hard crease used for a pleat. Both hands use the same arc law.

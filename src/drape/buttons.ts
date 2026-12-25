@@ -1,3 +1,4 @@
+import { CATCH } from './buttonFly';
 import { shoulderStrap } from './greatcoatBackDetails';
 import { greatcoatBelt, isRafGreatcoat } from '../draft/cpg/uniforms/backPleat';
 import { unmirrored } from '../draft/sewingPlan';
@@ -45,8 +46,9 @@ const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] -
  * fastenings. A saved bit per pair overrides these defaults (1 = closed),
  * with a single bit applying to the entire front. */
 export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | string = false, includeSleeves = true) {
-  const fastening = m.seams.find((s) => s.join === 'fastening' && s.a !== 'collar');
-  if (g.family !== 'torso' || (!fastening && !g.buttonMarks?.length)) return;
+  const fly = m.seams.find(s => s.join === 'fastening' && s.b === CATCH);
+  const fastening = fly ?? m.seams.find((s) => s.join === 'fastening' && s.a !== 'collar');
+  if ((!fly && g.family !== 'torso') || (!fastening && !g.buttonMarks?.length)) return;
   const piece = fastening?.a ?? 'forepart';
   const front = m.panels.indexOf(piece), mirror = m.panels.indexOf(fastening?.b ?? piece + ' mirrored');
   const scale = g.plan.units === 'cm' ? 1 / CM_PER_IN : 1;
@@ -54,7 +56,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   // Keep the authored tie order for saved states. A normally loose lower
   // button has a mark but no mesh tie, so use the closest cloth vertices
   // for its optional constraint and retain the exact marks for rendering.
-  const pairs = m.seams.filter(s => s.join === 'fastening').flatMap(s => s.pairs);
+  const pairs = fly ? [...fly.pairs] : m.seams.filter(s => s.join === 'fastening').flatMap(s => s.pairs);
   const original = pairs.length;
   const nearest = (panel: number, x: number, y: number) => {
     let best = -1, distance = 0.75;
@@ -70,6 +72,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     ({ x: x * scale, y: y * scale, mirrored, buttonhole }))
     ?? (fastening?.pairs ?? []).map(([v]) => ({ x: rest[2*v]!, y: rest[2*v+1]!, mirrored: false, buttonhole: true }));
   const working = marks.map(({ x, y, mirrored, buttonhole }) => {
+    if (fly) return fly.pairs.findIndex(([v]) => rest[2*v] === x && rest[2*v+1] === y);
     if (!fastening || (mirrored && !buttonhole)) return -1;
     // The reverse tie on a double-breasted front is internal.
     let id = pairs.findIndex(([a,b]) => m.panelOf[a] === front &&
@@ -103,7 +106,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
   const buttons = marks.map(({ x, y, mirrored }, index) => {
     const id = working[index]!;
     if (id < 0) return [mirrored ? mirror : front, mirrored ? -x : x, y] as const;
-    if (closed[id]) return [front, x, y] as const;
+    if (!fly && closed[id]) return [front, x, y] as const;
     if (id >= original) return [mirror, -x, y] as const;
     const b = pairs[id]![1];
     return [mirror, rest[2*b]!, rest[2*b+1]!] as const;
@@ -168,7 +171,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     }
     return [];
   });
-  const radius = g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN
+  const radius = fly ? .25 : g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN
     : g.key.includes('waistcoat') ? 0.27 : (g.frontButtonDiameter ?? BUTTON_DIAMETER) / 2;
   const slitLength = g.frontButtonDiameter ? g.frontButtonDiameter + 0.125 : 0.82;
   // The solver leaves only a cloth thickness between fronts. Give the
@@ -202,7 +205,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
       if (linked >= 0 && id === linked) next[jigger] = next[id]!;
       return next.map(Number).join('');
     },
-    ties: pairs.filter((_, i) => closed[i]),
+    ties: [...pairs.filter((_, i) => closed[i]), ...(fly ? m.seams
+      .filter(s => s.join === 'fastening' && s !== fly).flatMap(s => s.pairs) : [])],
     buttonAt(vertex: number) {
       for (let i = starts.length - 1; i >= 0; i--) {
         if (starts[i]!.vertex <= vertex) return starts[i]!.pair;

@@ -1,3 +1,4 @@
+import { hisJacketMeasures } from '../../src/drape/body';
 import { draftFcSleeve } from '../../src/draft/firstCourse/sleeve';
 import { draftFcJacketPieces } from '../../src/draft/firstCourse/loungeJacketPieces';
 import { FC_JACKET_EXAMPLE_MEASURES } from '../../src/draft/jacketMeasures';
@@ -78,6 +79,22 @@ it('walks the LAB undersleeve from the back pitch across the sidebody to the fro
     for (let i = 1; i < runs.length; i++) {
       expect(runs[i]!.pairs[0]![1]).toBe(runs[i - 1]!.pairs.at(-1)![1]);
     }
+  }
+});
+
+it('sews both 1938 side seams through the balance marks below the breast', () => {
+  const { plan } = drapeGarment('tc-db-reefer-jacket');
+  const sides = plan.seams.filter(s => s.join === 'sideSeam');
+  expect(sides).toHaveLength(2);
+  const height = hisJacketMeasures().chest / 4 + 3.2;
+  for (const s of sides) {
+    expect(s.marks).toHaveLength(1);
+    const [i, j] = s.pairs[s.marks![0]!]!;
+    const back = plan.panels.find(panel => panel.label === s.a)!;
+    const fore = plan.panels.find(panel => panel.label === s.b)!;
+    // Each mark lands on the nearest quarter-inch sample of its sewing line.
+    expect(Math.abs(back.points[i]!.y - height)).toBeLessThan(0.13);
+    expect(Math.abs(fore.points[j]!.y - height)).toBeLessThan(0.13);
   }
 });
 

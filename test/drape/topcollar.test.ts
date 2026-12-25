@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { ENTRIES } from '../../src/draft/coatCatalog';
 import { loungeNeckline } from '../../src/drape/loungeSewing';
 import { dist } from '../../src/geom/vec';
 import { CM_PER_IN } from '../../src/units';
@@ -358,9 +357,31 @@ it.each([
   ['mtoc-dinner-jacket', 0.9], ['mtoc-dinner-jacket', 0], ['mtoc-dinner-jacket', 2.5],
 ] as const)('keeps a narrow opening beside the %s peak at a %sin drop', (key, peakDrop) => {
   const { opening } = peakOpening(key, peakDrop);
-  const target = key.includes('dinner') ? 2 : 8.5;
+  const target = 4;
   expect(opening).toBeGreaterThan(0);
   expect(Math.abs(opening - target)).toBeLessThan(2.5);
+});
+
+it.each([
+  'mtoc-evening-dress-coat', 'mtoc-morning-coat', 'mtoc-dinner-jacket',
+  'mtoc-db-dinner-jacket', 'mtoc-reefer-jacket', 'mtoc-db-overcoat',
+])('turns the same stitches on the %s collar and lapel', key => {
+  const g = drapeGarment(key);
+  const m = buildMesh(g.plan, g.creases, undefined, g.folds, g.pleatFolds, g.fine);
+  const folds = foldSides(m);
+  for (const suffix of ['', ' mirrored']) {
+    const label = 'forepart' + suffix;
+    const seams = m.seams.filter(s => s.join === 'collar' && s.b === label);
+    const fold = (name: string) => folds.find(f => m.panels[m.panelOf[f.on[0]!]!] === name)!;
+    const front = fold(label), collar = fold('collar' + suffix);
+    const [a, b] = seams[0]!.pairs[0]!;
+    // The curved roll is sampled as a polyline. Compare shoulder
+    // heights within 1/64 inch, then check every stitch individually.
+    expect(Math.abs(Math.abs(collar.across(a)) - Math.abs(front.across(b)))).toBeLessThan(1 / 64);
+    for (const seam of seams) for (const [v, w] of seam.pairs) {
+      expect(collar.side.includes(v)).toBe(front.side.includes(w));
+    }
+  }
 });
 
 it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat'])('%s uses a close formal collar beyond D', key => {
@@ -386,11 +407,16 @@ it.each([
   // The fall sweeps back at an acute angle to the rising seam.
   const fall = points[stop + 2]!, base = points[start]!;
   expect((base.x - tip.x) * (fall.x - tip.x) + (base.y - tip.y) * (fall.y - tip.y)).toBeGreaterThan(0);
-  const entry = ENTRIES.find(e => e.key === key)!;
-  const { lapel, points: draft } = entry.build(entry.example);
-  const corner = key === 'mtoc-morning-coat' ? draft.D! : lapel!.notch;
-  const length = dist(corner, lapel!.point) * 2 / 3;
-  expect(Math.abs(dist(base, tip) - length)).toBeLessThan(0.1);
+  const front = plan.panels.find(p => p.label === seam.b)!.points;
+  // Compare the actual panel edges. The cut lengths alone miss the
+  // quarter inch of gorge allowance that extends the seam at D.
+  const mouth = seam.pairs[0]![1];
+  const corner = seam.pairs.at(-1)![1];
+  expect(dist(front[corner]!, front[mouth]!)).toBeCloseTo(dist(base, points[stop]!), 5);
+  let peak = mouth;
+  while (peak > 0 && dist(front[mouth]!, front[peak - 1]!) > dist(front[mouth]!, front[peak]!)) peak--;
+  expect(dist(front[corner]!, front[peak]!)).toBeCloseTo(dist(front[corner]!, front[mouth]!) + dist(front[mouth]!, front[peak]!), 5);
+  expect(dist(front[mouth]!, front[peak]!)).toBeCloseTo(Math.hypot(7 / 8, 1.25), 4);
 });
 
 it.each([

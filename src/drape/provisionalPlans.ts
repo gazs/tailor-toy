@@ -108,7 +108,7 @@ function legs(t: Entry, pressedTurnUp: SewingHelpers['pressedTurnUp']) {
   const { rings, points: p, seams: s } = t.build(t.example),
     j = t.joins;
   const corpulent = t.key.endsWith('-corpulent-trousers');
-  const pressed = corpulent || t.key === 'mtoc-west-end-trousers' ? pressedTurnUp(rings) : undefined;
+  const pressed = corpulent ? pressedTurnUp(rings) : undefined;
   const plan = trouserSewingPlan(pressed?.rings ?? rings, {
     inseam: j.inseamEdges(p, s),
     sideSeam: j.sideSeamEdges(p, s),
@@ -157,7 +157,7 @@ export function provisionalEntries(
   }
   for (const key of [
     'cpg-corpulent-trousers', 'cpg18-corpulent-trousers', 'cpg19-corpulent-trousers',
-    'mtoc-west-end-trousers', 'vincent-fly-front-trousers',
+    'vincent-fly-front-trousers',
   ]) {
     const t = trousers.find(entry => entry.key === key)!;
     addEntry(key, 'trousers', () => legs(t, pressedTurnUp));
@@ -541,7 +541,7 @@ export function provisionalEntries(
         const sew: Parameters<typeof stepCollarPlan>[3] = (collar) => garmentSewingPlan({ ...rings, ...collar.rings }, {
           ...joins, seams: [...seams, ...collar.seams], mirrors: [...joins.mirrors, collar.mirror],
         }, unitName);
-        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart, c?.lapel === 'peaked' ? 'close' : undefined);
+        const { plan, collar } = stepCollarPlan(e, lapel, undefined, sew, true, dart, c?.lapel === 'peaked' ? 'sewn' : undefined);
         const joined = sewnUnder ? joinDartToScye(plan, sewnUnder.tipUp) : plan;
         // Leave the tails free below the fashion waist. Diagram 27
         // gives no underlap width, so use the other MTOC coats' inlay.

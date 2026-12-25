@@ -167,7 +167,12 @@ it.each(['cpg-hunt-tail-coat', 'cpg-hunt-frock-coat', 'cpg-mess-jacket', 'cpg-na
     expect(gorge).toHaveLength(key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket' ? 3 : 2);
     if (key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket') {
       expect(gorge[0]!.pairs.at(-1)).toEqual(gorge[1]!.pairs[0]);
-      expect(gorge[0]!.lengthA).toBeGreaterThan(1.5);
+      const ps = plan.panels.find(p => p.label === b)!.points;
+      const mark = gorge[0]!.pairs[0]![1];
+      let mouth = 0;
+      for (let i = mark; i + 1 < ps.length && ps[i + 1]!.y < ps[i]!.y; i++)
+        mouth += Math.hypot(ps[i]!.x - ps[i + 1]!.x, ps[i]!.y - ps[i + 1]!.y);
+      expect(mouth).toBeCloseTo(Math.hypot(7 / 8, 1.25), 1);
     }
     for (const s of gorge) expect(s.lengthA).toBeCloseTo(s.lengthB, 4);
     const before = gorge.at(-2)!.pairs.at(-1)!, after = gorge.at(-1)!.pairs[0]!;

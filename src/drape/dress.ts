@@ -28,6 +28,7 @@ import { KNEE_FRACTION, type Form } from './body';
 import { PLEAT_ANGLE, smooth } from './newton';
 import { CM_PER_IN } from '../units';
 import { isCoatFront } from './coatSleeves';
+import { CATCH } from './buttonFly';
 import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
 
 export const IN = CM_PER_IN / 100;
@@ -231,7 +232,10 @@ function dressTrousers(mesh: DrapeMesh, form: Form, waist: number | undefined): 
   };
 
   // Across, in the right-hand panel's own terms: a mirrored panel's rest is the right's flipped.
-  const u = (v: number): number => (mesh.panels[mesh.panelOf[v]!]!.endsWith('mirrored') ? -1 : 1) * mesh.rest[2 * v]!;
+  const u = (v: number): number => {
+    const label = mesh.panels[mesh.panelOf[v]!]!;
+    return (label === CATCH || label.endsWith('mirrored') ? -1 : 1) * mesh.rest[2 * v]!;
+  };
   const w = (v: number): number => mesh.rest[2 * v + 1]!;
   const seam = (join: string, label: string): number[] => {
     const s = mesh.seams.find((q) => q.join === join && (q.a === label || q.b === label));
@@ -241,7 +245,8 @@ function dressTrousers(mesh: DrapeMesh, form: Form, waist: number | undefined): 
   // A run of a panel's seam as u against height, to read the seam's u at any height.
   const byHeight = (vs: readonly number[]) => vs.map((v) => ({ x: w(v), at: [u(v), 0, 0] as const })).sort((p, q) => p.x - q.x);
   const centreSeam = (label: string): number[] =>
-    mesh.seams.filter((q) => q.a === label && q.b === `${label} mirrored`).flatMap((q) => q.pairs.map(([p]) => p));
+    [...(label === 'topside' ? mesh.flyOpening?.slice(0,-1).map(([v]) => v) ?? [] : []),
+      ...mesh.seams.filter((q) => q.a === label && q.b === `${label} mirrored`).flatMap((q) => q.pairs.map(([p]) => p))];
 
   // Hung by the side seam: its top at the form's waist, as the side length is measured from
   // the band's bottom at the side; or, where the draft says where its waist line is, by that.
@@ -329,9 +334,10 @@ function dressTrousers(mesh: DrapeMesh, form: Form, waist: number | undefined): 
 
   for (const [pi, label] of mesh.panels.entries()) {
     if (label.startsWith('waistband') || label.startsWith('garter')) continue;
-    const base = unmirrored(label);
+    const catchPanel = label === CATCH;
+    const base = catchPanel ? 'topside' : unmirrored(label);
     const front = base === 'topside';
-    const left = label.endsWith('mirrored');
+    const left = catchPanel || label.endsWith('mirrored');
     const own = front ? F : B;
     const ins = seam('inseam', base);
     const side = seam('sideSeam', base);
@@ -342,7 +348,7 @@ function dressTrousers(mesh: DrapeMesh, form: Form, waist: number | undefined): 
     const inside = byHeight(ins);
     // The two halves stand a layer apart only where they could touch: right back and left
     // front out, so neither centre seam's neighbours start on the other's.
-    const off = front === left ? LAYER : 0;
+    const off = front === left && !catchPanel ? LAYER : 0;
     for (let v = 0; v < n; v += 1) {
       if (mesh.panelOf[v] !== pi) continue;
       // The bottom is sewn back up inside the leg. Start the return
@@ -1384,32 +1390,26 @@ function sleeveDivider(mesh: DrapeMesh, start: Float64Array, nape: number, staye
 }
 
 /**
- * The wide starting cylinder clears the arms, but its front and back
- * are much too far out to serve as pin targets. Baste at the depth of
- * the torso at the same height, without fixing the cloth laterally.
- * The back bridges the hollow between the blades. Leave less room at
- * the chest, where the fronts are smoothed down as the lapels turn.
+ * The wide starting cylinder clears the arms, but its front is much too
+ * far out to serve as a pin target. Baste at the depth of the chest at
+ * the same height, without fixing the cloth laterally. The back is not
+ * pinned.
  * Allowances and extent of this temporary support are estimates in inches.
  */
 export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, stayed = false) {
   const depth = new Float32Array(mesh.panelOf.length).fill(NaN);
-  const chest = new Float32Array(depth.length).fill(NaN);
   const { waist, nape } = form.levels;
   for (let v = 0; v < depth.length; v++) {
     const panel = unmirrored(mesh.panels[mesh.panelOf[v]!]!);
-    const back = panel === 'back';
-    if (!back && !isCoatFront(panel)) continue;
+    if (!isCoatFront(panel)) continue;
     const x = start[3 * v]!, y = start[3 * v + 1]!, z = start[3 * v + 2]!;
     if (Math.abs(x) > 4.5 || y < waist.y - 3 || y > nape.y - 1) continue;
-    const ease = back ? 0.78 : 0.14;
-    const sign = back ? -1 : 1;
     // March from the clear wrap towards the body. Leave a pin alone
     // if its ray misses the form above the shoulder.
     for (let i = 0; i < 6; i += 0.04) {
-      const target = z - sign * i;
-      if (form.distance({ x, y, z: target }) >= ease) continue;
+      const target = z - i;
+      if (form.distance({ x, y, z: target }) >= 0.14) continue;
       depth[v] = target * IN;
-      if (!back) chest[v] = depth[v]!;
       break;
     }
   }
@@ -1494,7 +1494,7 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
   const ventTacks = mesh.seams.filter(s => s.join === 'ventTack').flatMap(s =>
     s.pairs.map(([, v]) => [v, s.a.endsWith(' mirrored') ? -1 : 1] as const));
   const divider = sleeveDivider(mesh, start, nape.y, stayed);
-  return { depth, chest, ventBasting, ventTacks, ...(divider && { divider }) };
+  return { depth, ventBasting, ventTacks, ...(divider && { divider }) };
 }
 
 /**

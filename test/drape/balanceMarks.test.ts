@@ -27,7 +27,7 @@ describe('balance marks', () => {
 });
 
 describe('pleats', () => {
-  for (const key of ['cpg-pleated-trousers', 'muller-one-pleat-trousers']) {
+  for (const key of ['cpg-pleated-trousers', 'mtoc-west-end-trousers', 'muller-one-pleat-trousers']) {
     test(`${key}: folded flat into the band, toward the side seam forward and the fly reverse`, () => {
       const sides = (['forward', 'reverse'] as const).map((lay) => {
         const { plan } = drapeGarment(key, undefined, lay);
@@ -46,7 +46,7 @@ describe('pleats', () => {
 });
 
 describe('pleat folds', () => {
-  for (const key of ['cpg-pleated-trousers', 'muller-one-pleat-trousers']) {
+  for (const key of ['cpg-pleated-trousers', 'mtoc-west-end-trousers', 'muller-one-pleat-trousers']) {
     for (const lay of ['forward', 'reverse'] as const) {
       test(`${key}, ${lay}: folds pressed once sewn, never turned, clear of the crease`, () => {
         const g = drapeGarment(key, undefined, lay);

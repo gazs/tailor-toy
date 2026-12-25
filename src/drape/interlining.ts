@@ -467,7 +467,7 @@ export function sleeveHeadRoll(mesh: DrapeMesh) {
 }
 
 export function canvasView(mesh: DrapeMesh, garment: DrapeGarment, roll?: ReturnType<typeof sleeveHeadRoll>, hems?: ReturnType<typeof hemBands>, neck?: ReturnType<typeof backNeckStay>, scye?: ReturnType<typeof backScyeStay>, settings?: CanvasSettings,
-  trousers?: Record<'fork' | 'fly' | 'pocket' | 'waist' | 'hem', ReturnType<typeof bandCoverage>>) {
+  trousers?: Record<'fork' | 'fly' | 'pocket' | 'bag' | 'waist' | 'hem', ReturnType<typeof bandCoverage>>) {
   const cuts = panelCanvas(garment, mesh);
   const scale = garment.plan.units === 'cm' ? CM_PER_IN : 1;
   const source: { ids: number[]; weights: number[] }[] = [],
@@ -513,7 +513,7 @@ export function canvasView(mesh: DrapeMesh, garment: DrapeGarment, roll?: Return
         weights: ids.map((_, j) => Number(i === j)),
       }));
       if (trousers) {
-        for (const k of ['waist', 'hem', 'fork', 'fly', 'pocket'] as const) {
+        for (const k of ['bag', 'waist', 'hem', 'fork', 'fly', 'pocket'] as const) {
           const band = trousers[k];
           if (band.coverage[t/3]! > 0) addPatch(ids, splitBySign(triangle, ids.map(v => band.margin[v]!))[0]!,
             k === 'waist' ? 0 : k === 'hem' ? 3 : 7);

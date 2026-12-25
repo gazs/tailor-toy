@@ -27,7 +27,7 @@ const REEFER_LABELLED: readonly ReeferPointId[] = [
   'NW', 'NP', 'SL', 'SU', 'SP', 'SN', 'UA', 'BU', 'BX', 'WB', 'WK', 'KB', 'HB', 'HK',
   'FZ', 'FU', 'FP', 'SB', 'FA', 'NV', 'NF', 'FS',
   'CF', 'GE', 'GN', 'LP', 'LB', 'FE', 'EW', 'BF', 'EH',
-  'FB', 'FW', 'FK', 'FH',
+  'BM', 'FB', 'FW', 'FK', 'FH',
   'D1T', 'D1A', 'D1B', 'D1P', 'D2T', 'D2A', 'D2B', 'D2P',
   'LD1', 'LD2', 'LDP',
   'PK1', 'PK2', 'CP1', 'CP2', 'CP3', 'CP4',
@@ -122,19 +122,11 @@ export function draftReeferAnnotations(points: ReeferPoints): Annotation[] {
     // The two pockets, and the one buttonhole. *Button One* — the bar the plate draws on
     // the front edge, and the only one on the page.
     markings: [...pockets(points), frontButtonhole(points)],
-    // Five notches. Two are the **underarm's**, one on each piece, and they are the pair a
-    // cutter matches the side seam by: `UA` on the back, where its armhole leaves the back
-    // side line for the level half inch out to `BU`, and `SB` on the forepart, where its
-    // side seam meets its own level quarter inch. Sewn `BU` to `SB`, those two marks land
-    // ½in and ¼in either side of the stitching and the underarm is balanced. Two more are
-    // the **balance marks the plate draws**: the wedge cut into the back's armhole at `SN`,
-    // which is the back pitch and is what the page's `¼ SC − ½ ⇗` arrow points at, and the
-    // cross on the forepart's armhole at `FP`, the front pitch it is matched to. The fifth
-    // is the lapel's notch, ticked back toward the gorge end.
+    // The paired side notches face into their respective pieces.
     notches: [
-      // Each cut INTO its own piece: the back's back and down toward the centre of the
-      // chest, the forepart's forward and down toward the front of scye.
-      ['UA', 'BC'],
+      ['BM', 'BC'],
+      ['FB', 'CF'],
+      ['BU', 'BC'],
       ['SB', 'FZ'],
       ['SN', 'BC'],
       ['FP', 'CF'],

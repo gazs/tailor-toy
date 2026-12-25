@@ -43,23 +43,6 @@ describe('torso dressing', () => {
     else if (join === 'split' || join === 'sewn') expect(Math.abs(angle)).toBeGreaterThan(1);
     else expect(Math.abs(angle)).toBeLessThan(0.1);
   });
-
-  it('smooths a lifted front during sewing and releases it after the chest guide fades', async () => {
-    const start = Float32Array.of(0, 0, 0.02, 0.01, 0, 0.02, 0, 0.01, 0.02);
-    const drape = createNewtonDrape({
-      start, distance, stitches: [], pins: [], creaseEdges: [],
-      rest: Float64Array.of(0, 0, 0.01, 0, 0, 0.01),
-      faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3),
-      support: { depth: new Float32Array(3), chest: new Float32Array(3) },
-    }, cloth, NEWTON_SCHEDULE);
-    drape.step();
-    expect(Math.abs((await drape.positions())[2]!)).toBeLessThan(0.001);
-    const { sew, release } = NEWTON_SCHEDULE;
-    while (drape.time < sew + 2 * release) drape.step();
-    drape.turn!(start);
-    drape.step();
-    expect((await drape.positions())[2]).toBeCloseTo(0.02, 6);
-  });
 });
 
 it.each([.5, .75])('presses both lengthwise seams of each sleeve without pressing the sleeve head flat at %s', pitch => {

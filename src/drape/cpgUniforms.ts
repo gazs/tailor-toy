@@ -1,7 +1,8 @@
+import { peakReach, FREE_TIP } from '../draft/peakMouth';
 import { wholeBack } from './wholeBack';
 import { tuned, type SeamFigure } from '../draft/figures';
 import { defaultStandHeight, fittedStandCollar } from '../draft/mtoc2/standCollar';
-import { peakCollarTip } from './peakCollar';
+import { peakCollarTip, openPeakTip } from './peakCollar';
 import { armyPleat, navalPleat, rafPleat, skirtInlay, pleatDepth } from '../draft/cpg/uniforms/backPleat';
 import { OVERCOAT_BUTTON_DIAMETER } from '../draft/cpg/overcoats/drawing';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
@@ -46,8 +47,8 @@ function ring(path: Path, by = 0) {
 // depth to the style, then walk the neckline before marking the shoulder.
 export function turnedCoatCollar(
   shoulder: number, span: number, width: number, gorgeLength = 0,
-  style: 'plain' | 'lounge' | 'peak' | 'blazer' | 'hacking' | 'semiHacking' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' | { peak: Point; notch: Point; gorgeFrom: Point } = 'plain',
-  rising?: { gorge: Path; point: Point; departure?: Point; stand?: number },
+  style: 'plain' | 'lounge' | 'peak' | 'blazer' | 'hacking' | 'semiHacking' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' | { peak: Point; notch: Point; gorgeFrom: Point; sewnLength: number } = 'plain',
+  rising?: { gorge: Path; point: Point; departure?: Point; stand?: number; sewnLength?: number },
 ) {
   const [depth] = blankPoint(0, 1);
   const [, run] = blankPoint(1, 1);
@@ -110,7 +111,8 @@ export function turnedCoatCollar(
     const top = Math.atan2(peak.y - base.y, peak.x - base.x);
     const seam = Math.atan2(base.y - gorgeFrom.y, base.x - gorgeFrom.x);
     const direction = angle + top - seam;
-    const tip = { x: notch.x + 2.125 * Math.cos(direction), y: notch.y + 2.125 * Math.sin(direction) };
+    const reach = style.sewnLength;
+    const tip = { x: notch.x + (reach + FREE_TIP) * Math.cos(direction), y: notch.y + (reach + FREE_TIP) * Math.sin(direction) };
     peakEnd = { start: notch, segments: [line(tip)] };
     const join = point(fall, 8);
     finish = [
@@ -135,7 +137,7 @@ export function turnedCoatCollar(
     finish = [{ kind: 'cubic', c1: { x: notch.x - 1.25, y: notch.y + 0.75 },
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(7)];
   } else if (rising) {
-    const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, width * 2 / 3, rising.departure);
+    const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength);
     // On the peaked jacket fronts the handles would cross near the
     // point. Fair the fall from the shoulder to keep the edge smooth.
     const blend = style === 'morning' || style === 'dinner' || style === 'peak' ? 8 : gorgeLength ? 2 : 4;
@@ -574,12 +576,13 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   const roll = foot && (peaked || coatFoot || notched ? collarRuns[0]!.segments.at(-1)!.to
     : h.crossing(frontNeck, foot, { x: frontNeck.start.x + 1, y: frontNeck.start.y }));
   // The mess revers curves into its point. Match the tangent at the
-  // gorge and use the full chord only to size the end.
+  // gorge and measure the mouth along the curved edge.
   const topEdge = free.segments[0];
   // Walk the sewn portion of 56–57 from the closed notch at 53.
   const rising = topEdge && peaked
     ? { gorge: frontNeck, point: hunt
         ? { x: topEdge.to.x + at('53').x - at('56').x, y: topEdge.to.y } : topEdge.to,
+        ...((hunt || mess || reefer) && { sewnLength: peakReach(edgeLength(slice(free, 0, 1))) }),
         ...(topEdge.kind === 'cubic' && { departure: topEdge.c1 }) } : undefined;
   const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, number === 46 ? 'hacking' : service ? 'blazer' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
   const collar = turned?.path ?? fittedStandCollar(span, shoulder, height);
@@ -593,20 +596,14 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   if ((hunt || mess || reefer) && turned?.peakEnd) {
     // Sew up the rising edge of the revers, leaving the outer
     // point free. Leave ⅛″ of collar beyond the last stitch.
-    const sewn = edgeLength(turned.peakEnd) - 0.125;
+    const sewn = edgeLength(turned.peakEnd) - FREE_TIP;
     const peakStart = hunt ? huntNotch + 1 : neckStart + frontNeck.segments.length;
     const peak = slice(front, peakStart, peakStart + 1);
     const split = (label: string, index: number, edge: Path) => {
       const rim = rings[label]!;
       const joined = h.head(edge, sewn);
       const freeEnd = h.tail(edge, sewn);
-      // Open the tip five degrees away from the lapel.
-      const angle = 5 * Math.PI / 180;
-      const freeTip = label === F ? freeEnd : h.mapPath(freeEnd, q => {
-        const a = freeEnd.start, dx = q.x - a.x, dy = q.y - a.y;
-        return { x: a.x + dx * Math.cos(angle) - dy * Math.sin(angle),
-          y: a.y + dx * Math.sin(angle) + dy * Math.cos(angle) };
-      });
+      const freeTip = label === F ? freeEnd : openPeakTip(freeEnd);
       rings[label] = { ...rim, stretches: [
         ...rim.stretches.slice(0, index), ...ring(joined).stretches,
         ...ring(freeTip).stretches, ...rim.stretches.slice(index + 1),

@@ -71,6 +71,8 @@ import { CPG19_PLEATED_EXAMPLE_MEASURES } from '../draft/cpg19/pleatedTrousers';
 import * as fcPleated from '../draft/firstCourse/pleatedTrouserPieces';
 import * as fcPleatedRules from '../draft/firstCourse/pleatedTrousers';
 import { FC_PLEATED_EXAMPLE_MEASURES } from '../draft/firstCourse/pleatedTrousers';
+import * as westEnd from '../draft/mtoc/westEndTrouserPieces';
+import { WAISTBAND_WIDTH as WEST_END_BAND, WEST_END_EXAMPLE_MEASURES as WEST_END_TROUSER_EXAMPLE } from '../draft/mtoc/westEndTrousers';
 import * as mtocPleated from '../draft/mtoc/pleatedTopTrouserPieces';
 import { BAND_FINISHED_WIDTH as MTOC_BAND_WIDTH, PLEATED_TOP_EXAMPLE_MEASURES } from '../draft/mtoc/pleatedTopTrousers';
 import { PLEATED_EXAMPLE_MEASURES } from '../draft/cpg/pleatedTrousers';
@@ -80,7 +82,7 @@ import { EXAMPLE_MEASURES } from '../draft/measures';
 import { add, normalize, scale, sub } from '../geom/vec';
 import { insidePolygon } from '../geom/triangulate';
 import type { Creases, PleatFolds } from './mesh';
-import { CLOTHES_AT_CHEST, CLOTHES_AT_WAIST, CLOTHES_UNDER_TROUSER_TAPES, FORM_FIGURES, hisEnglishTrouserMeasures, hisJacketTapes, hisJacketMeasures, HEM_HEIGHT, HIS_FIGURE, type FormSettings, hisMullerMeasures, hisMullerTapes, hisMullerJacketMeasures, hisMullerWaistcoatMeasures, hisMullerWaistcoatTapes, hisWaistcoatMeasures, hisWaistcoatTapes, SHOULDER_PAD, type Form, type Mark, type Tape } from './body';
+import { CLOTHES_AT_CHEST, CLOTHES_AT_WAIST, CLOTHES_UNDER_TROUSER_TAPES, FORM_FIGURES, hisEnglishTrouserMeasures, hisEnglishTrouserTapes, hisJacketTapes, hisJacketMeasures, HEM_HEIGHT, HIS_FIGURE, type FormSettings, hisMullerMeasures, hisMullerTapes, hisMullerJacketMeasures, hisMullerWaistcoatMeasures, hisMullerWaistcoatTapes, hisWaistcoatMeasures, hisWaistcoatTapes, SHOULDER_PAD, type Form, type Mark, type Tape } from './body';
 import * as noDart from '../draft/muller/noDartTrouserPieces';
 import { NO_DART_EXAMPLE_MEASURES } from '../draft/muller/noDartTrousers';
 import * as onePleat from '../draft/muller/onePleatTrouserPieces';
@@ -871,6 +873,36 @@ const mtocPleatedMeasures = (t: SeamTuning | undefined) => bookPleatedMeasures(t
 /** The rear pleat's marked length: the draft marks none, so CPG's 5in, a guess for the tailor. */
 const MTOC_REAR_PLEAT_DEPTH = 5;
 
+// Diagram 69 takes the full band off the rise at 7. The knee follows
+// the leg seams, so only the bottom width comes from the worked example.
+function westEndMeasures(t?: SeamTuning) {
+  return {
+    ...hisEnglishTrouserTapes(WEST_END_BAND / 2, tuned(HEM_HEIGHT, t) * CM_PER_IN, t),
+    bottom: WEST_END_TROUSER_EXAMPLE.bottom,
+  };
+}
+
+function westEndBanded(t: SeamTuning | undefined, lay: PleatLay) {
+  const m = westEndMeasures(t);
+  const cut = englishPleatedBanded({
+    draft: () => westEnd.draftWestEndTrouserPieces(m, t),
+    edges: westEnd,
+    hasTurnUps: true,
+    marks: p => [p['2'], p['1']],
+    band: { width: WEST_END_BAND, length: m.waist / 2 },
+    pleats: p => [
+      { fly: p.P1, side: p.P2, depth: 0, hem: p.A, under: PLEAT_UNDER_PRESSED },
+      { fly: p.R1, side: p.R2, depth: MTOC_REAR_PLEAT_DEPTH, under: PLEAT_UNDER_PRESSED },
+    ],
+    centre: p => p.A,
+    underBottom: p => [p.B13, p['11']],
+    fork: p => p['1'].y,
+    grain: p => [p.P1, p.A],
+    waist: p => p['7'].y + WEST_END_BAND / 2,
+  }, t, lay);
+  return { ...cut, plan: { ...cut.plan, buttonFly: true } };
+}
+
 function mtocPleatedBanded(t: SeamTuning | undefined, lay: PleatLay) {
   const m = mtocPleatedMeasures(t);
   const w = MTOC_BAND_WIDTH;
@@ -1252,7 +1284,7 @@ function mtocDinner(t: SeamTuning | undefined): ReturnType<typeof mtocCoat> {
   const pieces = draftDinnerPieces(m, t);
   const p = pieces.points as unknown as JacketPoints;
   const gorge = gorgeDart(pieces.points, pieces.edges.gorge!);
-  return mtocCoat(m, { ...pieces, followPeak: 'close' },
+  return mtocCoat(m, { ...pieces, followPeak: 'sewn' },
     { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [p['30']],
     { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
     4, undefined, 'A', t);
@@ -1340,7 +1372,7 @@ function mtocDbDinner(draft: typeof draftDbDinnerPieces | typeof draftShawlPiece
     const fastening = dbButtons(p)[1]!;
     const shawl = draft === draftShawlPieces;
     const gorge = gorgeDart(pieces.points, pieces.edges.gorge!, shawl ? SHAWL_DART_ALONG : undefined);
-    return mtocCoat(m, shawl ? pieces : { ...pieces, followPeak: 'close' },
+    return mtocCoat(m, shawl ? pieces : { ...pieces, followPeak: 'sewn' },
       { style: 'jets', hip: jettedRun(pocketMouth(p), JETS) }, [fastening],
       { gorge, under: underArmDart(p), front: frontDart(p, p['1'].y - FRONT_DART_TOP_BELOW_CHEST) },
       4, [{ x: 2 * p['22'].x - fastening.x, y: fastening.y }], shawl ? 'B' : 'A', t, dbButtons(p));
@@ -1460,7 +1492,11 @@ function stepCollarPlan(
   if (!fit) return { collar: initial, plan: first };
   // Fit the stand after taking out the shoulder allowances.
   const neck = loungeNeckline(first);
-  const collar = mtocCollar(edges, lapel, section, t, neck, dart, followPeak);
+  // At D the gorge allowance runs into the finished lapel edge. Walk
+  // the revers from the last actual neckline stitch, not the cut corner.
+  const front = followPeak && first.seams.filter(s => s.join === 'collar' && s.b === 'forepart').at(-1);
+  const base = front ? flipPoint(first.panels.find(p => p.label === front.b)!.points[front.pairs.at(-1)![1]]!) : undefined;
+  const collar = mtocCollar(edges, lapel, section, t, neck, dart, followPeak, base);
   return sewFittedCollar(collar, sew, section, followPeak);
 }
 
@@ -1473,8 +1509,19 @@ function sewFittedCollar<C extends FittingCollar>(collar: C, sew: (c: C) => Sewi
   const ring = collar.rings.collar;
   const stand = collar.seams.filter(s => s.join === 'collar').map(s => ({ by: 0, segments: applyToPath(FLIP, s.onto.run).segments }));
   const sewn = sew({ ...collar, rings: { collar: { ...ring, stretches: [...stand, ...ring.stretches.slice(1)] } } });
+  // The straight lapel top is sampled at roughly ¼″ intervals. Keep its
+  // outline and put the last stitch exactly on the template mark.
+  const mouth = collar.seams.find(s => s.join === 'gorge')?.moving.run.start;
+  const panels = !mouth ? sewn.panels : sewn.panels.map(panel => {
+    const seam = sewn.seams.find(s => s.join === 'gorge' && s.b === panel.label);
+    if (!seam) return panel;
+    const index = seam.pairs[0]![1];
+    const points = [...panel.points];
+    points[index] = { x: panel.label.endsWith(' mirrored') ? -mouth.x : mouth.x, y: -mouth.y };
+    return { ...panel, points };
+  });
   const plan = {
-    ...sewn, mirrorGrid: true,
+    ...sewn, panels, mirrorGrid: true,
     ...((followPeak || section === 'B') && { collarOverShoulders: true }),
     ...(section === 'B' && { shawlFacing: true }),
     ...(followPeak && { peakedLapel: true }),
@@ -1540,6 +1587,7 @@ interface CoatDraft<P extends Readonly<Record<string, Point>>> {
 
 /** The role map of one coat's body: every point and index in the draft's own lettering, named for what it is. */
 interface CoatBody<P extends Readonly<Record<string, Point>>> {
+  readonly sideBalance?: (p: P) => readonly [number, number];
   readonly underarmToScye?: boolean;
   readonly diagram58A?: boolean;
   readonly gorge?: (p: P) => GorgeDart;
@@ -1597,7 +1645,8 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
       {
         seams: [
           { join: 'shoulderSeam', onto: on('back', reverseRun(edge(n.backShoulder))), moving: on('forepart', reverseRun(edge(n.foreShoulder))) },
-          { join: 'sideSeam', construction: pressedOpen, onto: on('back', edge(n.backSide)), moving: on('forepart', edge(n.foreSide)) },
+          { join: 'sideSeam', construction: pressedOpen, onto: on('back', edge(n.backSide)), moving: on('forepart', edge(n.foreSide)),
+            ...(c.sideBalance && { marks: [c.sideBalance(p)] }) },
           ...(sleeve?.seams ?? []),
           ...collar.seams,
         ],
@@ -1848,11 +1897,6 @@ const tcReefer = coatBodyOf({
     stretches.splice(-2, 2,
       { ...top, segments: top.segments.slice(0, -1) },
       { ...gorge, segments: [top.segments.at(-1)!, ...gorge.segments] });
-    // FA–SB is exactly the side seam allowance. Offsetting that short
-    // step again makes the inset double back and closes the scye as a dart.
-    const scye = stretches[1]!;
-    stretches.splice(1, 1, { ...scye, segments: scye.segments.slice(0, -1) },
-      { by: 0, segments: scye.segments.slice(-1) });
     return {
       ...coat, rings: { ...rings, forepart: { start: fore.start, stretches } },
       edges: { ...edges, 'forepart side seam': reverseRun(edges['forepart side seam']!),
@@ -1865,10 +1909,11 @@ const tcReefer = coatBodyOf({
       },
     };
   },
-  hem: 4,
+  hem: 3,
+  sideBalance: p => [p.BM.y, p.FB.y],
   darts: p => {
     const dart = (tipUp: Point, a: Point, b: Point, tipDown: Point) =>
-      ({ tipUp, tipDown, belly: { x: (a.x + b.x) / 2, y: a.y }, width: dist(a, b) });
+      ({ tipUp, tipDown, legs: [a, b] as const, belly: { x: (a.x + b.x) / 2, y: a.y }, width: dist(a, b) });
     return [dart(p.D1T, p.D1A, p.D1B, p.D1P), dart(p.D2T, p.D2A, p.D2B, p.D2P)];
   },
   pockets: p => ({ style: 'jets', hip: [[p.PK1, p.PK2]], breast: [p.CP1, p.CP2, p.CP3, p.CP4] }),
@@ -1931,7 +1976,7 @@ function hisDinnerMeasures(t: SeamTuning | undefined): JacketMeasures {
 
 /** A Ch X coat as it comes off its pieces file: the lounge's pieces, or a variation's named alike. */
 interface MtocCoatPieces {
-  readonly followPeak?: 'sewn' | 'close';
+  readonly followPeak?: 'sewn';
   readonly fitStand?: boolean;
   readonly rings: Readonly<Record<string, AllowedRing>>;
   readonly points: Readonly<Record<string, Point>>;
@@ -2028,7 +2073,7 @@ function cutGorgeDart(ring: AllowedRing, gorge: Path, dart: GorgeDart, runs?: { 
  * reflection. Its fall turns on the roll line, 6 through N to 7 and on down the crease to
  * the stand, and the forepart's lapel on the crease up to the gorge.
  */
-function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section: CollarSection, t: SeamTuning | undefined, neck?: ReturnType<typeof loungeNeckline>, dart?: GorgeDart, followPeak?: MtocCoatPieces['followPeak']) {
+function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section: CollarSection, t: SeamTuning | undefined, neck?: ReturnType<typeof loungeNeckline>, dart?: GorgeDart, followPeak?: MtocCoatPieces['followPeak'], sewnPeakBase?: Point) {
   const backNeck = named(edges, 'back neck', 'mtocCollar');
   // The lapel's edges end with its top edge (where it has one) and the gorge; the gorge from 24.
   const last = lapel.edges[lapel.edges.length - 1]!;
@@ -2048,10 +2093,12 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
     neck: gorge.start, lapel, gorge: run, backNeck: len(backNeck),
     ...(followPeak ? { followPeak } : bridge.length && { followPeak: 'flat' as const }),
     ...(neck && { sewnNeckline: neck.back + neck.front }),
+    ...(sewnPeakBase && { sewnPeakBase }),
   }, section, t);
   const forepart = section === 'A' ? gorgeTo(run, lapel.notch) : gorge;
   const stand = collar.edges['collar stand'];
   const revers = collar.edges.revers;
+  const base = sewnPeakBase ?? lapel.notch;
   // Close the wedge before walking the collar. Both mouths meet one
   // stand stitch and no stitch on a dart leg belongs to the collar.
   const runs = dart ? [head(forepart, lengthTo(forepart, dart.mouthA)),
@@ -2070,7 +2117,7 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
       ...runs.map((r, i) => ({ join: 'collar' as const, onto: on('collar', spans[i]!), moving: on('forepart', r) })),
       ...(revers ? [{
         join: 'gorge' as const, onto: on('collar', reverseRun(revers)),
-        moving: on('forepart', reverseRun(head({ start: lapel.notch, segments: lineRun([lapel.notch, lapel.point]) }, len(revers)))),
+        moving: on('forepart', reverseRun(head({ start: base, segments: lineRun([base, lapel.point]) }, len(revers)))),
       }] : []),
     ],
     mirror: { join: 'centreBackSeam' as const, ...(neck && { construction: pressedOpen }), edge: { piece: 'collar', run: collar.edges['collar centre back'] } },
@@ -2540,8 +2587,10 @@ function mullerTrouserEntry(hem: number, pleats: 0 | 1 | 2 | 'dart'): DrapeEntry
 }
 
 /** A CPG trouser cut to his own measures, over the clothes: what it was drafted to. */
-function englishTrousersDrafted(m: { waist: number; seat: number; sideseam: number; leg: number; knee: number; bottom: number }): string {
-  return `cut to the figure's measures, taken over clothes: waist ${formatInches(m.waist)}, seat ${formatInches(m.seat)}, side seam ${formatInches(m.sideseam)}, leg ${formatInches(m.leg)}; knee ${formatInches(m.knee)} and bottom ${formatInches(m.bottom)} as the book gives them`;
+function englishTrousersDrafted(m: { waist: number; seat: number; sideseam: number; leg: number; knee?: number; bottom: number }): string {
+  const style = m.knee === undefined ? `bottom ${formatInches(m.bottom)} as drafted, knee follows the leg seams`
+    : `knee ${formatInches(m.knee)} and bottom ${formatInches(m.bottom)} as the book gives them`;
+  return `cut to the figure's measures, taken over clothes: waist ${formatInches(m.waist)}, seat ${formatInches(m.seat)}, side seam ${formatInches(m.sideseam)}, leg ${formatInches(m.leg)}; ${style}`;
 }
 
 /** A Müller jacket: drafted to his own measures, so the form is the man unstretched, padded at the shoulder as Müller's block is cut for. */
@@ -2627,6 +2676,14 @@ const STANDARD: Readonly<Record<string, DrapeEntry>> = {
     pleated: true,
     build: fcPleatedBanded,
     drafted: (t) => englishTrousersDrafted(fcPleatedMeasures(t)),
+  },
+  'mtoc-west-end-trousers': {
+    family: 'trousers',
+    form: () => 'plain',
+    figures: [CPG_BACK_CREASE, CLOTHES_UNDER_TROUSER_TAPES],
+    pleated: true,
+    build: westEndBanded,
+    drafted: t => englishTrousersDrafted(westEndMeasures(t)),
   },
   'mtoc-pleated-top-trousers': {
     family: 'trousers',

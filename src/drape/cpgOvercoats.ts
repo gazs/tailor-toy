@@ -1,3 +1,5 @@
+import { openPeakTip } from './peakCollar';
+import { peakReach } from '../draft/peakMouth';
 import { draftLandmarks } from './customFigure';
 import { turnedCoatCollar } from './cpgUniforms';
 import { body, example, type Body } from '../draft/cpg/overcoats/body';
@@ -216,12 +218,12 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
         pair('gorge', 'collar', reverse(turned.gorge), 'forepart', reverse(gorge));
         return h.pressed('collar', turned.roll);
       }
-      const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand), 3.25, edgeLength(gorge), {
-        peak: cut.lapel!, notch: vertex(forepart, frontNeck - 3), gorgeFrom: vertex(forepart, frontNeck - 2),
-      });
-      // Continue past 50 along the rising lapel, leaving the peak free.
+      // Walk the curved Chesterfield peak to the same mouth mark.
       const peak = edge(forepart, frontNeck - 3, frontNeck - 4);
-      const sewnLength = 1.875;
+      const sewnLength = peakReach(edgeLength(peak));
+      const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand), 3.25, edgeLength(gorge), {
+        peak: cut.lapel!, notch: vertex(forepart, frontNeck - 3), gorgeFrom: vertex(forepart, frontNeck - 2), sewnLength,
+      });
       const lapelEnd = h.head(peak, sewnLength);
       const collarEnd = h.head(turned.peakEnd!, sewnLength);
       const rim = paths.forepart;
@@ -232,7 +234,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       const corner = turned.path.segments.findIndex(s => s.to === turned.peakEnd!.start) + 1;
       paths.collar = { start: turned.path.start, segments: [
         ...turned.path.segments.slice(0, corner), ...collarEnd.segments,
-        ...h.tail(turned.peakEnd!, sewnLength).segments, ...turned.path.segments.slice(corner + 1),
+        ...openPeakTip(h.tail(turned.peakEnd!, sewnLength)).segments, ...turned.path.segments.slice(corner + 1),
       ] };
       pair('collar', 'collar', turned.back, 'back', neck[0]!.run);
       pair('collar', 'collar', turned.front, 'forepart', stand);
