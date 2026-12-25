@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seamBending } from '../../src/drape/seamBending';
 import { drapeGarment } from '../../src/drape/garments';
 import { buildMesh, fittingStage } from '../../src/drape/mesh';
-import { createNewtonDrape, dihedral, NEWTON_SCHEDULE } from '../../src/drape/newton';
+import { createNewtonDrape, dihedral, NEWTON_SCHEDULE, TORSO_SCHEDULE } from '../../src/drape/newton';
 
 const cloth = { density: 0.3, mu: 30, lm: 6000, bend: 2e-6, creaseStiffness: 1, stitch: 20000 };
 const distance = () => 1;
@@ -135,3 +135,17 @@ it('trues the lounge neckline across both shoulder joins without moving the nape
     expect(Math.abs(turn - Math.PI)).toBeLessThan(Math.PI / 7);
   }
 }, 15000);
+
+it('sews round a slimmer figure and grows it to size', () => {
+  // A patch of cloth 1cm inside a wall, which stands 5cm further back until it grows.
+  const depth = new Float32Array(3).fill(NaN);
+  const drape = createNewtonDrape({
+    rest: Float64Array.of(0, 0, .02, 0, 0, .02), start: Float32Array.of(0, 0, -.01, .02, 0, -.01, 0, .02, -.01),
+    faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3), stitches: [], pins: [], creaseEdges: [],
+    support: { depth, slim: .05 }, distance: (_x, _y, z) => z,
+  }, cloth, TORSO_SCHEDULE);
+  while (drape.time < .4) drape.step();
+  expect(drape.snapshot()[2]).toBeCloseTo(-.01, 4);
+  while (drape.time < TORSO_SCHEDULE.sew) drape.step();
+  expect(drape.snapshot()[2]).toBeGreaterThan(-.001);
+});

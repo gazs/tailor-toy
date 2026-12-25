@@ -64,7 +64,7 @@ import { cutFacings, cutTopcollar, shawlFacing, withFacing, type Facing } from '
 import { clothLayout, insideOut, outseamDistance } from './onTheCloth';
 import { measureTool } from './measureTool';
 import { createGlView, onScreen, pleatLighting, rgb, splitPresses, type Camera, type Fabric, type Surface } from './glView';
-import { NEWTON_SCHEDULE, newtonInWorker, type WorkerDrape } from './newton';
+import { NEWTON_SCHEDULE, TORSO_SCHEDULE, newtonInWorker, type WorkerDrape } from './newton';
 import { precomputedForm, preloadForm } from './precomputedForm';
 import { sampleForm } from './formGeometry';
 import { sportsBelt } from './sportsBelt';
@@ -1336,6 +1336,7 @@ let running = false;
 let generation = 0;
 let positions: Float32Array | null = null;
 let garment: DrapeGarment;
+const schedule = () => garment.family === 'torso' ? TORSO_SCHEDULE : NEWTON_SCHEDULE;
 let settled = false;
 // The cache and Newton retain the sewn pose. Fit once from that pose on
 // every path to a finished garment, including cached and layered outfits.
@@ -2024,7 +2025,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   const cloth = currentCloth();
   if (!holdingFit) positions = startM;
   function createWorker(input: typeof physical, material: Cloth) {
-    return newtonInWorker(girthScale, key, { ...input, quick: quickBox.checked }, material, NEWTON_SCHEDULE, (p) => {
+    return newtonInWorker(girthScale, key, { ...input, quick: quickBox.checked }, material, schedule(), (p) => {
       if (mine !== generation || holdingFit || !validPose(p)) return;
       positions = p;
       scheduleDraw();
@@ -2046,7 +2047,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   if (!embedded && !reference && !compareBox.checked && !quickBox.checked && outfit.length === 1 &&
       !crown && !sleevePreview && !sleeveCompare) {
     const identify = (physical: ReturnType<typeof preparePhysicalSetup>, cloth: Cloth) =>
-      poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: NEWTON_SCHEDULE,
+      poseKey({ key, girthScale, resolution, lay, vent, physical, cloth, schedule: schedule(),
         collarUp: collarUp.checked, panels: mesh.panels, seams: mesh.seams, braces: mesh.braces, folds: mesh.folds, sides: mesh.foldSides,
         waist: garment.waist, form: viewerData[key]!.form });
     const id = identify(physical, cloth);
@@ -2086,7 +2087,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       const saved = hash && await loadPose(hash, input.start.length);
       if (signal.aborted) return;
       if (saved) return showFull(saved, input, material, 'Saved full fit');
-      const worker = newtonInWorker(girthScale, key, input, material, NEWTON_SCHEDULE);
+      const worker = newtonInWorker(girthScale, key, input, material, schedule());
       const pose = await solveFull(worker, input.start, signal);
       if (signal.aborted) return;
       showFull(pose, input, material, 'Refined full fit');
@@ -2117,7 +2118,7 @@ function holdNeck(): void {
 }
 
 /** Its own guides fade out over a second release interval. */
-const dressedAt = NEWTON_SCHEDULE.sew + 2 * NEWTON_SCHEDULE.release;
+const dressedAt = () => schedule().sew + 2 * schedule().release;
 let dressed = false;
 
 /**
@@ -2441,7 +2442,7 @@ async function solveFull(worker: WorkerDrape, start: Float32Array, signal: Abort
       let p = await worker.stepAndPositions();
       signal.throwIfAborted();
       if (!p.every(Number.isFinite)) throw new Error('Invalid full fit');
-      if (!sewn && worker.time >= NEWTON_SCHEDULE.sew) {
+      if (!sewn && worker.time >= schedule().sew) {
         if (!pleated) p = turnTheFolds(p, worker);
         if (key === 'muller-basic-shirt') {
           liftShirtCollar(mesh, garment.form, p);
@@ -2450,11 +2451,11 @@ async function solveFull(worker: WorkerDrape, start: Float32Array, signal: Abort
         pinWaist(p, worker);
         sewn = true;
       }
-      if (neck && worker.time >= NEWTON_SCHEDULE.sew + NEWTON_SCHEDULE.release) {
+      if (neck && worker.time >= schedule().sew + schedule().release) {
         worker.pin(neck.vertices, new Float32Array(3 * neck.vertices.length), 0);
         neck = undefined;
       }
-      still = worker.time > dressedAt && last && largestMove(last, p).by < SETTLED_MOVE ? still + 1 : 0;
+      still = worker.time > dressedAt() && last && largestMove(last, p).by < SETTLED_MOVE ? still + 1 : 0;
       if (still >= SETTLED_STEPS) return p;
       last = p;
     }
@@ -2543,20 +2544,20 @@ async function loop(mine: number): Promise<void> {
       finish?.();
       return;
     }
-    if (!foldsTurned && drape.time >= NEWTON_SCHEDULE.sew) {
+    if (!foldsTurned && drape.time >= schedule().sew) {
       p = turnTheFolds(p, drape);
       foldsTurned = true;
     }
     if (!holdingFit) positions = p;
-    if (!bandPinned && drape.time >= NEWTON_SCHEDULE.sew) {
+    if (!bandPinned && drape.time >= schedule().sew) {
       if (key === 'muller-basic-shirt') {
         liftShirtCollar(mesh, garment.form, p);
         drape.turn?.(p);
       }
       pinBand(p);
     }
-    if (!neckLetGo && drape.time >= NEWTON_SCHEDULE.sew + NEWTON_SCHEDULE.release) letGoOfNeck();
-    if (!dressed && drape.time >= dressedAt) {
+    if (!neckLetGo && drape.time >= schedule().sew + schedule().release) letGoOfNeck();
+    if (!dressed && drape.time >= dressedAt()) {
       dressed = true;
       crown?.status('Settling…');
       sleeveStatus(sleeveCompare ? 'Settling…' : 'Drag a curve handle to update the cloth');
@@ -2570,7 +2571,7 @@ async function loop(mine: number): Promise<void> {
       }
     }
     if (gripChanged) { last = null; still = 0; gripChanged = false; }
-    const scheduled = drape.time > dressedAt;
+    const scheduled = drape.time > dressedAt();
     const moved = last !== null && last.length === p.length ? largestMove(last, p) : null;
     still = scheduled && moved !== null && moved.by < SETTLED_MOVE ? still + 1 : 0;
     last = p;
@@ -2766,9 +2767,9 @@ function report(P: Float32Array, t: number): string {
     const y = ys.reduce((a, b) => a + b, 0) / ys.length;
     const above = y - garment.form.levels.waist.y;
     lines.push('', `waistband round ${len(girth)} hung, ${len(cut)} on the pattern`, `waistband lower edge ${len(Math.abs(above))} ${above < 0 ? 'below' : 'above'} the waist`);
-    if (bandPinned) lines.push(`waistband pinned at ${NEWTON_SCHEDULE.sew} s, its seam ${len(bandSeamBelowWaist())} below the waist`);
+    if (bandPinned) lines.push(`waistband pinned at ${schedule().sew} s, its seam ${len(bandSeamBelowWaist())} below the waist`);
   }
-  if (bandPinned && mesh.braces.length > 0) lines.push('', `on Y-back braces at ${NEWTON_SCHEDULE.sew} s, ${mesh.braces.length} buttons`);
+  if (bandPinned && mesh.braces.length > 0) lines.push('', `on Y-back braces at ${schedule().sew} s, ${mesh.braces.length} buttons`);
   if (garment.family === 'trousers') {
     const { front, back } = crotchTape(garment.form, garment.form.levels.waist.y);
     lines.push(`figure, crotch to waist by tape: front ${len(front)}, back ${len(back)}, total ${len(front + back)}`);
