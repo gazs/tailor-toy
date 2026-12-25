@@ -64,7 +64,11 @@ export interface NewtonSetup extends DrapeSetup {
     readonly depth: Float32Array;
     readonly divider?: { readonly limit: Float32Array; readonly direction: Int8Array };
   };
-  /** The comparison mesh: a narrower stencil on canvas, and fewer iterations while folds lie down. */
+  /**
+   * The comparison mesh: a narrower stencil on canvas, and fewer iterations while folds lie down.
+   * Sewn round the full figure with the back pinned: the growing neck catches cloth this coarse
+   * inside it, and the coat slips off the shoulder.
+   */
   readonly quick?: boolean;
   /** Local pleat number within each panel, zero outside a folded stack. */
   readonly pleatOf?: Uint8Array;
@@ -518,8 +522,11 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   // Pins: the sewing pins fade out; `pin()` adds permanent ones.
   const pinTarget = new Float64Array(N);
   const sewPin = new Uint8Array(n);
+  const behind = (v: number) => setup.start[3 * v + 2]! < 0;
+  // A cape is pinned only at the back: held there alone, its fronts tangle.
+  const looseBack = setup.support?.looseBack && !(setup.quick && !Array.from(setup.pins).every(behind));
   for (const v of setup.pins) {
-    if (setup.support?.looseBack && setup.start[3 * v + 2]! < 0) continue;
+    if (looseBack && behind(v)) continue;
     sewPin[v] = 1;
     for (let k = 0; k < 3; k += 1) pinTarget[3 * v + k] = setup.start[3 * v + k]!;
     const depth = setup.support?.depth[v];
@@ -1614,7 +1621,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     // Moving the panels onto the body sets the eventual hang. Only stop
     // early and project trials once the stitches have drawn up.
     const sewn = steps * h >= sew;
-    const slimmer = (setup.support?.slim ?? 0) * (1 - smooth(GROW, sew, t));
+    const slimmer = (setup.quick ? 0 : setup.support?.slim ?? 0) * (1 - smooth(GROW, sew, t));
     if (slimmer !== slim) {
       slim = slimmer;
       samplesAtX = 'none';

@@ -139,13 +139,17 @@ it('trues the lounge neckline across both shoulder joins without moving the nape
 it('sews round a slimmer figure and grows it to size', () => {
   // A patch of cloth 1cm inside a wall, which stands 5cm further back until it grows.
   const depth = new Float32Array(3).fill(NaN);
-  const drape = createNewtonDrape({
+  const sewn = (quick: boolean) => createNewtonDrape({ quick,
     rest: Float64Array.of(0, 0, .02, 0, 0, .02), start: Float32Array.of(0, 0, -.01, .02, 0, -.01, 0, .02, -.01),
     faces: Uint32Array.of(0, 1, 2), panelOf: new Uint16Array(3), stitches: [], pins: [], creaseEdges: [],
     support: { depth, slim: .05 }, distance: (_x, _y, z) => z,
   }, cloth, TORSO_SCHEDULE);
+  const drape = sewn(false), preview = sewn(true);
   while (drape.time < .4) drape.step();
   expect(drape.snapshot()[2]).toBeCloseTo(-.01, 4);
+  // Quick preview's figure is full size from the start.
+  while (preview.time < .4) preview.step();
+  expect(preview.snapshot()[2]).toBeGreaterThan(-.001);
   while (drape.time < TORSO_SCHEDULE.sew) drape.step();
   expect(drape.snapshot()[2]).toBeGreaterThan(-.001);
 });
