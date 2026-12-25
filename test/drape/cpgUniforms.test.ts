@@ -539,6 +539,11 @@ it('joins the hunting tails at 34/37, with a separate centre vent and three work
     expect(mesh.rest[2*cover+1]).toBe(mesh.rest[2*centrePoint+1]);
     expect(mesh.rest[2*under+1]).toBe(mesh.rest[2*cover+1]);
   }
+  // The sewing guides carry the tail as far past centre as it is cut.
+  const { start } = dress(garment.family, mesh, garment.form, garment.waist);
+  const reach = torsoSupport(mesh, garment.form, start).ventBasting
+    .map(([, under, across]) => mesh.rest[2*under]! + across / 0.0254 - mesh.rest[2*mesh.vents![0]!.underlap[0]!]!);
+  expect(Math.min(...reach)).toBeCloseTo(-1, 4);
   const layout = frontButtons(garment, mesh)!;
   const positions = new Float32Array(mesh.panelOf.length * 3);
   expect(layout.toggle(0)).toBe('0110');
@@ -602,3 +607,12 @@ it.each(['cpg-army-no1-jacket', 'cpg-naval-reefer-jacket'])(
     }
   },
 );
+
+it('orders the fronts of a coat closed to the neck, down through its skirt', () => {
+  const g = drapeGarment('cpg-clerical-frock-coat');
+  const mesh = buildMesh(g.plan, g.creases, 'comparison', g.folds, g.pleatFolds, g.fine);
+  const { frontLayer, collarLayer, faced } = jacketLayers(mesh);
+  expect(collarLayer ?? faced).toBeUndefined();
+  for (const [label, layer] of [['forepart', 3], ['forepart mirrored', 1], ['skirt', 3], ['skirt mirrored', 1]] as const)
+    expect(Math.max(...frontLayer!.filter((_, v) => mesh.panels[mesh.panelOf[v]!] === label))).toBe(layer);
+});

@@ -143,10 +143,9 @@ const SETTLING: Effort = { ...HANGING, drop: 0.1, floor: 0.3 };
 /**
  * Until a turned lapel, collar or pleat lies down. The turn (`Drape.turn`) swings cloth over in
  * one jump, partly through what is beneath: solved closely, or with the corrected Hessian, it
- * closes on the tangle and keeps it.
+ * closes on the tangle and keeps it. Fewer passes than `sew` leave a pleat's layers crossed.
  */
 const LAYING: Effort = { sew: 8, step: 8, drop: 1, floor: 0 };
-const QUICK_LAYING: Effort = { ...LAYING, sew: 3, step: 2 };
 /** Seconds after sewing for a turned fold to lie down. */
 const LAY = 1;
 /**
@@ -1680,7 +1679,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       // form, it would hold the cloth wherever they left it.
       hands: smoothing,
       friction: FRICTION * smooth(sew, sew + release, t),
-      effort: steps * h < laidAt ? (setup.quick ? QUICK_LAYING : LAYING) : steps * h < hungAt ? HANGING : SETTLING,
+      effort: steps * h < laidAt ? LAYING : steps * h < hungAt ? HANGING : SETTLING,
     };
     for (let i = 0; i < N; i += 1) {
       previous[i] = X[i]!;

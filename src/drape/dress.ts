@@ -1440,10 +1440,11 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
       // Keep the vent under both narrow tails while the waist draws in.
       // Guide only the centre line. The inlay and the folded pleat
       // need to be free to settle independently under the cover.
-      const inside = x(tack);
+      // A tail cut on past the centre (`ventHook`) lies that far over it.
       for (const v of edge.slice(1)) {
-        const target = nearest(inner, inside, y(v));
-        ventBasting.push([v, target, (inside - x(target)) * IN, (y(v) - y(target)) * IN, -0.005]);
+        const across = x(tack) + x(v) - x(edge[0]!);
+        const target = nearest(inner, across, y(v));
+        ventBasting.push([v, target, (across - x(target)) * IN, (y(v) - y(target)) * IN, -0.005]);
       }
       continue;
     }
@@ -1746,15 +1747,14 @@ export function jacketLayers(mesh: DrapeMesh, lounge = false, collarUp = false, 
   freeRoll?: Uint8Array;
 } {
   const folds = foldSides(mesh);
-  if (!folds.length) return {};
   const layers = new Uint8Array(mesh.panelOf.length);
-  if (isCape(mesh)) {
-    mesh.panelOf.forEach((panel, v) => {
-      const label = mesh.panels[panel];
-      if (label === 'front') layers[v] = 3;
-      if (label === 'front mirrored') layers[v] = 1;
-    });
-  }
+  // A front closed to the neck has no lapel, and laps like any other.
+  const lapped = isCape(mesh) ? 'front' : 'forepart';
+  mesh.panelOf.forEach((panel, v) => {
+    const label = mesh.panels[panel];
+    if (label === lapped) layers[v] = 3;
+    if (label === `${lapped} mirrored`) layers[v] = 1;
+  });
   const collarLayer = new Int8Array(layers.length);
   const faced = new Uint8Array(layers.length);
   const paddedShape = new Float64Array(3 * layers.length);
@@ -1816,6 +1816,7 @@ export function jacketLayers(mesh: DrapeMesh, lounge = false, collarUp = false, 
       if (u(corner[1]) - u(v) < 4) layers[v] = panel === front ? 3 : 1;
     });
   }
+  if (!folds.length) return layers.some(Boolean) ? { frontLayer: layers } : {};
   // With the fronts unfolded, retain the facing masks and front overlap
   // order, but omit the rolled rest shape and fall-on-stand contact.
   // cutFacings uses rollAngle to identify the facing even when unpressed.
