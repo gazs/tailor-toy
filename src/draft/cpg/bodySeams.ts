@@ -2,9 +2,12 @@ import type { Path, Point } from '../../geom/types';
 import { lengthTo, splitCubicAtLength } from '../../geom/arclen';
 import { type AllowedRing, sewingLinesOf } from '../allowances';
 import { JACKET_SEAM_ALLOWANCE as seam } from '../jacketMeasures';
-import { flipRing } from '../pieces';
+import { flipPoint, flipRing } from '../pieces';
+import { flatten } from '../../geom/path';
+import { distanceToSegment } from '../../geom/triangulate';
+import type { GarmentJoins } from '../sewingPlan';
 
-type Diagram = 16 | 17 | 29 | 31 | 44 | 60;
+type Diagram = 16 | 17 | 28 | 29 | 30 | 31 | 44 | 60;
 
 // In drawing order. A zero means the drafted line is used directly, including
 // where cloth has to be added later (e.g. Diagram 11's transferred cut).
@@ -28,7 +31,7 @@ function coatAllowance(n: Diagram, piece: string, i: number, count: number, armE
     return i < hem ? seam : 0;
   }
   // The back seam and vent extension carry no further deduction.
-  if (n === 29 || n === 31) {
+  if (n >= 28 && n <= 31) {
     if (back) return i >= 1 && i <= 6 ? seam : 0;
     if (piece === 'sidebody') return i < 6 || i === 7 ? seam : 0;
     if (piece === 'skirt') return i === 1 ? 0 : seam; // free cutaway
@@ -65,4 +68,30 @@ export function coatLines(n: Diagram, paths: Record<string, Path>, armEnd?: numb
     ] });
   }
   return sewingLinesOf(rings);
+}
+
+const BODY_SEAM = /^(shoulderSeam|sideSeam|waistSeam|armhole|forearmSeam|hindarmSeam)$/;
+
+/**
+ * Take one seam off every edge sewn in one of the usual places. The tailor's rule: an English draft
+ * includes one seam in the usual places unless it says otherwise; the back seam, neck curve, hem
+ * and front are on the line. Run it before the scye is measured, whose corners it moves. An edge
+ * with its own allowance, or only partly on a seam, is left.
+ */
+export function takeBodySeams(rings: Record<string, AllowedRing>, seams: GarmentJoins['seams']) {
+  for (const { join, onto, moving } of seams) {
+    if (!BODY_SEAM.test(join)) continue;
+    for (const { piece, run } of [onto, moving]) {
+      const ring = rings[piece];
+      if (!ring) continue; // a sleeve made up elsewhere
+      const line = flatten(run);
+      const off = (q: Point) => Math.min(...line.slice(1).map((b, i) => distanceToSegment(flipPoint(q), line[i]!, b)));
+      let from = ring.start;
+      rings[piece] = { ...ring, stretches: ring.stretches.map((s) => {
+        const pts = flatten({ start: from, segments: [...s.segments] });
+        from = pts.at(-1)!;
+        return s.by || s.dart || pts.some((q) => off(q) > 0.02) ? s : { ...s, by: seam };
+      }) };
+    }
+  }
 }

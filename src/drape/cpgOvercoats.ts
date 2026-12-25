@@ -13,11 +13,12 @@ import type { Path, Point, Segment } from '../geom/types';
 import type { GarmentJoins, PieceRun, SewnJoin } from '../draft/sewingPlan';
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { openVent } from './vents';
-import { coatRings } from '../draft/cpg/bodySeams';
+import { coatRings, takeBodySeams } from '../draft/cpg/bodySeams';
 import { flipPoint } from '../draft/pieces';
+import type { AllowedRing } from '../draft/allowances';
 import { paperRings, stitchRuns } from './cpgJackets';
 import { garmentSewingPlan } from '../draft/sewingPlan';
-import { setInSleeves } from './cpgSetIn';
+import { setInSleeves, sewnFit } from './cpgSetIn';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
 
 type Edges = Record<string, Path>;
@@ -75,25 +76,16 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   }
   const coat = id === 44 ? coatRings(44, { back, forepart }) : undefined;
   const sewn = coat && stitchRuns(coat);
-  if (sewn && fit) {
-    // Project P onto a shared stitch. Splitting between samples would
-    // shift some of the crown fullness below the front pitch.
-    const front = sewn('forepart', frontStart, frontSide - step);
-    const pitch = fit.frontPitch;
-    const gap = (q: Point) => Math.hypot(q.x - pitch.x, q.y - pitch.y);
-    const i = front.segments.reduce((k, s, j) => gap(s.to) < gap(front.segments[k]!.to) ? j : k, 0) + 1;
-    const upperFront = edge(front, 0, i), lowerFront = edge(front, i);
-    const upperBack = sewn('back', 2, 3), lowerBack = sewn('back', 3, 4);
-    const under = edgeLength(lowerFront) + edgeLength(lowerBack);
-    const copy = (run: Path) => ({ start: run.start, segments: [...run.segments] });
-    fit = { upperFront: copy(upperFront), lowerFront: copy(lowerFront),
-      upperBack: copy(upperBack), lowerBack: copy(lowerBack), under,
-      frontShoulder: upperFront.start, backShoulder: upperBack.start,
-      front: sewn('forepart', frontStart + 1, frontStart + 2).start,
-      frontPitch: lowerFront.start, backPitch: lowerBack.start,
-      scye: edgeLength(upperFront) + edgeLength(upperBack) + under };
-  }
-  const sleeves = sleeve(arm, { ...sleeveExample(arm), chest: m.chest, ...(fit && { scye: fit.scye }), ...(arm === 36 && { scye: edgeLength(frontScye) + edgeLength(backScye) }) }, fit);
+  const scye = { join: 'armhole' as const, onto: span('forepart', frontScye), moving: span('back', backScye) };
+  const trim = (rings: Record<string, AllowedRing>) => {
+    takeBodySeams(rings, [...seams, scye]);
+    return rings;
+  };
+  const run = sewn ?? stitchRuns(trim(paperRings(paths)));
+  const added = paths.forepart!.segments.length - forepart.segments.length;
+  const sewnFront = run('forepart', frontStart, frontSide - step + (sewn ? 0 : added)), sewnBack = run('back', rearStart, backSide - step);
+  if (fit) fit = sewnFit(fit, sewnFront, sewnBack);
+  const sleeves = sleeve(arm, { ...sleeveExample(arm), chest: m.chest, ...(fit && { scye: fit.scye }), ...(arm === 36 && { scye: edgeLength(sewnFront) + edgeLength(sewnBack) }) }, fit);
   let fitted = fit ? setInSleeves(h, sleeves, fit, seams) : undefined;
   if (arm === 39 || arm === 41) {
     // The dressing code wraps two halves between the two long seams.
@@ -272,7 +264,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   const buttons = d.buttons;
   const db = id === 32 || id === 33 || id === 42 || id === 43;
   const eyes = buttons.map((q) => ({ x: 2 * centreFront - q.x, y: q.y }));
-  const rings = { ...paperRings(paths), ...coat };
+  const rings = coat ? { ...paperRings(paths), ...coat } : trim(paperRings(paths));
   if (cut.hemWedge) {
     const { mouthA, mouthB, tip } = cut.hemWedge;
     const hem = edge(forepart, 0, 1);

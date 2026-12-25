@@ -92,13 +92,12 @@ export function cumulative(rates: Rates, t: number) {
 
 export const underCount = 3;
 
-// One continuous walk from BP across the blade seam to 26. The two
-// pieces share a sleeve stitch but have unrelated flat coordinates.
+// The walk from the blade seam to 26, or from 26 to FP.
 export function lowerWalk(mesh: DrapeMesh, front: boolean) {
   const body: number[] = [], sleeve: number[] = [], walk: number[] = [], excess: number[] = [];
   const distance = (x:number,y:number) => Math.hypot(mesh.rest[2*x]!-mesh.rest[2*y]!,
     mesh.rest[2*x+1]!-mesh.rest[2*y+1]!);
-  for (const name of front ? ['forepart'] : ['back','sidebody']) {
+  for (const name of front ? ['forepart'] : ['sidebody']) {
     const run = mesh.seams.find(s => s.join === 'armhole' && s.b === 'undersleeve' && s.a === name)!;
     run.pairs.forEach(([a,b],i) => {
       if (!i && sleeve.length) return;

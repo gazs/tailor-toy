@@ -15,7 +15,6 @@ it('sews both sides, four collar runs, both folds and the four fastenings', () =
   const sides = plan.seams.filter((s) => s.join === 'sideSeam');
   expect(sides).toHaveLength(2);
   for (const seam of sides) {
-    expect(seam.evenStitches).toBe(true);
     expect(seam.marks).toHaveLength(1);
     expect(seam.construction?.kind).toBe('pressedOpen');
   }

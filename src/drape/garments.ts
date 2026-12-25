@@ -2882,11 +2882,7 @@ const ENTRIES: Readonly<Record<string, DrapeEntry>> = {
       // The shorter left front carries the holes. The extended right lies underneath.
       const plan = { ...right,
         panels: left.panels.map((q,i) => q.label.endsWith(' mirrored') ? right.panels[i]! : q),
-        seams: left.seams.map((q, i) => {
-          const seam = q.a.endsWith(' mirrored') ? right.seams[i]! : q;
-          // Walk each lip independently either side of the chest balance mark.
-          return seam.join === 'sideSeam' ? { ...seam, evenStitches: true } : seam;
-        }),
+        seams: left.seams.map((q, i) => q.a.endsWith(' mirrored') ? right.seams[i]! : q),
       };
       const {p,buttons} = capeCut(capeExample,t);
       return { plan, buttonMarks: singleBreasted(buttons, buttons.length), waist:p[2].y, folds:pressed('collar', capeRoll(p)), grain:pressed('collar',[p.A0,p.A5]) };
@@ -3000,11 +2996,7 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
   const { creases = {}, waist, folds = {}, grain = {}, canvas, pleatFolds = {}, sleeveMatch, fine } = built;
   const draftedSlits = key === 'mtoc-hacking-jacket' && vent === 'side';
   const opening = vent && vent !== 'none' && !draftedSlits ? vent : undefined;
-  const sewn = trueScye(buttonsOnTheCloth(opening ? openVent(built.plan, opening, ventLength(key, t), VENT_WIDTH) : built.plan));
-  // Spread the shoulder ease between balance marks on canvassed coats.
-  // The mesh walks each lip at its own length, retaining the drafted ends.
-  const plan = canvas ? { ...sewn, seams: sewn.seams.map(s =>
-    s.join === 'shoulderSeam' && s.evenStitches === undefined ? { ...s, evenStitches: true } : s) } : sewn;
+  const plan = trueScye(buttonsOnTheCloth(opening ? openVent(built.plan, opening, ventLength(key, t), VENT_WIDTH) : built.plan));
   return {
     key,
     name: drapeName(key),

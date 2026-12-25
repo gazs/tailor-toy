@@ -1,5 +1,5 @@
 // Bump when solver, dressing or body semantics change without changing inputs.
-const version = 11;
+const version = 13;
 const limit = 12;
 const recent = new Map<string, Float32Array>();
 

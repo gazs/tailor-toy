@@ -1,12 +1,33 @@
 import type { SewingHelpers } from './garments';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
 import { flipPoint } from '../draft/pieces';
-import { setInRing } from '../draft/cpg/overcoats/setIn';
+import { type measureSetIn, setInRing } from '../draft/cpg/overcoats/setIn';
 import type { Drawing } from '../draft/cpg/overcoats/drawing';
 import { insetStretches } from '../geom/offset';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { reverseRun } from '../geom/path';
-import type { Path } from '../geom/types';
+import type { Path, Point } from '../geom/types';
+
+/** The same fit on the stitching lines, front and back both walked down from the shoulder. */
+export function sewnFit(fit: ReturnType<typeof measureSetIn>, front: Path, back: Path) {
+  // Divide on a shared stitch. Between samples, some of the crown fullness would shift below the pitch.
+  const near = (run: Path, q: Point) => run.segments.reduce((k, s, i) =>
+    Math.hypot(s.to.x - q.x, s.to.y - q.y) < Math.hypot(run.segments[k]!.to.x - q.x, run.segments[k]!.to.y - q.y) ? i : k, 0) + 1;
+  type Run = (typeof fit)['upperFront'];
+  const divide = (run: Path, q: Point): [Run, Run] => {
+    const i = near(run, q);
+    return [{ start: run.start, segments: run.segments.slice(0, i) },
+      { start: run.segments[i - 1]!.to, segments: run.segments.slice(i) }];
+  };
+  const [upperFront, lowerFront] = divide(front, fit.frontPitch);
+  const [upperBack, lowerBack] = divide(back, fit.backPitch);
+  const under = edgeLength(lowerFront) + edgeLength(lowerBack);
+  return { upperFront, lowerFront, upperBack, lowerBack, under,
+    frontShoulder: front.start, backShoulder: back.start,
+    front: front.segments[near(front, fit.front) - 1]!.to,
+    frontPitch: lowerFront.start, backPitch: lowerBack.start,
+    scye: edgeLength(upperFront) + edgeLength(upperBack) + under };
+}
 
 export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline'>,
   fit: Record<'upperFront' | 'lowerFront' | 'upperBack' | 'lowerBack', Path>,

@@ -1,6 +1,6 @@
 import { openPeakTip } from './peakCollar';
 import { peakReach, FREE_TIP } from '../draft/peakMouth';
-import { coatRings } from '../draft/cpg/bodySeams';
+import { coatRings, takeBodySeams } from '../draft/cpg/bodySeams';
 import { turnedCoatCollar } from './cpgUniforms';
 import { wholeBack } from './wholeBack';
 import { openVent } from './vents';
@@ -23,8 +23,8 @@ import { construct, type Measures } from '../draft/cpg/jackets/construction';
 import { fullChest } from '../draft/cpg/jackets/components';
 import { frontButtons } from '../draft/cpg18/sbJacket';
 
-/** Draft space to sewing space. Use the drawn outline directly until the
- * allowance on each stretch has been verified. Keep every seam endpoint. */
+/** Draft space to sewing space, on the drawn outline. `takeBodySeams` takes
+ * the seams off. Keep every seam endpoint. */
 export function paperRings(paths: Record<string, Path>): Record<string, AllowedRing> {
   return Object.fromEntries(
     Object.entries(paths).map(([piece, path]) => [
@@ -113,6 +113,8 @@ function splitFront(h: SewingHelpers, m: Measures) {
   const front = e['front scye']!,
     rear = e['back scye']!;
   const rings = paperRings(paths);
+  // The cut between the two fronts is part of the alteration and carries no seam.
+  takeBodySeams(rings, seams.slice(0, 2));
   const firstBack = e['back neck']!.segments.length + e['back shoulder']!.segments.length;
   const firstFront = e['forepart shoulder']!.segments.length;
   rings.back = closeBackStep(rings.back!, firstBack + rear.segments.length);
@@ -176,9 +178,9 @@ export function stitchRuns(rings: Record<string, AllowedRing>) {
 
 // Keep both neck curves and the hem net. Short armhole steps have no inset.
 // Diagram 60 (p. 130) instead includes ⅜″ seams and has a finished hem.
-function stitchedBody(n: 16 | 17 | 29 | 31 | 60, h: SewingHelpers, back: Path, forepart: Path, armEnd: number,
+function stitchedBody(n: 16 | 17 | 28 | 29 | 30 | 31 | 60, h: SewingHelpers, back: Path, forepart: Path, armEnd: number,
   dart: NonNullable<ReturnType<typeof construct>['gorgeDart']>) {
-  const tail = n === 29 || n === 31;
+  const tail = n >= 28 && n <= 31;
   const rings = coatRings(n, { back, forepart }, armEnd);
   if (!tail) rings.back = closeBackStep(rings.back!, 4);
   rings.forepart = h.cutGorgeDart(rings.forepart!, reverse(span(forepart, -1)), dart);
@@ -237,7 +239,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       ],
     };
   }
-  const stitched = n === 16 || n === 17 || n === 29 || n === 31 || n === 60 ? stitchedBody(n, h, paths.back!, front, armEnd, gorgeDart!) : undefined;
+  const stitched = n === 16 || n === 17 || n === 28 || n === 29 || n === 30 || n === 31 || n === 60 ? stitchedBody(n, h, paths.back!, front, armEnd, gorgeDart!) : undefined;
   const wholesale = n === 60 ? stitched : undefined;
   const hacking = n === 23 || n === 24;
   const notched = n === 22 || hacking || n === 60;
@@ -259,12 +261,6 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   }
   if (waistCuts) {
     // The flats at 32 and on both sides of 30 belong to neither seam.
-    const side = paths.sidebody!, skirt = paths.skirt!;
-    if (n !== 29 && n !== 31) {
-      seam(seams, 'sideSeam', b(3, 6), on('sidebody', span(side, 0, 3)));
-      seam(seams, 'sideSeam', on('sidebody', reverse(span(side, 4, 6))), f(4, 6));
-      seam(seams, 'sideSeam', b(6, 7), on('skirt', reverse(span(skirt, 2))));
-    }
     mirrors.push({ join: 'centreBackSeam', edge: on('back', reverse(b(10).run)) });
     const separate = (piece: string, index: number, dart: typeof waistCuts.forepart,
       run = span(paths[piece]!, index, index + 1)) => {
@@ -272,20 +268,11 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       const before = h.head(run, h.lengthTo(run, mouthA));
       const after = h.tail(run, h.lengthTo(run, mouthB));
       wedges.push({ piece, index, before, after, tip });
-      return [on(piece, before), on(piece, after)] as const;
     };
-    const [fore, extension] = separate('forepart', 6, waistCuts.forepart);
-    const sideWaist = on('sidebody', span(side, 3, 4));
-    if (waistCuts.skirt) {
-      const [rear, forward] = separate('skirt', 0, waistCuts.skirt);
-      seam(seams, 'waistSeam', sideWaist, rear);
-      seam(seams, 'waistSeam', fore, forward);
-    } else if (waistCuts.second) {
-      // The second cut is on the free front beyond the skirt seam.
-      separate('forepart', 8, waistCuts.second, extension.run);
-    } else if (n !== 31) {
-      walk(h, seams, 'waistSeam', [sideWaist, fore, extension], [on('skirt', span(skirt, 0, 1))]);
-    }
+    separate('forepart', 6, waistCuts.forepart);
+    if (waistCuts.skirt) separate('skirt', 0, waistCuts.skirt);
+    // The second cut is on the free front beyond the skirt seam.
+    if (waistCuts.second) separate('forepart', 8, waistCuts.second, wedges[0]!.after);
   } else if (blouse) {
     seam(seams, 'sideSeam', b(4, 5), f(armEnd, armEnd + 1));
     mirrors.push({ join: 'centreBackSeam', edge: b(6) });
@@ -465,7 +452,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   const at = open ? [] : db ? [{ x: frontX, y: waistY }] : row.slice(0, tail || hacking ? 1 : n === 25 ? 3 : 2);
   const ties: { piece: string; at: readonly Point[] }[] = at.length ? [{ piece: 'forepart', at }] : [];
   const rings = paperRings(paths);
-  if (n === 29 || n === 31) {
+  if (n === 28 || n === 29 || n === 30 || n === 31) {
     Object.assign(rings, coatRings(n, { sidebody: paths.sidebody!, skirt: paths.skirt! }));
     // Preserve the peak match inserted above when replacing the gorge with its dart.
     if (paths.forepart !== front) {
@@ -481,6 +468,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     rings.sidebody = closeBackStep(closeBackStep(rings.sidebody!, sideScye + 1), sideScye + 2);
   }
   if (!tail && !blouse && !stitched) rings.back = closeBackStep(rings.back!, 4);
+  takeBodySeams(rings, seams);
   const armFront = stitched?.frontArm ?? sewnScye(rings, 'forepart', 1, armEnd);
   const paper = f(1, armEnd).run;
   const frontTo29 = h.lengthTo(paper, pitch);
@@ -519,19 +507,19 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       { by: 0, dart: 'wedge', segments: [
         { kind: 'line', to: flipPoint(tip) }, { kind: 'line', to: flipPoint(after.start) },
       ] },
-      { by: n === 29 && piece === 'forepart' ? 0 : by, segments: h.mapPath(after, flipPoint).segments },
+      { by: (n === 28 || n === 29) && piece === 'forepart' ? 0 : by, segments: h.mapPath(after, flipPoint).segments },
       ...ring.stretches.slice(index + 1),
     ] };
   }
-  if (n === 29 || n === 31) {
+  if (waistCuts) {
     const run = stitchRuns({ back: rings.back!, forepart: rings.forepart!, sidebody: rings.sidebody!, skirt: rings.skirt! });
     const edge = (piece: string, i: number, j: number) => on(piece, run(piece, i, j));
     seam(seams, 'sideSeam', edge('back', 3, 6), edge('sidebody', 0, 3));
     seam(seams, 'sideSeam', on('sidebody', reverse(run('sidebody', 4, 6))), edge('forepart', 4, 6));
-    seam(seams, 'sideSeam', edge('back', 6, 7), on('skirt', reverse(run('skirt', 2, 0))));
+    seam(seams, 'sideSeam', edge('back', 6, 7), on('skirt', reverse(run('skirt', waistCuts.skirt ? 4 : 2, 0))));
     const waist = [edge('sidebody', 3, 4), edge('forepart', 6, 7)];
-    if (n === 31) waist.push(edge('forepart', 8, 9));
-    walk(h, seams, 'waistSeam', waist, [edge('skirt', 0, 1)]);
+    if (n === 30 || n === 31) waist.push(edge('forepart', 8, 9));
+    walk(h, seams, 'waistSeam', waist, [edge('skirt', 0, 1), ...(waistCuts.skirt ? [edge('skirt', 2, 3)] : [])]);
     foot = run('back', 8, 9).start;
   }
   const sewn = garmentSewingPlan(rings, { seams, mirrors, ties });
@@ -624,7 +612,7 @@ export function cpgJacketPlans(h: SewingHelpers): Record<string, DrapeEntry> {
       drafted: () =>
         'Pocket CPG 17th ed., Diagram ' +
         n +
-        (n === 60 ? ' · example measures, ⅜″ body seams · ' : n === 16 || n === 17 || n === 29 || n === 31 ? ' · example measures, ¼″ body seams · ' : ' · example measures, provisional cut-line basting · ') +
+        (n === 60 ? ' · example measures, ⅜″ body seams · ' : n !== 27 ? ' · example measures, ¼″ body seams · ' : ' · example measures, provisional cut-line basting · ') +
         (n === 26
           ? 'pivot sleeves and collar, gathered waistband and cuffs, estimated wrist girth'
           : 'Diagram 15 sleeves with estimated pitch, cuff and elbow' +

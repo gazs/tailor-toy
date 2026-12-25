@@ -127,7 +127,7 @@ function jacket(
         ? 'The break, peak, buttons, breast welt, cut positions at 41 and 43 and gorge dart dimensions are estimated from p. 45. The fitting closes the hem wedge and gorge dart. The pocket and underarm cuts are marked. Check allowances and balance before cutting.'
         : n === 60
         ? 'Page 130 includes ⅜″ body seams. The gorge dart dimensions, lapel corner, pocket height and quarter shaping are estimates from p. 131. Check the shoulder and side seams before cutting.'
-        : 'Working draft. The outline between constructed points, dart ends, pocket positions where unspecified and lapel shaping are guesses from the plate. Darts are marked. Seam allowances and joins have not been verified.',
+        : 'Working draft. The outline between constructed points, dart ends, pocket positions where unspecified and lapel shaping are guesses from the plate. Darts are marked. The usual seams are included; the joins have not been verified.',
       ...(direct ? ['The overshoulder crossing on the back shoulder is estimated from the illustration.'] : []),
       ...(n === 26
         ? ['The pivot sleeve and collar shaping are provisional. Check the cuff size and neck run.']

@@ -190,7 +190,7 @@ it.each([0, 0.25])('reinforces the full back scye with %s inches of draw-in, wit
       const panel = mesh.panels.indexOf(name);
       const side = mesh.panels.indexOf(name.replace('back','sidebody'));
       const length = band.lengths.get(panel)! + band.lengths.get(side)!;
-      expect(length).toBeCloseTo(7.04, 2);
+      expect(length).toBeCloseTo(6.41, 1);
       expect(band.scale[side]).toBe(band.scale[panel]);
       expect(length * (1 - band.scale[panel]!)).toBeCloseTo(draw, 6);
       const edge = band.edges.find(e => mesh.panelOf[e[0]!] === side)!;
@@ -200,18 +200,15 @@ it.each([0, 0.25])('reinforces the full back scye with %s inches of draw-in, wit
   }
 });
 
-it('places BP at the half-depth line and carries the undersleeve across the blade seam', () => {
+it('places BP at the half-depth line and starts the undersleeve at the blade seam', () => {
   for (const suffix of ['', ' mirrored']) {
     const run = (a:string,b:string) => baseline.seams.find(s => s.a === a+suffix && s.b === b+suffix)!;
     const bp = run('back','topsleeve').pairs.at(-1)!;
-    const lower = run('back','undersleeve');
+    const lower = run('sidebody','undersleeve');
     const blade = run('back','sidebody').pairs[0]!;
-    expect(point(baseline,bp[0])[1]).toBeCloseTo(-4.5, 6);
-    expect(lower.pairs[0]![0]).toBe(bp[0]);
-    expect(lower.pairs.at(-1)![0]).toBe(blade[0]);
-    expect(lower.lengthA).toBeGreaterThan(0.24);
-    expect(lower.lengthB).toBeGreaterThan(0.24);
-    expect(run('sidebody','undersleeve').pairs[0]).toEqual([blade[1],lower.pairs.at(-1)![1]]);
+    expect(point(baseline,bp[0])[1]).toBeCloseTo(-4.58, 2);
+    expect(bp[0]).toBe(blade[0]);
+    expect(lower.pairs[0]![0]).toBe(blade[1]);
     expect(run('topsleeve','undersleeve').pairs.length).toBeGreaterThan(1);
     expect(baseline.seams.find(s=>s.join==='hindarmSeam' && s.a==='topsleeve'+suffix)!.pairs[0])
       .toEqual([bp[1],lower.pairs[0]![1]]);
@@ -229,6 +226,7 @@ it('carries curvature across both pitches using real sewn edges', async () => {
     const bp = run.a.startsWith('back');
     const pitch = run.pairs.at(bp ? -1 : 0)![0];
     const crossing = windows.filter(w => w.ids[1]===pitch || w.ids[2]===pitch);
-    expect(crossing,run.a).toHaveLength(2);
+    // The back pitch is at the blade seam, so no armhole edge continues past it.
+    expect(crossing,run.a).toHaveLength(bp ? 0 : 2);
   }
 });

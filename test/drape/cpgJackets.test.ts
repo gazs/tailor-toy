@@ -37,7 +37,7 @@ it.each(['dress', 'morning', 'corpulent-dress', 'corpulent-morning'])(
     expect(plan.seams.filter((s) => s.join === 'waistSeam' && s.b === 'skirt').map((s) => s.a)).toEqual([
       'sidebody',
       'forepart',
-      ...(name.endsWith('morning') ? ['forepart'] : []), // Continue past the waist dart to 45.
+      ...(name === 'corpulent-dress' ? [] : ['forepart']), // Continue past the waist dart.
     ]);
     expect(plan.seams.some((s) => s.a === 'back' && s.b === 'skirt')).toBe(true);
   },

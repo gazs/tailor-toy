@@ -25,7 +25,7 @@ Diagram 8 describes trouser fronts and pockets, 58 describes collars and 59 desc
 
 Open Drape and select the Pocket 17th edition. All 56 Drafts entries have fittings. For example, use `drape.html#cpg-sb-waistcoat` for the single-breasted waistcoat. The 2D example and 3D fitting use a 24⅜″ front length to approximate the shorter point in the engraving. To compare the printed length on the same figure, use `drapeGarment("cpg-sb-waistcoat", { cpgSbFrontLength: 25.5 })`. Sleeve studies show the sleeve on its companion coat. Some plans use the book’s example measurements.
 
-Treat the simulations as previews. The coat plans use temporary stitching along some cut edges. Several sleeves use Diagram 15 with estimated pitch, and collar shapes and fastening positions are provisional. Some darts remain marked, with no intake removed. Separate belts, trim, linings and hidden pleat cloth are incomplete. The riding trousers join the separate lower back leg at the knee. The ski catches and stirrups are a trial fitting.
+Treat the simulations as previews. Several sleeves use Diagram 15 with estimated pitch, and collar shapes and fastening positions are provisional. Some darts remain marked, with no intake removed. Separate belts, trim, linings and hidden pleat cloth are incomplete. The riding trousers join the separate lower back leg at the knee. The ski catches and stirrups are a trial fitting.
 
 The riding cuts use the measured waist at 2–6, two inches below the raised top. Only the upper side seam opens for the pocket. Diagram 26 gathers into separate cuffs and a waistband. The uniform fittings close the marked darts on both halves. The hunt frock uses an estimated half-inch gorge intake.
 

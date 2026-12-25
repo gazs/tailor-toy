@@ -81,6 +81,9 @@ wrong — worse than nothing.
 - **Guesses are labelled as guesses.** Anything the source does not determine goes in a
   named constant with the reasoning, says so in its `reading:`, gets listed for the
   tailor. A figure filed as "read" does not get re-checked; one filed as "guessed" does.
+- **English drafts include their seams.** One seam round each piece in the usual places; the
+  back seam, neck curve, hem and front are on the line. Only a statement in the book overrides
+  this.
 - **Ask rather than infer.** The tailor has caught most substantive errors here; every
   one was something the code looked happy doing wrong. When a reading is undetermined,
   say so and ask — never pick the plausible one quietly.

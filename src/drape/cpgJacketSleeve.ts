@@ -2,7 +2,7 @@ import { panelOf } from '../draft/sewingPlan';
 import { sleeveForScye } from '../draft/cpg/jackets/components';
 import { JACKET_SEAM_ALLOWANCE as allowance } from '../draft/jacketMeasures';
 import { sewingStretches, type AllowedRing } from '../draft/allowances';
-import { flipRing } from '../draft/pieces';
+import { flipPoint, flipRing } from '../draft/pieces';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
 import { edgeLength, lengthTo } from '../geom/arclen';
 import { reverseRun } from '../geom/path';
@@ -18,15 +18,22 @@ export function closeBackStep(ring: AllowedRing, step: number): AllowedRing {
   return { ...ring, stretches: ring.stretches.map((s, i) => i === step ? { ...s, foldStep: true } : s) };
 }
 
-// Keep the original stretches for corner and dart references. Walk the
-// continuous armhole as one offset curve, excluding the side-seam steps.
+// Take the seam off the armhole and walk it between its true corners,
+// where the stitching lines meet those of the neighbouring seams.
 export function sewnScye(rings: Record<string, AllowedRing>, piece: string, first: number, end: number, reverse = false) {
   const ring = rings[piece]!;
   rings[piece] = { ...ring, stretches: ring.stretches.map((s, i) =>
     i >= first && i < end ? { ...s, by: allowance } : s) };
-  const segments = ring.stretches.slice(first, end).flatMap(s => s.segments);
-  const stretches = [...ring.stretches.slice(0, first), { segments, by: allowance }, ...ring.stretches.slice(end)];
-  const run = sewingStretches(flipRing({ start: ring.start, stretches }))[first]!;
+  const { points, drafted } = panelOf(piece, rings[piece]!);
+  const last = drafted![end]!.index;
+  let i = drafted![first]!.index;
+  const start = flipPoint(points[i]!);
+  const segments: Path['segments'][number][] = [];
+  while (i !== last) {
+    i = (i + 1) % points.length;
+    segments.push({ kind: 'line', to: flipPoint(points[i]!) });
+  }
+  const run: Path = { start, segments };
   return on(piece, reverse ? reverseRun(run) : run);
 }
 
@@ -34,7 +41,6 @@ interface Armhole {
   front: PieceRun;
   back: PieceRun;
   side?: PieceRun;
-  pitchAboveSide?: boolean;
   pitch: Point;
   rear: Point;
   depth: number;
@@ -48,7 +54,7 @@ export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: Record<string, Pa
   const { front, back, side, pitch, rear, depth, rise, frontTo29, backTo22 } = arm;
   const total = edgeLength(front.run) + edgeLength(back.run) + (side ? edgeLength(side.run) : 0);
   const toPitch = lengthTo(front.run, pitch);
-  const toRear = side && !arm.pitchAboveSide ? edgeLength(back.run) : lengthTo(back.run, rear);
+  const toRear = side ? edgeLength(back.run) : lengthTo(back.run, rear);
   const under = total - toPitch - toRear;
   const paths = pivot ?? sleeveForScye({ forearm: 18, cuff: 12, elbow: 16 },
     total, depth, rise, frontTo29, backTo22, under).paths;
@@ -68,14 +74,7 @@ export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: Record<string, Pa
       start: path.segments[from - 1]!.to, segments: path.segments.slice(from, to),
     });
     const head = runs.slice(clips ? 1 : 0, clips ? end - 1 : end);
-    let cap: Path = { start: head[0]!.start, segments: head.flatMap(r => r.segments) };
-    if (clips && arm.pitchAboveSide) {
-      // The turning at 21 extends past the sewn hindarm. Start the short
-      // BP-to-blade walk at the true corner after the allowances intersect.
-      const panel = panelOf(piece, ring);
-      const corner = panel.points[panel.drafted![end]!.index]!;
-      cap = h.head(cap, lengthTo(cap, corner));
-    }
+    const cap: Path = { start: head[0]!.start, segments: head.flatMap(r => r.segments) };
     return {
       cap,
       hind: on(piece, span(end, end + 2)),
@@ -88,14 +87,11 @@ export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: Record<string, Pa
     seams.push({ join, onto: top[edge], moving: bottom[edge], construction: { kind: 'pressedOpen' } });
   function walk(body: PieceRun[], sleeve: PieceRun) {
     for (const { onto, moving } of h.sewRound(body, [sleeve]))
-      seams.push({ join: 'armhole',
-        // BP and the blade join are closer than the usual corner snap.
-        onto: arm.pitchAboveSide && onto.piece === 'back' ? { ...onto, within: 0.12 } : on(onto.piece, onto.run),
-        moving: arm.pitchAboveSide && moving.piece === 'undersleeve' ? { ...moving, within: 0.12 } : on(moving.piece, moving.run) });
+      seams.push({ join: 'armhole', onto: on(onto.piece, onto.run), moving: on(moving.piece, moving.run) });
   }
   walk([on(front.piece, reverseRun(h.head(front.run, toPitch))), on(back.piece, h.head(back.run, toRear))],
     on('topsleeve', top.cap));
-  walk([...(side && !arm.pitchAboveSide ? [] : [on(back.piece, h.tail(back.run, toRear))]),
+  walk([...(side ? [] : [on(back.piece, h.tail(back.run, toRear))]),
     ...(side ? [side] : []), on(front.piece, reverseRun(h.tail(front.run, toPitch)))],
     on('undersleeve', reverseRun(bottom.cap)));
   return { rings, seams, match: top.cap.start, top, bottom };

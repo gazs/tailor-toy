@@ -161,7 +161,7 @@ export interface SewnSeam {
   readonly lengthB: number;
   /** Which of `pairs` are the balance marks, in seam order, where the seam was given some. */
   readonly marks?: readonly number[];
-  /** Distribute stitches by arc length between each pair of balance marks. */
+  /** Distribute stitches by arc length between each pair of balance marks. The mesh does so on every long seam. */
   readonly evenStitches?: boolean;
 }
 

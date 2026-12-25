@@ -104,6 +104,9 @@ export interface PleatFold {
 }
 export type PleatFolds = Readonly<Record<string, readonly PleatFold[]>>;
 
+/** Seams that take their ease evenly between balance marks. The armhole and collar place their own. */
+const LONG_SEAM = /^(sideSeam|waistSeam|shoulderSeam|centreBackSeam|forearmSeam|hindarmSeam|inseam)$/;
+
 /**
  * `pleats`: each pleat's ridge and halfway return run up to waistband stitches.
  * `fine`: pieces too narrow for `spacing` (a collar stand, ⅝in), meshed
@@ -200,8 +203,15 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   // Vent heads and triangulation must use the same stitch positions.
   const flatPanels = plan.panels.map(panel => panel.points.map(flat));
   plan.seams.forEach((s, si) => {
-    if (!s.evenStitches) return;
-    const anchors = [0, ...(s.marks ?? []), s.pairs.length - 1];
+    if (!s.evenStitches && !LONG_SEAM.test(s.join)) return;
+    // A dart cut into the edge is sewn up before the seam. Stop at its mouth on either side.
+    const mouths = ([s.a, s.b] as const).flatMap((label, side) =>
+      (plan.panels[panels.indexOf(label)]!.darts ?? []).flatMap(({ from, to }) => {
+        const inside = (k: number) => s.pairs[k]![side]! > Math.min(from, to);
+        const i = chosen[si]!.findIndex((k, i, ks) => i > 0 && inside(k) !== inside(ks[i - 1]!));
+        return i < 0 ? [] : [[chosen[si]![i - 1]!, chosen[si]![i]!] as const];
+      }));
+    const anchors = [...new Set([0, ...(s.marks ?? []), ...mouths.flat(), s.pairs.length - 1])].sort((a, b) => a - b);
     for (let j = 1; j < anchors.length; j++) {
       const span = chosen[si]!.filter(k => k >= anchors[j - 1]! && k <= anchors[j]!);
       spreadEase(flatPanels[panels.indexOf(s.a)]!, span.map(k => s.pairs[k]![0]));
@@ -296,7 +306,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
       if (!plan.sleevePitch && !plan.walkUndersleeve && !(cap ? crownShare : underShift)) continue;
       const indices: number[] = [], lengths: number[] = [];
       let junction = 0, pitch = 0;
-      const pieces = cap ? ['forepart', 'back'] : underShift ? ['back', 'sidebody', 'forepart'] : ['back', 'forepart'];
+      const pieces = cap ? ['forepart', 'back'] : underShift ? ['sidebody', 'forepart'] : ['back', 'forepart'];
       for (const piece of pieces) {
         const si = plan.seams.findIndex(s => s.join === 'armhole' && s.b === sleeve && unmirrored(s.a) === piece);
         const run = plan.seams[si];

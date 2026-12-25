@@ -15,10 +15,11 @@ it.each(jackets)('matches the sleeve and body seams of $key at both pitches', ({
   const panel = (name: string) => plan.panels.find(p => p.label === name)!;
   expect(top).toHaveLength(2);
   if (key === 'cpg-mess-jacket') {
-    expect(under.map(s => s.a)).toEqual(['back', 'sidebody', 'forepart']);
+    expect(under.map(s => s.a)).toEqual(['sidebody', 'forepart']);
     const side = plan.seams.find(s => s.join === 'sideSeam' && s.a === 'sidebody' && s.b === 'forepart')!;
-    expect(side.pairs[0]).toEqual([under[1]!.pairs.at(-1)![0], under[2]!.pairs[0]![0]]);
-  } else expect(under).toHaveLength(2);
+    expect(side.pairs[0]).toEqual([under[0]!.pairs.at(-1)![0], under[1]!.pairs[0]![0]]);
+  }
+  expect(under).toHaveLength(2);
   for (const half of [top, under]) {
     for (let i = 1; i < half.length; i++)
       expect(half[i - 1]!.pairs.at(-1)![1]).toBe(half[i]!.pairs[0]![1]);
@@ -47,8 +48,8 @@ it.each(jackets)('matches the sleeve and body seams of $key at both pitches', ({
 it('walks the tuxedo a quarter inch inside both cut outlines', () => {
   const { plan } = drapeGarment('cpg-db-tuxedo');
   const arm = plan.seams.filter(s => s.join === 'armhole' && !s.b.endsWith(' mirrored'));
-  expect(arm.reduce((sum, s) => sum + s.lengthA, 0)).toBeCloseTo(18.431, 3);
-  expect(arm.reduce((sum, s) => sum + s.lengthB, 0)).toBeCloseTo(20.886, 3);
+  expect(arm.reduce((sum, s) => sum + s.lengthA, 0)).toBeCloseTo(17.457, 3);
+  expect(arm.reduce((sum, s) => sum + s.lengthB, 0)).toBeCloseTo(20.52, 3);
 });
 
 it('keeps the RAF sleeve preview on the dedicated greatcoat sleeve', () => {

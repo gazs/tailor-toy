@@ -559,11 +559,8 @@ export function provisionalEntries(
           ? { style: 'flap' as const, hip: flapRun(fcMouth(p), FC_POCKET_FLAP) }
           : { style: 'flap' as const, hip: flapRun(vincentMouth(p), VINCENT_POCKET_FLAP),
               breast: flapRun(weltMouth(p), { depth: WELT_DEPTH, backKick: 0, frontRound: 0, sides: 'plumb' }).map(([a]) => a) };
-        // The skirt back has one more sample than the tail. Spread its
-        // ease along the seam instead of losing a whole stitch halfway down.
         const placed = evening ? {
           ...body, openFrontX: cf.x,
-          seams: body.seams.map(s => s.b.startsWith('skirt') ? { ...s, evenStitches: true } : s),
         } : body;
         return { plan: placed, waist: cf.y, grain: { ...collar.grain, ...morning?.grain },
           buttonMarks, canvas: morning ? morningCanvas(p, plan) : canvasFor(plan)!,

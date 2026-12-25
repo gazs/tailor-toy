@@ -25,7 +25,8 @@ it.each(['mtoc-plain-top-trousers', 'mtoc-pleated-top-trousers', 'mtoc-west-end-
       expect(sewn.has(run[0]!)).toBe(true);
       expect(sewn.has(run.at(-1)!)).toBe(true);
       expect(run.slice(1,-1).some(v => sewn.has(v))).toBe(false);
-      expect(Math.abs(m.rest[2*run[0]!+1]! - m.rest[2*run.at(-1)!+1]!)).toBeCloseTo(6.5, 0);
+      // Each tack takes the nearest stitch, so the mouth is right to one stitch.
+      expect(Math.abs(Math.abs(m.rest[2*run[0]!+1]! - m.rest[2*run.at(-1)!+1]!) - 6.5)).toBeLessThan(.75);
     }
     expect(density.every(Number.isFinite)).toBe(true);
     expect(plies.every(Number.isFinite)).toBe(true);

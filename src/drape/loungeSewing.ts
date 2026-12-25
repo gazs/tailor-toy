@@ -27,7 +27,7 @@ export function loungeSewing(plan: SewingPlan, p: JacketPoints, pitch: Point): S
     // The longer stand skips some outline samples when paired to the neck.
     // Keep a single mesh edge between stitches on each lip so the loose
     // samples cannot buckle through the fall when the collar turns down.
-    if (s.join === 'shoulderSeam' || s.join === 'collar') return { ...s, evenStitches: true };
+    if (s.join === 'collar') return { ...s, evenStitches: true };
     if (s.join !== 'sideSeam') return s;
 
     const back = points(s.a), front = points(s.b);
@@ -45,7 +45,7 @@ export function loungeSewing(plan: SewingPlan, p: JacketPoints, pitch: Point): S
     for (let k = corner; k < i; k++) back[k] = lerp(start, back[i]!, (k - corner) / (i - corner));
     const pairs = s.pairs.slice();
     pairs[0] = [corner, underarm];
-    return { ...s, pairs, evenStitches: true };
+    return { ...s, pairs };
   });
   trueNeck(panels, seams);
   return { ...plan, panels, seams, mirrorGrid: true };

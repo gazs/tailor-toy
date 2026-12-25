@@ -94,7 +94,7 @@ describe('the drape garments', () => {
 it('spreads lounge back ease evenly on both sides without moving the corners or BM', () => {
   const g = drapeGarment('mtoc-lounge-jacket');
   const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-  const eased = g.plan.seams.filter(s => s.evenStitches && (s.join === 'sideSeam' || s.join === 'shoulderSeam'));
+  const eased = g.plan.seams.filter(s => s.join === 'sideSeam' || s.join === 'shoulderSeam');
   expect(eased).toHaveLength(4);
   for (const s of eased) {
     const seam = mesh.seams.find(m => m.a === s.a && m.b === s.b && m.join === s.join)!;
@@ -118,6 +118,17 @@ it('spreads lounge back ease evenly on both sides without moving the corners or 
         expect(mesh.rest[2*v+1]).toBeCloseTo(-point.y, 5);
       }
     }
+  }
+});
+
+it.each(['cpg-morning-coat', 'mtoc2-no1-dress-jacket', 'mtoc-single-breasted-waistcoat', 'lab-lounge-jacket', 'mtoc2-naval-cape'])('puts no whole sample of ease into one stitch of a body seam on %s', key => {
+  const g = drapeGarment(key);
+  const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const step = (a: number, b: number) =>
+    Math.hypot(mesh.rest[2*a]! - mesh.rest[2*b]!, mesh.rest[2*a+1]! - mesh.rest[2*b+1]!);
+  for (const s of mesh.seams.filter(s => ['sideSeam', 'waistSeam', 'shoulderSeam'].includes(s.join))) {
+    const ease = s.pairs.slice(1).map(([a, b], i) => step(a, s.pairs[i]![0]) - step(b, s.pairs[i]![1]));
+    expect(Math.max(...ease) - Math.min(...ease)).toBeLessThan(0.1);
   }
 });
 

@@ -91,7 +91,6 @@ it.each(['mtoc-lounge-jacket', 'lab-lounge-jacket', 'muller-two-button-jacket-sl
     const g = drapeGarment(key);
     const shoulders = g.plan.seams.filter(s => s.join === 'shoulderSeam');
     expect(shoulders).toHaveLength(2);
-    expect(shoulders.every(s => s.evenStitches)).toBe(true);
     const support = shoulderSupport(g, CANVAS_BENDING);
     expect(support?.width).toBe(75);
     expect(shoulderSupport(g, 1)).toBeUndefined();
