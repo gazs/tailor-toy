@@ -147,15 +147,18 @@ const QUICK_LAYING: Effort = { ...LAYING, sew: 3, step: 2 };
 /** Seconds after sewing for a turned fold to lie down. */
 const LAY = 1;
 /**
- * Limits of the pressing a coat or waistcoat gets once a lapel would have lain down (`LAY`). A clean
- * back and a folded one differ by about ½% of stretch and 1° of skew, and rest at nearly the same
- * energy, so the elastic cloth folds. The press takes little more than those differences, so a short
- * cut still shows. A stopgap until the cloth holds by itself. Guesses, judged on the coats and
+ * Limits of the moulding: once, when a lapel would have lain down (`LAY`), each face of a coat,
+ * waistcoat, cape or shirt keeps some of the stretch and skew it has on the figure as its rest
+ * shape. Nothing pushes on the cloth. On the reefer it is mostly skew, 1¼° on average in the body
+ * and most round the blades and scyes; stretch averages ¼% and cancels to under 1/32in down the
+ * back, so a short cut still shows. It can flatter how smoothly the cloth moulds there. Without it
+ * the clean and the folded back rest at nearly the same energy, and the plain reefer bodice folds
+ * below the waist at any mesh spacing or waist length tried. Guesses, judged on the coats and
  * waistcoats.
  */
-const PRESS_STRETCH = 0.01;
+const MOULD_STRETCH = 0.01;
 /** Half the skew, radians: 3° between the threads. */
-const PRESS_SKEW = 0.026;
+const MOULD_SKEW = 0.026;
 /** Seconds after the vent basting lets go for the cloth to find its hang. */
 const HANG = 2.6;
 /**
@@ -322,9 +325,9 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   const N = 3 * n;
   const turns = !!setup.faced || !!setup.pleatOf?.some(Boolean);
   const laidAt = turns ? schedule.sew + LAY - 1e-6 : 0;
-  const pressing = !!setup.support;
-  const pressedAt = schedule.sew + LAY;
-  /** Lapel and collar: shaped by their roll instead of the press. */
+  const moulding = !!setup.support;
+  const mouldedAt = schedule.sew + LAY;
+  /** Lapel and collar: shaped by their roll instead of the moulding. */
   const turnedOver = (v: number) => !!setup.faced?.[v] || !!setup.collarLayer?.[v];
   const hungAt = schedule.sew + 2 * schedule.release + HANG - 1e-6;
   const faces = setup.faces;
@@ -346,12 +349,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       mass[v] = (area[v]! + (extraArea?.[v] ?? 0)) * density + (interliningMass?.[v] ?? 0);
     }
   }
-  /** Per face, the inverse of the stretch and skew pressed in: [xx, xy, yy]. */
-  let pressed: Float64Array | undefined;
-  function applyPress() {
-    if (!pressed) return;
+  /** Per face, the inverse of the stretch and skew moulded in: [xx, xy, yy]. */
+  let moulded: Float64Array | undefined;
+  function applyMould() {
+    if (!moulded) return;
     for (let f = 0; f < F; f++) {
-      const [xx, xy, yy] = [pressed[3*f]!, pressed[3*f+1]!, pressed[3*f+2]!];
+      const [xx, xy, yy] = [moulded[3*f]!, moulded[3*f+1]!, moulded[3*f+2]!];
       const [d00, d01, d10, d11] = [dinv[4*f]!, dinv[4*f+1]!, dinv[4*f+2]!, dinv[4*f+3]!];
       dinv.set([d00*xx + d01*xy, d00*xy + d01*yy, d10*xx + d11*xy, d10*xy + d11*yy], 4*f);
     }
@@ -397,7 +400,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       }
     }
     updateMass(cloth.density);
-    applyPress();
+    applyMould();
   }
   updateFaces();
 
@@ -718,14 +721,14 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     assembly.dinv.set(dinv);
     assembly.weight.set(weight);
   }
-  /** Presses the garment as it stands: its faces rest at their present stretch and skew, within the limits. */
-  function press() {
+  /** Moulds the garment as it stands: its faces rest at their present stretch and skew, within the limits. */
+  function mould() {
     const limit = (x: number, most: number) => Math.max(-most, Math.min(most, x));
-    pressed = new Float64Array(3 * F);
+    moulded = new Float64Array(3 * F);
     for (let f = 0; f < F; f++) {
       const [a, b, c] = [3 * faces[3*f]!, 3 * faces[3*f+1]!, 3 * faces[3*f+2]!];
       if (faces.subarray(3*f, 3*f + 3).some(turnedOver)) {
-        pressed.set([1, 0, 1], 3*f);
+        moulded.set([1, 0, 1], 3*f);
         continue;
       }
       const [d00, d01, d10, d11] = [dinv[4*f]!, dinv[4*f+1]!, dinv[4*f+2]!, dinv[4*f+3]!];
@@ -737,12 +740,12 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       }
       // U = √C in closed form, for a 2 × 2.
       const J = Math.sqrt(Math.max(0, xx*yy - xy*xy)), trace = Math.sqrt(xx + yy + 2*J);
-      const u = 1 + limit((xx + J) / trace - 1, PRESS_STRETCH);
-      const v = 1 + limit((yy + J) / trace - 1, PRESS_STRETCH);
-      const w = limit(xy / trace, PRESS_SKEW), det = u*v - w*w;
-      pressed.set([v/det, -w/det, u/det], 3*f);
+      const u = 1 + limit((xx + J) / trace - 1, MOULD_STRETCH);
+      const v = 1 + limit((yy + J) / trace - 1, MOULD_STRETCH);
+      const w = limit(xy / trace, MOULD_SKEW), det = u*v - w*w;
+      moulded.set([v/det, -w/det, u/det], 3*f);
     }
-    applyPress();
+    applyMould();
     uploadPattern();
     factorPhase = undefined;
   }
@@ -1598,8 +1601,8 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
   // Only a step with no accepted iterate leaves a factor at the next
   // step's starting geometry, including its contact set and friction anchors.
   let factorPhase: Phase | undefined;
-  // A saved fit comes back pressed as it was saved.
-  if (setup.alreadyDressed && pressing) press();
+  // A saved fit comes back moulded as it was saved.
+  if (setup.alreadyDressed && moulding) mould();
   function resume() {
     V.fill(0);
     maxSpeed = 0;
@@ -1704,7 +1707,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       maxSpeed = Math.max(maxSpeed, Math.hypot(V[3 * v]!, V[3 * v + 1]!, V[3 * v + 2]!));
     }
     stationary = wasStill && maxSpeed === 0 && steps * h >= sew && t >= Math.max(0.5, sew + release) && !ph.baste;
-    if (pressing && !pressed && t >= pressedAt - 1e-6) press();
+    if (moulding && !moulded && t >= mouldedAt - 1e-6) mould();
     steps += 1;
   }
 
