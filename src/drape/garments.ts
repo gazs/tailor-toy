@@ -25,6 +25,7 @@ import { draftLabFrontSleevePieces } from '../draft/lab/frontSleeve';
  */
 
 import type { CoatPockets } from './pockets';
+import { sewnCrease } from './sewnCrease';
 import { draftLabJacketPieces } from '../draft/lab/loungeJacketPieces';
 import { LAB_POCKET_FLAP, frontButtons as labButtons, pocketMouth as labPocket } from '../draft/lab/loungeJacket';
 import { draftLabSleevePieces } from '../draft/lab/sleevePieces';
@@ -2520,7 +2521,8 @@ function mtocCanvas(plan: SewingPlan, waist: number, chest: number, crease?: rea
   const top = Math.max(...ys) + 1, bottom = Math.min(...ys) - 1;
   const shield = chest - 2 * unit;
   const [foot, neck] = crease ?? [{ x: front, y: waist }, { x: front, y: top }];
-  const roll = (y: number) => ({ x: foot.x + (neck.x - foot.x) * (y - foot.y) / (neck.y - foot.y), y });
+  const drawn = sewnCrease([foot, neck].map(flipPoint), panel).map(flipPoint);
+  const onLine = (a: Point, b: Point, y: number) => ({ x: a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y });
   // The dart axis lies in the opening between its two legs. Continue
   // it straight into the armhole above the tip, clear of the shoulder.
   const { tipUp, belly } = underarm ?? { tipUp: { x: back, y: top }, belly: { x: back, y: waist } };
@@ -2533,7 +2535,7 @@ function mtocCanvas(plan: SewingPlan, waist: number, chest: number, crease?: rea
   return {
     piece,
     main: [...rear(waist), { x: strip, y: waist }, { x: strip, y: bottom }, { x: front, y: bottom }, { x: front, y: top }],
-    chest: [...rear(shield), roll(shield), roll(top)],
+    chest: [...rear(shield), onLine(drawn[0]!, drawn[1]!, shield), ...drawn.slice(1, -1), onLine(drawn.at(-2)!, drawn.at(-1)!, top)],
   };
 }
 
@@ -2997,7 +2999,7 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
   const entry = entryOf(key);
   const vent = entry.defaultVent === undefined ? undefined : choice ?? entry.defaultVent;
   const built = entry.build(t, lay, vent);
-  const { creases = {}, waist, folds = {}, grain = {}, canvas, pleatFolds = {}, sleeveMatch, fine } = built;
+  const { creases = {}, waist, grain = {}, canvas, pleatFolds = {}, sleeveMatch, fine } = built;
   const draftedSlits = key === 'mtoc-hacking-jacket' && vent === 'side';
   const opening = vent && vent !== 'none' && !draftedSlits ? vent : undefined;
   const sewn = trueScye(buttonsOnTheCloth(opening ? openVent(built.plan, opening, ventLength(key, t), VENT_WIDTH) : built.plan));
@@ -3005,6 +3007,10 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
   // The mesh walks each lip at its own length, retaining the drafted ends.
   const plan = canvas ? { ...sewn, seams: sewn.seams.map(s =>
     s.join === 'shoulderSeam' && s.evenStitches === undefined ? { ...s, evenStitches: true } : s) } : sewn;
+  const folds = Object.fromEntries(Object.entries(built.folds ?? {}).map(([label, lines]) => {
+    const panel = plan.panels.find(p => p.label === label);
+    return [label, panel ? lines.map(line => sewnCrease(line, panel)) : lines];
+  }));
   return {
     key,
     name: drapeName(key),

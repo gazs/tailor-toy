@@ -39,7 +39,8 @@ import { lineRun, reverseRun as rev } from '../geom/path';
 import { add, lerp, rotate, sub, scale } from '../geom/vec';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { insidePolygon } from '../geom/triangulate';
-import { flipRing } from '../draft/pieces';
+import { flipPoint, flipRing } from '../draft/pieces';
+import { sewnCrease } from './sewnCrease';
 
 // MTOC Diagram 23 A and D applied to Diagram 27. The waist seam and
 // sidebody seam already cut the forepart to shape. Clip the main canvas
@@ -47,7 +48,10 @@ import { flipRing } from '../draft/pieces';
 function morningCanvas(p: MorningPoints, plan: SewingPlan): Canvas {
   const back = p['17'].x - 1, front = Math.max(p.LB.x, p.LP.x, p['42'].x) + 1;
   const top = p['23'].y + 1, bottom = p['37'].y - 1;
-  const roll = (y: number) => lerp(p['42'], p.C, (y - p['42'].y) / (p.C.y - p['42'].y));
+  const forepart = plan.panels.find(panel => panel.label === 'forepart')!;
+  const drawn = sewnCrease([p['42'], p.C].map(flipPoint), forepart).map(flipPoint);
+  const near = drawn.at(-2)!, neck = drawn.at(-1)!;
+  const roll = (y: number) => lerp(drawn[0]!, drawn[1]!, (y - drawn[0]!.y) / (drawn[1]!.y - drawn[0]!.y));
   // Section D's hair canvas E sweeps from the scye to the bridle.
   // Estimate the depth at about 2 inches below chest, rounding back
   // tangent to the roll so the extra layer stays out of the lapel.
@@ -73,7 +77,7 @@ function morningCanvas(p: MorningPoints, plan: SewingPlan): Canvas {
       main: [rear(high), rear(low), { x: front, y: low }, { x: front, y: high }],
     },
     main: [{ x: back, y: bottom }, { x: front, y: bottom }, { x: front, y: top }, { x: back, y: top }],
-    chest: [{ x: back, y: p['26'].y }, p['26'], ...sweep, roll(top), { x: back, y: top }],
+    chest: [{ x: back, y: p['26'].y }, p['26'], ...sweep, ...drawn.slice(1, -1), lerp(near, neck, (top - near.y) / (neck.y - near.y)), { x: back, y: top }],
   };
 }
 
