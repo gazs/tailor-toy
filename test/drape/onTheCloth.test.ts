@@ -103,7 +103,7 @@ describe('a set-in sleeve', () => {
   });
 
   test('turns the checked reefer sleeves as a pair to match both pitches without stretching the crown', () => {
-    const { g, m } = laid('tc-db-reefer-jacket');
+    const { g, m, at } = laid('tc-db-reefer-jacket');
     const { uv, grainRotation } = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch, true);
     for (const side of ['', ' mirrored']) {
       const top = 'topsleeve' + side;
@@ -113,7 +113,16 @@ describe('a set-in sleeve', () => {
         expect(uv[2 * sleeve + 1]).toBeCloseTo(uv[2 * body + 1]!, 4);
       }
       const rotation = grainRotation[m.panels.indexOf(top)]!;
-      expect(rotation[1] * (side ? -1 : 1)).toBeGreaterThan(0.05);
+      // The pitch marks set the turn. Compare the chord's inclination on
+      // straight grain with the one required by the body's unaltered bars.
+      const rise = (points: ArrayLike<number>, i: 0 | 1) =>
+        points[2 * back[i] + 1]! - points[2 * front[i] + 1]!;
+      const width = at[2 * back[1]]! - at[2 * front[1]]!;
+      const chord = Math.hypot(width, rise(at, 1));
+      const angle = Math.sign(width) * (Math.asin(rise(at, 0) / chord) - Math.asin(rise(at, 1) / chord));
+      expect(rise(uv, 0)).toBeCloseTo(rise(at, 0), 5);
+      expect(Math.sign(rotation[1])).toBe(side ? -1 : 1);
+      expect(Math.atan2(rotation[1], rotation[0])).toBeCloseTo(angle, 5);
       expect(grainRotation[m.panels.indexOf('undersleeve' + side)]).toEqual(rotation);
       const length = (points: ArrayLike<number>, a: number, b: number) =>
         Math.hypot(points[2 * a]! - points[2 * b]!, points[2 * a + 1]! - points[2 * b + 1]!);
