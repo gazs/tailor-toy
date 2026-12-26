@@ -3,7 +3,6 @@
  */
 
 import type { DraftModule } from '../registry';
-import { LAPEL_EDGE_FIGURES } from '../lapel';
 import { describePoints } from '../engine';
 import { sewingLinesOf } from '../allowances';
 import { dist } from '../bookGeometry';
@@ -41,7 +40,7 @@ export const VINCENT_LOUNGE_JACKET_MODULE: DraftModule<VincentLoungeMeasures> = 
   ],
   exampleMeasures: VINCENT_LOUNGE_EXAMPLE_MEASURES,
   validate: validateVincentLounge,
-  figures: [...VINCENT_LOUNGE_FIGURES, ...VINCENT_SHAPE_FIGURES, ...LAPEL_EDGE_FIGURES],
+  figures: [...VINCENT_LOUNGE_FIGURES, ...VINCENT_SHAPE_FIGURES],
   // What p. 31 draws, through its committed frame (101.7 px/in across, 99.8 down, proved off
   // the lines O, 9, 17, 32 and the breast line's tick).
   drawn: [

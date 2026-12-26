@@ -212,8 +212,15 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     const anchors = [...new Set([0, ...(s.marks ?? []), ...mouths.flat(), s.pairs.length - 1])].sort((a, b) => a - b);
     for (let j = 1; j < anchors.length; j++) {
       const span = chosen[si]!.filter(k => k >= anchors[j - 1]! && k <= anchors[j]!);
-      spreadEase(flatPanels[panels.indexOf(s.a)]!, span.map(k => s.pairs[k]![0]));
-      spreadEase(flatPanels[panels.indexOf(s.b)]!, span.map(k => s.pairs[k]![1]));
+      const a = flatPanels[panels.indexOf(s.a)]!, b = flatPanels[panels.indexOf(s.b)]!;
+      const left = span.map(k => s.pairs[k]![0]), right = span.map(k => s.pairs[k]![1]);
+      if (plan.easeBackShoulder && s.join === 'shoulderSeam' && unmirrored(s.a) === 'back') {
+        spreadEase(b, right);
+        spreadEase(a, left, shoulderSpacing(b, right));
+      } else {
+        spreadEase(a, left);
+        spreadEase(b, right);
+      }
     }
   });
 
@@ -1068,6 +1075,22 @@ function fittedPeakRoll(plan: SewingPlan, panels: readonly Point[][], folds: Dra
     return { ...folds, collar: [line], 'collar mirrored': [line.map(p => ({ x: -p.x, y: p.y }))] };
   }
   return folds;
+}
+
+// Vincent p. 39 calls for fulling the back in the hollow of the shoulder.
+// Measure the front on its inset stitching line. A parabolic easing rate
+// puts the surplus in the middle and falls to zero at the neck and scye.
+function shoulderSpacing(front: Point[], indices: number[]) {
+  let length = 0;
+  const distances = indices.map((v, i) => {
+    if (i) length += dist(front[indices[i - 1]!]!, front[v]!);
+    return length;
+  });
+  return (back: number) => distances.map((x, i) => {
+    if (back <= length || !length) return i / (indices.length - 1);
+    const t = x / length;
+    return (x + (back - length) * t * t * (3 - 2 * t)) / back;
+  });
 }
 
 /**

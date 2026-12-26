@@ -212,6 +212,8 @@ export interface SewingPlan {
   readonly underForkEase?: number;
   /** Diagram 24 rear pitch. Walk each undersleeve across the joined scye. */
   readonly sleevePitch?: 'B' | 'E';
+  /** Ease the longer back shoulder into the hollow, keeping its ends nearly plain. */
+  readonly easeBackShoulder?: boolean;
   /** Walk the undersleeve continuously between pitches across the side seam. */
   readonly walkUndersleeve?: boolean;
   /** Bias the rear crown ease toward B without changing the shoulder match. */

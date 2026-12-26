@@ -20,15 +20,15 @@
  */
 
 import { reverseRun, endTangent } from '../../geom/path';
-import { applyToVector, invert } from '../../geom/mat';
+import { applyToVector, invert, reflectAcross } from '../../geom/mat';
 import { joinSide, sewnFlat, type JoinSide } from '../joins';
 import type { Path, Point, Segment } from '../../geom/types';
 import { shapeBetween } from '../../geom/shaper';
 import { asPath, buildRun, fairThrough, type SeamRun, type Stretch } from '../seams';
 import { awayFrom, evenBow } from '../bookGeometry';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
-import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
-import { gorgeDir, type VincentJacketPointId, type VincentJacketPoints } from './loungeJacket';
+import { lerp, sub } from '../../geom/vec';
+import { frontButtons, gorgeDir, type VincentJacketPointId, type VincentJacketPoints } from './loungeJacket';
 
 export const VINCENT_SHAPE_FIGURES: readonly SeamFigure[] = [
   {
@@ -423,22 +423,37 @@ export function forepartHem(p: VincentJacketPoints): Run {
 }
 
 /**
- * The front edge below the break, BK → 22w → R → RH. The button stand's line to the
- * waist, then the cut-away: leaving 22w on that line, its curvature run out at R on the
- * bottom line, and the round running into the dropped hem level. p. 31's edge is at
- * 22.47, 22.42, 22.22, 22.07, 21.73, 21.24, 20.45 at −19.3 to −31.4, every 2in.
+ * The edge is plumb at the break and waist. Grade the stand to 1¼in at
+ * the lower button (p. 27). On p. 31 about a third of the cutaway from
+ * that button to R has gone by 28in down, seven elevenths of the drop.
+ * Fair the round through R so it is already turning into the hem there.
  */
 export function frontEdge(p: VincentJacketPoints): Run {
+  const button = frontButtons(p)[1]!;
+  const lower = { x: button.x + 1.25, y: button.y };
+  const hip = { x: lerp(lower, p.R, 0.35).x, y: lerp(lower, p.R, 7 / 11).y };
   return buildRun(p, 'BK', [
     { kind: 'line', to: '22w' },
-    { kind: 'curve', to: 'R', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'flat', end: 'end' }] },
-    { kind: 'curve', to: 'RH', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: -1, y: 0 } }] },
+    { kind: 'placed', to: 'RH', segments: fairThrough([p['22w'], lower, hip, p.R, p.RH], {
+      start: { x: 0, y: -1 }, end: { x: -1, y: 0 },
+    }) },
   ]);
 }
 
-/** The lapel's edge, LP → LB → BK, by the shared rule every English lapel here is drawn by. */
+/** The belly is parallel to the chord. Turn into the button stand without a kink at BK. */
 export function lapelEdge(p: VincentJacketPoints): Run {
-  return buildRun(p, 'LP', lapelEdgeStretches(p, 'LP', 'LB', 'BK'));
+  const chord = sub(p.BK, p.LP);
+  // Reflect the chord direction about LP → LB for an even upper arc.
+  const start = applyToVector(reflectAcross(p.LP, p.LB), chord);
+  return buildRun(p, 'LP', [
+    { kind: 'curve', to: 'LB', shape: [
+      { kind: 'tangent', end: 'start', dir: start },
+      { kind: 'tangent', end: 'end', dir: chord },
+    ] },
+    { kind: 'curve', to: 'BK', shape: [
+      { kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: { x: 0, y: -1 } },
+    ], opts: { allowInflection: true } },
+  ]);
 }
 
 /**

@@ -35,7 +35,7 @@ import { draftPanelJacketPieces } from '../draft/mtoc2/panelJacketPieces';
 import { draftNo1DressSleeve } from '../draft/mtoc2/no1DressSleeve';
 import { NO1_DRESS_EXAMPLE_MEASURES } from '../draft/mtoc2/uniformMeasures';
 import { draftLadiesSleevePieces } from '../draft/mtoc2/sleevePieces';
-import { garmentSewingPlan, trouserSewingPlan } from '../draft/sewingPlan';
+import { garmentSewingPlan, trouserSewingPlan, unmirrored } from '../draft/sewingPlan';
 import { flattenCubic } from '../geom/bezier';
 import { lineRun, reverseRun as rev } from '../geom/path';
 import { add, lerp, rotate, sub, scale } from '../geom/vec';
@@ -548,19 +548,20 @@ export function provisionalEntries(
         // Diagrams 27 and 28. LC–D continues the gorge beyond the chest dart.
         const dart = morning ? { mouthA: p.GE, mouthB: p.LC, tip: p.CD } : undefined;
         if (lounge) {
-          // The gorge continues to the lapel point. Finish the exposed
-          // part net and take the collar seam only from the notch.
-          const fore = flipRing(rings.forepart!);
-          const gorge = e.gorge!, notch = lengthTo(gorge, lapel.notch);
-          rings.forepart = {
-            ...flipRing({ ...fore, stretches: [
+          if (key === 'vincent-lounge-jacket') {
+            // Vincent splits the gorge at the notch in the draft. The
+            // scye and side seam meet without a step at SS.
+            rings.forepart = { ...rings.forepart!, trueCorners: [2] };
+          } else {
+            // First Course continues the gorge to the lapel point.
+            const fore = flipRing(rings.forepart!);
+            const gorge = e.gorge!, notch = lengthTo(gorge, lapel.notch);
+            rings.forepart = flipRing({ ...fore, stretches: [
               ...fore.stretches.slice(0, -1),
               { by: 0, segments: rev(tail(gorge, notch)).segments },
               { by: fore.stretches.at(-1)!.by, segments: rev(head(gorge, notch)).segments },
-            ] }),
-            // Vincent's scye and side seam meet without a step at SS.
-            ...(key === 'vincent-lounge-jacket' && { trueCorners: [2] }),
-          };
+            ] });
+          }
           if (sewnUnder) {
             const fc = key === 'first-course-lounge-jacket';
             rings.forepart = forepartWithDartList(rings.forepart, fc ? [sewnUnder, fcFront(p)] : [sewnUnder],
@@ -588,7 +589,13 @@ export function provisionalEntries(
           ? { style: 'flap' as const, hip: flapRun(fcMouth(p), FC_POCKET_FLAP) }
           : { style: 'flap' as const, hip: flapRun(vincentMouth(p), VINCENT_POCKET_FLAP),
               breast: flapRun(weltMouth(p), { depth: WELT_DEPTH, backKick: 0, frontRound: 0, sides: 'plumb' }).map(([a]) => a) };
-        const placed = evening ? {
+        // Keep Vincent's pitches and shoulder match. Spread the cap fullness
+        // between those marks and walk the undersleeve across the side seam.
+        const placed = key === 'vincent-lounge-jacket' ? {
+          ...body, collarOverShoulders: true, easeBackShoulder: true, walkUndersleeve: true,
+          seams: body.seams.map(s => s.join === 'armhole' && unmirrored(s.b) === 'topsleeve'
+            ? { ...s, evenStitches: true } : s),
+        } : evening ? {
           ...body, openFrontX: cf.x,
         } : body;
         return { plan: placed, waist: cf.y, grain: { ...collar.grain, ...morning?.grain },

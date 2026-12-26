@@ -13,10 +13,12 @@
  * off width of back plus ½in. for two seams"*: the across-back is a body measure, and the
  * back is drafted two seams wider, one at the back seam and one at the armhole. The sleeve
  * says the same, *"allowing for three seams, two on the back and one on the sleevehead"*.
+ * Part II, p. 69 and Diagram 138 show the sewing line inside the neck and gorge.
  * The front edge, the lapel edge and the hem are finished edges and net — the full length
  * is taken bare (`allowances.ts#FINISHED_EDGE`).
  */
 
+import { edgeLength, lengthTo, trimRun } from '../../geom/arclen';
 import { reverseRun } from '../../geom/path';
 import type { Path } from '../../geom/types';
 import { makePiece } from '../../model/scene';
@@ -83,7 +85,7 @@ function backOutline(p: VincentJacketPoints, edges: Readonly<Record<string, Path
   return {
     start: copy(p['O']),
     stretches: [
-      { segments: edges['back neck']!.segments, by: 0 },
+      { segments: edges['back neck']!.segments, by: A },
       { segments: edges['back shoulder']!.segments, by: A },
       { segments: edges['back scye']!.segments, by: A },
       { segments: edges['back side seam']!.segments, by: A },
@@ -96,6 +98,9 @@ function backOutline(p: VincentJacketPoints, edges: Readonly<Record<string, Path
 
 /** The forepart: shoulder, scye round to SS, side seam, hem, front edge up to the break, lapel edge, gorge home to X. */
 function forepartOutline(p: VincentJacketPoints, edges: Readonly<Record<string, Path>>): AllowedRing {
+  // Only the part from the notch to X takes the collar.
+  const gorge = reverseRun(edges['gorge']!);
+  const step = lengthTo(gorge, p.NP);
   return {
     start: copy(p['X']),
     stretches: [
@@ -105,7 +110,8 @@ function forepartOutline(p: VincentJacketPoints, edges: Readonly<Record<string, 
       { segments: edges['forepart hem']!.segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['front edge']!).segments, by: FINISHED_EDGE },
       { segments: reverseRun(edges['lapel edge']!).segments, by: FINISHED_EDGE },
-      { segments: reverseRun(edges['gorge']!).segments, by: 0 },
+      { segments: trimRun(gorge.start, gorge.segments, 0, edgeLength(gorge) - step).segments, by: FINISHED_EDGE },
+      { segments: trimRun(gorge.start, gorge.segments, step, 0).segments, by: A },
     ],
   };
 }

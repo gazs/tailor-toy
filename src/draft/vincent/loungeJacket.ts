@@ -64,7 +64,7 @@ import type { Point } from '../../geom/types';
 import { along, at, dist, down, normalTo, right, tapeMeetsArc, up } from '../bookGeometry';
 import { resolvePoints, type DraftCtx as GenericDraftCtx, type DraftPoints as GenericDraftPoints, type PointDef as GenericPointDef } from '../engine';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
-import { lapelEdgeBelly } from '../lapel';
+import { LAPEL_EDGE_FIGURES, lapelEdgeBelly } from '../lapel';
 import type { FlapFigures, PocketMouth } from '../pockets';
 import type { VincentLoungeMeasures } from './loungeMeasures';
 
@@ -143,6 +143,11 @@ export const VINCENT_LOUNGE_FIGURES: readonly SeamFigure[] = [
     unit: 'in',
     basis: 'read',
     why: 'Printed on both plates, 3½ across from the crease to the lapel point; drawn 3.79 on p. 31. Neither text gives it',
+  },
+  {
+    ...LAPEL_EDGE_FIGURES[0]!,
+    value: 0.5,
+    why: 'On p. 31 the lapel is equally full at 9 and 11 inches down, halfway from the tip to the break.',
   },
   {
     key: 'frontEdgeBow',
@@ -625,12 +630,7 @@ export const VINCENT_JACKET_POINTS: readonly PointDef[] = [
     part: 'forepart',
     book: 'A is ¼in. above top button-hole. (p. 32, the collar system)',
     reading: '**Repo id** for the collar system\'s A: the foot of the crease, on the front edge ¼in above the top button, which is on the waist line. The lapel breaks here. The collar is not drafted; its first two sentences place the crease on the forepart.',
-    resolve: (c) => {
-      const a = c.p('22');
-      const b = c.p('22w');
-      const y = b.y + 0.25;
-      return at(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y), y);
-    },
+    resolve: (c) => up(c.p('22w'), 0.25),
   },
   {
     id: 'CR',
@@ -666,8 +666,8 @@ export const VINCENT_JACKET_POINTS: readonly PointDef[] = [
     id: 'LB',
     part: 'forepart',
     book: 'complete as illustrated.',
-    reading: '**Repo id.** The lapel edge\'s belly, where it is fullest off the LP → BK chord: `frontEdgeBow` off it, the shared distance down (`lapel.ts#LAPEL_EDGE_FIGURES`).',
-    resolve: (c) => lapelEdgeBelly(c.p('LP'), c.p('BK'), c.p('20.5'), fig('frontEdgeBow', c.t), c.t),
+    reading: '**Repo id.** The lapel edge\'s belly, where it is fullest off the LP → BK chord: `frontEdgeBow` off it, halfway down as drawn on p. 31.',
+    resolve: (c) => lapelEdgeBelly(c.p('LP'), c.p('BK'), c.p('20.5'), fig('frontEdgeBow', c.t), { lapelBellyAt: fig('lapelBellyAt', c.t) }),
   },
   {
     id: 'R',

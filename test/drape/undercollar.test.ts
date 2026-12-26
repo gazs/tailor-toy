@@ -1,4 +1,5 @@
 import { jacketLayers } from '../../src/drape/dress';
+import { draftVincentJacketPieces } from '../../src/draft/vincent/loungeJacketPieces';
 import { expect, it } from 'vitest';
 import { drapeGarment } from '../../src/drape/garments';
 import { buildMesh } from '../../src/drape/mesh';
@@ -8,6 +9,24 @@ function cut(key: string) {
   const g = drapeGarment(key);
   return buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
 }
+
+it('fits the Vincent collar to the inset neck and gorge, leaving the lapel step net', () => {
+  const { rings, points } = draftVincentJacketPieces();
+  const [step, gorge] = rings.forepart!.stretches.slice(-2);
+  expect(step!.by).toBe(0);
+  const notch = step!.segments.at(-1)!.to;
+  expect(notch.x).toBeCloseTo(points.NP.x, 5);
+  expect(notch.y).toBeCloseTo(-points.NP.y, 5);
+  expect(gorge!.by).toBe(0.25);
+  expect(rings.back!.stretches[0]!.by).toBe(0.25);
+
+  const { plan } = drapeGarment('vincent-lounge-jacket');
+  for (const [panel, length] of [['back', 2.345], ['forepart', 6.135]] as const) {
+    const seam = plan.seams.find(s => s.join === 'collar' && s.b === panel)!;
+    expect(seam.lengthB).toBeCloseTo(length, 2);
+    expect(seam.lengthA).toBeCloseTo(seam.lengthB, 3);
+  }
+});
 
 it.each(['mtoc-lounge-jacket', 'mtoc-shawl-dinner-jacket', 'lab-lounge-jacket',
   'tc-db-reefer-jacket', 'muller-two-button-jacket-sleeved', 'cpg-sb-jacket',

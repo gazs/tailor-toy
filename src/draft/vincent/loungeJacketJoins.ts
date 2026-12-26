@@ -74,7 +74,7 @@ export function vincentJacketJoinSet(
     },
     centreBackSeam: {
       sides: (() => {
-        const withCorner = cornerOf({ ...spine.onto, body: p['7.5'] }, edge('back neck'), A, 0);
+        const withCorner = cornerOf({ ...spine.onto, body: p['7.5'] }, edge('back neck'), A, A);
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),
