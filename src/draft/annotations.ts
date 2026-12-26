@@ -65,6 +65,8 @@ interface AnnotationSpec<Id extends string> {
    * instruction names — the middle of a hem, the waistline it stops on.
    */
   readonly markings?: readonly (readonly [Id | Point, Id | Point])[];
+  /** Darts marked and left unsewn, each from its mouth to its point. */
+  readonly optionals?: readonly (readonly [Id | Point, Id | Point])[];
   /**
    * Matching notches — a pitch mark. `[at, toward]`: a tick `notchLength` long
    * from the point *into* the piece, in the direction of the second point, which
@@ -239,6 +241,9 @@ export function buildAnnotations<Id extends string>(points: DraftPoints<Id>, spe
   const place = (v: Id | Point): Point => (typeof v === 'string' ? points[v] : v);
   for (const [from, to] of spec.markings ?? []) {
     out.push({ kind: 'guide', a: toWorld(place(from)), b: toWorld(place(to)), role: 'marking' });
+  }
+  for (const [from, to] of spec.optionals ?? []) {
+    out.push({ kind: 'guide', a: toWorld(place(from)), b: toWorld(place(to)), role: 'optional' });
   }
 
   const notchLength = spec.notchLength ?? NOTCH_LENGTH;

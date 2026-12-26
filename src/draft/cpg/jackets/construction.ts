@@ -78,7 +78,6 @@ export function construct(n: number, m: Measures) {
     pieces.push(makePiece(flipOutline({ start, segments }), { label }));
   }
   function markOptional(mouth: Point, tip: Point) {
-    mark(mouth, tip);
     optionalDart = { mouth, tip };
   }
   function mark(...ps: Point[]) {
@@ -1982,6 +1981,7 @@ export function construct(n: number, m: Measures) {
     guides: [],
     folds: backFold ? [{ kind: 'between', from: O, to: backFold }] : [],
     markings: marks,
+    optionals: optionalDart ? [[optionalDart.mouth, optionalDart.tip]] : [],
     buttons: showButton ? [showButton, ...buttons.filter((_, i) => i % 2 === 1)] : n === 21 ? buttons.slice(1) : buttons,
     buttonDiameter: n === 20 ? 0.8 : 0.7,
   });

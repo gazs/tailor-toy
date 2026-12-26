@@ -142,6 +142,7 @@ const GUIDE_STROKE: Record<GuideRole, string> = {
   sweep: PALETTE.sweep,
   fold: PALETTE.pieceStroke,
   marking: PALETTE.pieceStroke,
+  optional: PALETTE.pieceStroke,
 };
 
 const GUIDE_DASH: Record<GuideRole, string> = {
@@ -149,6 +150,7 @@ const GUIDE_DASH: Record<GuideRole, string> = {
   sweep: METRICS.sweepDash,
   fold: 'none',
   marking: 'none',
+  optional: METRICS.guideDash,
 };
 
 /**
@@ -633,7 +635,7 @@ export class Renderer {
       const line = lines[i]!;
       setLine(line, g.a.x, g.a.y, g.b.x, g.b.y);
       line.setAttribute('stroke', GUIDE_STROKE[g.role]);
-      const marking = g.role === 'fold' || g.role === 'marking';
+      const marking = g.role === 'fold' || g.role === 'marking' || g.role === 'optional';
       line.setAttribute('stroke-width', String(marking ? METRICS.foldStrokeWidth : METRICS.guideStrokeWidth));
       // Set explicitly for every role, folds included: the pool recycles nodes
       // between roles, and a fold that inherited a dash would read as a guide.
@@ -668,15 +670,20 @@ export class Renderer {
       y: -METRICS.markLabelDy / vp.scale,
     });
     const upright = vp.turns === 0 ? null : String(vp.turns * 90);
+    const named = [
+      ...marks,
+      ...guides.filter((g) => g.role === 'optional').map((g) => ({ at: g.b, label: 'optional' })),
+    ];
     const dots = this.markPool.take(marks.length);
-    const labels = this.markTextPool.take(marks.length);
+    const labels = this.markTextPool.take(named.length);
     marks.forEach((m, i) => {
       const dot = dots[i]!;
       dot.setAttribute('cx', String(m.at.x));
       dot.setAttribute('cy', String(m.at.y));
       dot.setAttribute('r', String(r));
       dot.setAttribute('fill', PALETTE.construction);
-
+    });
+    named.forEach((m, i) => {
       const label = labels[i]!;
       const lx = m.at.x + offset.x;
       const ly = m.at.y + offset.y;

@@ -4,6 +4,7 @@ import { overcoatFront } from './scye';
 import { jacketBackHead, jacketPitch } from '../../cpg18/sbJacketSeams';
 import type { Point } from '../../../geom/types';
 import { add, dist, lerp, scale } from '../../../geom/vec';
+import { runPointAtLength } from '../../../geom/arclen';
 import { along, normalTo, onLineAtY } from '../../bookGeometry';
 import { draftSbJacket, SB_JACKET_EXAMPLE_MEASURES } from '../../cpg18/sbJacket';
 import { at, shift, bow, curve, Drawing, OVERCOAT_BUTTON_DIAMETER } from './drawing';
@@ -868,8 +869,8 @@ export function body(id: Body, m: Measures) {
       p(40, cut, '40 from 39 equals ½in. from the cut, mark down to 41.', 'Take the half inch back on the gorge.');
     if (db) {
       d.guides.push(['46', '15']);
-      d.mark(cut, shift(cut, -0.75, -3));
-    } else if (split || stout) d.mark(cut, shift(cut, -0.65, -2.75));
+      d.optionals.push([cut, shift(cut, -0.75, -3)]);
+    } else if (split || stout) d.optionals.push([cut, shift(cut, -0.65, -2.75)]);
     if (guards || ulster) {
       const apex = shift(throat, 0, -3.25);
       if (ulster)
@@ -921,6 +922,12 @@ export function body(id: Body, m: Measures) {
         frontHorn,
       )
     : curve(along(gorgeCut ?? throat, dropMark, run * 0.45), shift(neck, run * 0.065, -depth * 0.63), neck);
+  if (j) {
+    // Diagram 32 draws a single unnumbered stroke across the roll. Estimate 1¾″ back
+    // from the notch and 2½″ deep.
+    const mouth = runPointAtLength(throat, [hollow], 1.75);
+    d.optionals.push([mouth, shift(mouth, -0.65, -2.5)]);
+  }
   const neckRun = rag
     ? [hollow, bow(frontHorn, pitch, -0.75, 0.15)]
     : [

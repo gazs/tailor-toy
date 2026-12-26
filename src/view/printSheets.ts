@@ -211,10 +211,15 @@ export function tileName(r: number, c: number): string {
 function artwork(paths: readonly Path[], input: PrintInput, k: number): string {
   const pt = (v: number) => n(v / k); // a width given in points, in world units
   let s = '';
+  const optional: Point[] = [];
   for (const a of input.annotations) {
     if (a.kind === 'guide') {
       const marking = a.role === 'fold' || a.role === 'marking';
       s += marking ? `0.8 0.2 0.2 RG ${pt(0.6)} w [] 0 d ` : `0.55 G ${pt(0.3)} w [${pt(4)} ${pt(3)}] 0 d `;
+      if (a.role === 'optional') {
+        s += `0.8 0.2 0.2 RG ${pt(0.6)} w `; // dashed like a guide, in the markings' ink
+        optional.push(a.b);
+      }
       s += `${n(a.a.x)} ${n(a.a.y)} m ${n(a.b.x)} ${n(a.b.y)} l S `;
     } else if (a.kind === 'button') {
       s += `0.8 0.2 0.2 RG ${pt(0.6)} w [] 0 d ${circle(a.at, a.diameter / 2)} S `;
@@ -228,6 +233,9 @@ function artwork(paths: readonly Path[], input: PrintInput, k: number): string {
   for (const p of input.points) {
     s += `${circle(p.at, 1.6 / k)} f `;
     s += `BT /F1 1 Tf ${n(label)} 0 0 ${n(-label)} ${n(p.at.x + 3 / k)} ${n(p.at.y - 3 / k)} Tm (${text(p.id)}) Tj ET `;
+  }
+  for (const at of optional) {
+    s += `BT /F1 1 Tf ${n(label)} 0 0 ${n(-label)} ${n(at.x + 3 / k)} ${n(at.y - 3 / k)} Tm (optional) Tj ET `;
   }
   s += '0 g ';
   for (let i = 0; i < input.pieces.length; i++) {

@@ -120,7 +120,8 @@ for (const a of annotations) {
   if (a.kind !== 'guide') continue;
   const marking = a.role === 'fold' || a.role === 'marking';
   const dash = marking ? '' : ' stroke-dasharray="0.15 0.1"';
-  const colour = marking ? '#c33' : '#999';
+  const colour = marking || a.role === 'optional' ? '#c33' : '#999';
+  if (a.role === 'optional') svg += `<text x="${a.b.x + 0.12}" y="${a.b.y}" font-size="0.32" fill="#c33">optional</text>`;
   svg += `<line x1="${a.a.x}" y1="${a.a.y}" x2="${a.b.x}" y2="${a.b.y}" stroke="${colour}" stroke-width="0.02"${dash}/>\n`;
 }
 for (const piece of pieces) {

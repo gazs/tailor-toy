@@ -4,7 +4,7 @@ The squared neck depth locates a point on the gorge. In the fitted coats, the la
 
 | Diagram | Reading |
 | --- | --- |
-| 32 | Use the tested jacket as a base and estimate the revers. The engraving supplies no absolute frame. |
+| 32 | Use the tested jacket as a base and estimate the revers. The optional gorge dart carries no figure: estimate its mouth 1¾″ back from the notch and its depth 2½″. The engraving supplies no absolute frame. |
 | 33 | Continue 49–47 by 1″ to 50. Measure 1″ back from 47 to 51 for the optional gorge dart, marked and not sewn. The drawn notch lies farther out than the printed construction gives. |
 | 35 | Continue 38–34 to the lapel end. Set the optional gorge dart ½″ behind 34. |
 | 37, 40 | Shape the front up to G or 42, letting the sleeve horns complete the neck. Keep the back neck at 7. The raglan seam starts slightly inside the engraving on the fixed frame. |

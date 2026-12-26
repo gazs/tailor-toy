@@ -40,6 +40,7 @@ export class Drawing {
   }
   readonly guides: [string, string][] = [];
   readonly markings: [Point, Point][] = [];
+  readonly optionals: [Point, Point][] = [];
   readonly buttons: Point[] = [];
   part = 'block';
   point = (id: number | string, p: Point, book: string, reading: string): Point => {
@@ -60,6 +61,7 @@ export class Drawing {
       labelled: this.points.map((q) => q.id),
       guides: this.guides,
       markings: this.markings,
+      optionals: this.optionals,
       buttons: this.buttons,
       buttonDiameter: OVERCOAT_BUTTON_DIAMETER,
     });

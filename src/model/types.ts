@@ -47,8 +47,11 @@ export type Annotation =
    * `marking` is the rest of what the finished piece carries and is not folded
    * along: a pocket mouth, a welt, a sleeve vent, the tick of a pitch mark. Same
    * reason for living here — none of them takes anything out of the outline.
+   *
+   * `optional` is a dart the draft marks and leaves unsewn. It is drawn dashed, and named
+   * at `b`, its inner end.
    */
-  | { kind: 'guide'; a: Point; b: Point; role: 'construction' | 'sweep' | 'fold' | 'marking' }
+  | { kind: 'guide'; a: Point; b: Point; role: 'construction' | 'sweep' | 'fold' | 'marking' | 'optional' }
   /** A numbered point from the draft, drawn as a dot with its label. */
   | { kind: 'mark'; at: Point; label: string }
   /**

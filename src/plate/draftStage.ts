@@ -119,8 +119,8 @@ export function stageRuns(
         ? [
             {
               points: [world(a.a), world(a.b)],
-              colour: a.role === 'fold' || a.role === 'marking' ? '#a8452f' : '#9aa3a8',
-              dashed: false,
+              colour: a.role === 'fold' || a.role === 'marking' || a.role === 'optional' ? '#a8452f' : '#9aa3a8',
+              dashed: a.role === 'optional',
               width: weights.guide,
             },
           ]

@@ -481,11 +481,11 @@ it('marks the half-inch mess jacket cut at 42 without taking it', () => {
   const centre = table.find(t => t.id === '42')!.at;
   expect(darts.some(d => d.kind === 'gorge')).toBe(false);
   const near = (q: { x: number; y: number }) => Math.abs(dist(flipPoint(q), centre) - 0.25) < 1e-8;
-  const leg = annotations.find(a => a.kind === 'guide' && a.role === 'marking' && (near(a.a) || near(a.b)));
+  const leg = annotations.find(a => a.kind === 'guide' && a.role === 'optional' && (near(a.a) || near(a.b)));
   if (leg?.kind !== 'guide') throw Error('Missing cut at 42');
   const tip = near(leg.a) ? leg.b : leg.a;
   const mouth = annotations.flatMap(a => {
-    if (a.kind !== 'guide' || a.role !== 'marking') return [];
+    if (a.kind !== 'guide' || a.role !== 'optional') return [];
     return dist(a.a, tip) < 1e-8 ? [flipPoint(a.b)] : dist(a.b, tip) < 1e-8 ? [flipPoint(a.a)] : [];
   });
   expect(mouth).toHaveLength(2);

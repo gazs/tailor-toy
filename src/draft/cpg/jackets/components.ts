@@ -274,7 +274,8 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
         ['A', 'C'],
         ['B', 'C'],
       ],
-      markings: [[rotate(p['43']), rotate(p['44'])], [rotate(gorgeMark[0]), rotate(gorgeMark[1])]],
+      markings: [[rotate(p['43']), rotate(p['44'])]],
+      optionals: [[rotate(gorgeMark[0]), rotate(gorgeMark[1])]],
       buttons: frontButtons(p).map(rotate),
     }),
   };

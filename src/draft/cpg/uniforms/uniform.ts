@@ -77,6 +77,7 @@ export function uniform(n: number, m: Measures) {
   const table: DraftedPoint[] = [];
   const pieces: Piece[] = [];
   const markings: [Point, Point][] = [];
+  const optionals: [Point, Point][] = [];
   const guides: [string, string][] = [];
   const buttons: Point[] = [];
   const rows: Point[] = [];
@@ -117,7 +118,7 @@ export function uniform(n: number, m: Measures) {
       // BP almost coincides with 17 on paper. Show its notch beside the printed number.
       labelled: table.map((t) => t.id).filter(id => id !== 'BP'),
       guides,
-      markings, folds, notchLength: 0.375,
+      markings, optionals, folds, notchLength: 0.375,
       notches: notches.map(([id, target]) => [id, flipPoint(target)] as const),
       buttons,
       buttonDiameter: great ? OVERCOAT_BUTTON_DIAMETER : 0.75,
@@ -1074,7 +1075,8 @@ export function uniform(n: number, m: Measures) {
           curve(move(peak, 0.65, 5), move(foot, 1, -4.4), foot),
         );
         const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ½in. cut at 42.', 'Measure ¼in. each way along the straight gorge beyond the roll. The plate draws both legs. Marked as optional and not taken at this chest.');
-        draw(along(location, notch, 0.25), move(location, -0.625, 3.1), along(location, gorge, 0.25));
+        const tip = flipPoint(move(location, -0.625, 3.1));
+        for (const end of [notch, gorge]) optionals.push([flipPoint(along(location, end, 0.25)), tip]);
       } else {
         // The roll from 56 meets the front just above 48. Round the
         // neckline into that intersection and continue the gorge to the tip.
@@ -1096,7 +1098,7 @@ export function uniform(n: number, m: Measures) {
           peak,
           foot, move(centre, 1.25),
         );
-        draw(location, move(location, -0.375, 3));
+        optionals.push([flipPoint(location), flipPoint(move(location, -0.375, 3))]);
       }
     } else {
       const run = army ? m.collar! / 6 - 0.25 : s / 6;
@@ -1833,7 +1835,7 @@ export function uniform(n: number, m: Measures) {
       fold(move(top, 1), reeferBreak);
       const mouth = along(gorgeEnd, gorgeBase, 1.5);
       // One stroke on p. 111: an optional dart, not taken.
-      draw(mouth, move(mouth, -0.75, 3));
+      optionals.push([flipPoint(mouth), flipPoint(move(mouth, -0.75, 3))]);
     }
   } else {
     // The greatcoats reach 28 on a downward slope rather than levelling

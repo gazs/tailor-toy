@@ -69,7 +69,7 @@ const dots: Dot[] = [];
 for (const [i, a] of annotations.entries()) {
   if (a.kind !== 'guide') continue;
   const marking = a.role === 'fold' || a.role === 'marking';
-  strokes.push({ role: 'guide', id: String(i), pts: [a.a, a.b], color: marking ? 'red' : 'grey', size: 's', locked: true, dash: marking ? 'solid' : 'dashed' });
+  strokes.push({ role: 'guide', id: String(i), pts: [a.a, a.b], color: marking || a.role === 'optional' ? 'red' : 'grey', size: 's', locked: true, dash: marking ? 'solid' : 'dashed' });
 }
 for (const piece of pieces) {
   strokes.push({ role: 'piece', id: piece.label ?? piece.id, pts: ring(applyToPath(piece.transform, piece.path)), color: 'black', size: 's', locked: true });

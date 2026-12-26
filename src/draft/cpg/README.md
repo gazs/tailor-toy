@@ -40,7 +40,7 @@ Use **Seam allowance** in the editor to see the sewing line. A net edge has no g
 | Diagram | Chest / waist / seat | Nape to waist | Construction |
 | --- | --- | --- | --- |
 | 11 | 42 / 44 / 44 | 18 | The seat is estimated from p. 12. Keep the opening and ¾″ stand net. The 1¼″ addition covers making up and seams together. Treat 22–23 as the intake once. The book adds seams from 38 and 39 after transfer to the pocket. The drawing shows the cut before transfer. Its 1″ width and pocket placement are estimates. |
-| 17 | 42 / 44 / 44 | 17½ | Close the wedge at the hem and the neck dart. Pocket and underarm cuts remain marked. |
+| 17 | 42 / 44 / 44 | 17½ | Close the wedge at the hem. The gorge dart is optional and stays unsewn. Pocket and underarm cuts remain marked. |
 | 29 | 40 / 42 / 42 | 17 | Sew the skirt to the sidebody and forepart as far as the cut at 48. Leave the extension to 46 net. |
 | 31 | 40 / 42 / 42 | 17¼ | The skirt joins the waist on both sides of the cut. The lower sweep is net. |
 | 44 | 40 / 42 / 42 | 17¼ | Keep the 2¼″ stand. Take ¼″ at 51 and the width 19–21 between 54 and 55. The depth of 52 and the fall to 53 are estimated. |
