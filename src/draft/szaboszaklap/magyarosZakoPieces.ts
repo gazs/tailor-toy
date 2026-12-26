@@ -15,7 +15,7 @@ import type { Path, Point } from '../../geom/types';
 import { edgeLength } from '../../geom/arclen';
 import { apply, applyToPath, fromTranslate } from '../../geom/mat';
 import { add, lerp, normalize, scale, sub } from '../../geom/vec';
-import { flatten, reverseRun, startTangent } from '../../geom/path';
+import { flatten, reverseRun } from '../../geom/path';
 import type { Mat } from '../../geom/types';
 import { makePiece } from '../../model/scene';
 import type { Annotation, Piece } from '../../model/types';
@@ -25,9 +25,9 @@ import { buildAnnotations } from '../annotations';
 import { at, halfway } from '../bookGeometry';
 import { figureIn, type SeamTuning } from '../figures';
 import { lastAnswer } from '../engine';
-import { breakAcross, insetCorner, joinSides, sewnFlat, type JoinSide, type Joins } from '../joins';
+import { type DraftJoin, cornerOf, joinSides, sewnFlat, type JoinSide, type Joins } from '../joins';
 import { fittedStandCollar } from '../mtoc2/standCollar';
-import { flipJoinSide, flipOutline, flipPoint, flipRing, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, flipOutline, flipRing, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { MAGYAROS_FIGURES, collarSpan, draftMagyaros, type MagyarosEdges, type MagyarosPointId, type MagyarosPoints } from './magyarosZako';
 import { MAGYAROS_EXAMPLE_MEASURES, type MagyarosMeasures } from './measures';
 
@@ -133,20 +133,11 @@ function centreLine(p: MagyarosPoints, e: MagyarosEdges): [Point, Point][] {
 // ---------------------------------------------------------------------------
 
 export type MagyarosJoinName = 'shoulderSeam' | 'sideSeam' | 'sidePanelSeam' | 'centreBackSeam';
-export interface MagyarosJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type MagyarosJoin = DraftJoin;
 
 /** A join's side with its body landmark and its sewing corner, both edges carrying `by`. */
-export const sewnCorner = (s: JoinSide, body: Point, crossing: Path, by: number): JoinSide => ({
-  ...s, body, inset: insetCorner(s.at, s.along, startTangent(crossing.start, crossing.segments), by, by),
-});
+export const sewnCorner = (s: JoinSide, body: Point, crossing: Path, by: number): JoinSide =>
+  cornerOf({ ...s, body }, crossing, by, by);
 
 /** `sideSeam` is the blade seam, back to side piece; `sidePanelSeam` the page's oldalvarrás. */
 export function magyarosJoinSet(p: MagyarosPoints, e: MagyarosEdges): Record<MagyarosJoinName, MagyarosJoin> {
@@ -194,13 +185,7 @@ export function magyarosJoins(m: MagyarosMeasures): Joins {
 
 /** Joins in drafting space as the Viewer takes them. */
 export function joinDefs(set: Readonly<Record<string, MagyarosJoin>>): Joins {
-  return Object.fromEntries(Object.entries(set).map(([name, j]) => [name, {
-    onto: { pieceLabel: j.onto, side: flipJoinSide(j.sides.onto) },
-    moving: { pieceLabel: j.moving, side: flipJoinSide(j.sides.moving) },
-    crossingEdge: j.crossingEdge,
-    breakDeg: breakAcross(j.crossing.arriving, j.crossing.leaving, magyarosSewnAlong(j)),
-    overlap: { ...j.lap, toward: flipPoint(j.toward) },
-  }]));
+  return Object.fromEntries(Object.entries(set).map(([name, j]) => [name, joinToWorld(j)]));
 }
 
 /** Half the finished waist: the line T–U less the cuts and the skirt left out. */

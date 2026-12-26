@@ -8,18 +8,18 @@
  * The back's side seam is ½in the longer below the waist by the brief's own instruction.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
-import type { Mat, Path, Point } from '../../geom/types';
+import { reverseRun } from '../../geom/path';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { WAISTCOAT_SEAM_ALLOWANCE } from '../waistcoatMeasures';
 import {
   VINCENT_WAISTCOAT_EXAMPLE_MEASURES,
@@ -30,15 +30,7 @@ import { draftVincentWaistcoatPieces } from './waistcoatPieces';
 
 export type VincentWaistcoatJoinName = 'shoulderSeam' | 'sideSeam' | 'centreBackSeam';
 
-export interface VincentWaistcoatJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type VincentWaistcoatJoin = DraftJoin;
 
 const A = WAISTCOAT_SEAM_ALLOWANCE;
 const SEAMED = { by: 2 * A, ontoAllowance: A };
@@ -58,10 +50,6 @@ export function vincentWaistcoatJoinSet(
 
   const inTheBack = (side: JoinSide): JoinSide => ({ ...side, body: p['C'] });
   const inTheForepart = (side: JoinSide): JoinSide => ({ ...side, body: p['D′'] });
-  const cornerOf = (side: JoinSide, crossing: Path, seamBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, crossingBy),
-  });
 
   const shoulder = joinSides({ onto: reverseRun(edge('back shoulder')), moving: reverseRun(edge('forepart shoulder')) });
   const side = joinSides({ onto: edge('back side seam'), moving: edge('forepart side seam') });
@@ -107,9 +95,7 @@ export function vincentWaistcoatJoinSet(
   };
 }
 
-export function sewnAlong(join: VincentWaistcoatJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /** The corner left in the crossing edge at each join, in degrees. */
 export function vincentWaistcoatBreaks(
@@ -129,17 +115,7 @@ export function vincentWaistcoatJoins(m: VincentWaistcoatMeasures = VINCENT_WAIS
   const set = vincentWaistcoatJoinSet(points, edges);
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [VincentWaistcoatJoinName, VincentWaistcoatJoin][]) {
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join);
   }
   return out;
-}
-
-function toWorld(join: VincentWaistcoatJoin): JoinDef {
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    breakDeg: breakAcross(join.crossing.arriving, join.crossing.leaving, sewnAlong(join)),
-    overlap: { by: join.lap.by, ontoAllowance: join.lap.ontoAllowance, toward: flipPoint(join.toward) },
-  };
 }

@@ -1,3 +1,5 @@
+import { cornerOf, type DraftJoin } from '../../src/draft/joins';
+import { joinToWorld } from '../../src/draft/pieces';
 import { asPath, pathView } from '../../src/draft/seams';
 import { circleCrossingToward } from '../../src/draft/bookGeometry';
 import { unitDirection } from '../../src/geom/vec';
@@ -38,4 +40,21 @@ it('distinguishes a copied path from a view of the run', () => {
   expect(path.segments).not.toBe(run.segments);
   expect(path.segments[0]).toBe(run.segments[0]);
   expect(pathView(run, start).segments).toBe(run.segments);
+});
+
+it('flips join landmarks and keeps an omitted break distinct from zero', () => {
+  const at = { x: 0, y: 2 }, along = { x: 0, y: 1 }, body = { x: 2, y: 4 };
+  const leaving = { start: at, segments: [{ kind: 'line', to: body }] } as const;
+  const side = cornerOf({ at, along, body }, leaving, 0, 0);
+  expect(side).toEqual(cornerOf({ at, along, body }, { x: 2, y: 2 }, 0, 0));
+  const join: DraftJoin = {
+    sides: { onto: side, moving: side }, crossing: { arriving: leaving, leaving },
+    onto: 'back', moving: 'front', crossingEdge: 'scye', toward: body,
+    lap: { by: 0, ontoAllowance: 0 },
+  };
+  const world = joinToWorld(join, 'omit');
+  expect(world).not.toHaveProperty('breakDeg');
+  expect(world.onto.side.inset).toEqual({ x: 0, y: -2 });
+  expect(world.overlap).toEqual({ by: 0, ontoAllowance: 0, toward: { x: 2, y: -4 } });
+  expect(joinToWorld(join).breakDeg).toBeTypeOf('number');
 });

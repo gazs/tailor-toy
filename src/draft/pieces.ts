@@ -31,7 +31,7 @@ import { normalTo } from './bookGeometry';
 import type { Annotation, Piece } from '../model/types';
 import type { AllowedRing } from './allowances';
 import type { DraftPoints } from './engine';
-import { joinSideAtTangent, type JoinSide } from './joins';
+import { breakAcross, joinSideAtTangent, sewnAlong, type DraftJoin, type JoinDef, type JoinSide } from './joins';
 import type { SeamRun } from './seams';
 
 // ---------------------------------------------------------------------------
@@ -90,6 +90,18 @@ export function flipJoinSide(side: JoinSide): JoinSide {
     // does not satisfy `{ body?: Point }`.
     ...(side.body === undefined ? {} : { body: apply(FLIP, side.body) }),
     ...(side.inset === undefined ? {} : { inset: apply(FLIP, side.inset) }),
+  };
+}
+
+/** Measure the break in drafting space. Some drafts intentionally withhold it. */
+export function joinToWorld(join: DraftJoin, angle: 'measure' | 'omit' = 'measure'): JoinDef {
+  const { sides, crossing, lap } = join;
+  return {
+    onto: { pieceLabel: join.onto, side: flipJoinSide(sides.onto) },
+    moving: { pieceLabel: join.moving, side: flipJoinSide(sides.moving) },
+    crossingEdge: join.crossingEdge,
+    ...(angle === 'omit' ? {} : { breakDeg: breakAcross(crossing.arriving, crossing.leaving, sewnAlong(join)) }),
+    overlap: { by: lap.by, ontoAllowance: lap.ontoAllowance, toward: flipPoint(join.toward) },
   };
 }
 

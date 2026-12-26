@@ -23,20 +23,19 @@
  * other and these do not.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
+import { reverseRun } from '../../geom/path';
 import { halfway } from '../bookGeometry';
-import type { Mat, Path, Point } from '../../geom/types';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { LADIES_JACKET_EXAMPLE_MEASURES, type LadiesJacketMeasures } from './ladiesMeasures';
 import { draftPanelJacketPieces } from './panelJacketPieces';
 import type { PanelJacketPoints } from './panelJacket';
@@ -44,15 +43,7 @@ import type { PanelJacketPoints } from './panelJacket';
 export type PanelJacketJoinName = 'shoulderSeam' | 'sideSeam' | 'sidePanelSeam' | 'frontPanelSeam' | 'centreBackSeam';
 
 /** One join, in **drafting space** (y up). */
-export interface PanelJacketJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type PanelJacketJoin = DraftJoin;
 
 /** Net: no turning on any edge. */
 const NET = { by: 0, ontoAllowance: 0 };
@@ -78,10 +69,8 @@ export function panelJacketJoinSet(
   const inTheFrontPanel = (side: JoinSide): JoinSide => ({ ...side, body: halfway(p['20'], p['C']) });
 
   // Net, so the corner is the drafted point itself: zero in along either edge.
-  const cornerOf = (side: JoinSide, crossing: Path): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), 0, 0),
-  });
+  const netCorner = (side: JoinSide, crossing: Path): JoinSide =>
+    cornerOf(side, crossing, 0, 0);
 
   const shoulder = joinSides({
     onto: reverseRun(edge('back shoulder')),
@@ -95,8 +84,8 @@ export function panelJacketJoinSet(
   return {
     shoulderSeam: {
       sides: {
-        onto: cornerOf(inTheBack(shoulder.onto), backScye),
-        moving: cornerOf(inTheSidePanel(shoulder.moving), frontScye),
+        onto: netCorner(inTheBack(shoulder.onto), backScye),
+        moving: netCorner(inTheSidePanel(shoulder.moving), frontScye),
       },
       crossing: { arriving: reverseRun(backScye), leaving: frontScye },
       onto: 'back',
@@ -107,8 +96,8 @@ export function panelJacketJoinSet(
     },
     sideSeam: {
       sides: {
-        onto: cornerOf(inTheBack(side.onto), reverseRun(backScye)),
-        moving: cornerOf(inTheSidebody(side.moving), edge('sidebody step')),
+        onto: netCorner(inTheBack(side.onto), reverseRun(backScye)),
+        moving: netCorner(inTheSidebody(side.moving), edge('sidebody step')),
       },
       crossing: { arriving: backScye, leaving: sidebodyScye },
       onto: 'back',
@@ -119,8 +108,8 @@ export function panelJacketJoinSet(
     },
     sidePanelSeam: {
       sides: {
-        onto: cornerOf(inTheSidebody(sidePanel.onto), reverseRun(sidebodyScye)),
-        moving: cornerOf(inTheSidePanel(sidePanel.moving), reverseRun(frontScye)),
+        onto: netCorner(inTheSidebody(sidePanel.onto), reverseRun(sidebodyScye)),
+        moving: netCorner(inTheSidePanel(sidePanel.moving), reverseRun(frontScye)),
       },
       // Both halves level at 24 by construction — the one armhole crossing settled outright.
       crossing: { arriving: sidebodyScye, leaving: reverseRun(frontScye) },
@@ -132,8 +121,8 @@ export function panelJacketJoinSet(
     },
     frontPanelSeam: {
       sides: {
-        onto: cornerOf(inTheSidePanel(frontPanel.onto), edge('side panel shoulder')),
-        moving: cornerOf(inTheFrontPanel(frontPanel.moving), reverseRun(edge('front panel shoulder'))),
+        onto: netCorner(inTheSidePanel(frontPanel.onto), edge('side panel shoulder')),
+        moving: netCorner(inTheFrontPanel(frontPanel.moving), reverseRun(edge('front panel shoulder'))),
       },
       // The shoulder crosses the panel seam: along the side panel's shoulder to 22, and away
       // along the front panel's from 18 to the neck point.
@@ -146,7 +135,7 @@ export function panelJacketJoinSet(
     },
     centreBackSeam: {
       sides: (() => {
-        const withCorner = cornerOf({ ...spine.onto, body: p['8'] }, edge('back neck'));
+        const withCorner = netCorner({ ...spine.onto, body: p['8'] }, edge('back neck'));
         return { onto: withCorner, moving: withCorner };
       })(),
       crossing: mirrorCrossingEdges(edge('back neck')),
@@ -173,9 +162,7 @@ export function panelJacketBreaks(
 }
 
 /** The transform that lays this join's moving piece flat against the staying one, in drafting space. */
-export function sewnAlong(join: PanelJacketJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /**
  * The joins in the space the finished pieces are handed back in — y down. The side seam
@@ -188,23 +175,7 @@ export function panelJacketJoins(m: LadiesJacketMeasures = LADIES_JACKET_EXAMPLE
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [PanelJacketJoinName, PanelJacketJoin][]) {
     if (name === 'sideSeam') continue;
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join);
   }
   return out;
-}
-
-function toWorld(join: PanelJacketJoin): JoinDef {
-  const breakDeg = breakAcross(join.crossing.arriving, join.crossing.leaving, sewnAlong(join));
-  const overlap: JoinOverlap = {
-    by: join.lap.by,
-    ontoAllowance: join.lap.ontoAllowance,
-    toward: flipPoint(join.toward),
-  };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    breakDeg,
-    overlap,
-  };
 }

@@ -581,3 +581,26 @@ export interface JoinDef {
 
 /** A draft's joins, by name. Not every draft has both, or either. */
 export type Joins = Partial<Record<JoinName, JoinDef>>;
+
+/** A sewing corner may be specified by the outgoing path or its known tangent. */
+export function cornerOf(side: JoinSide, crossing: Path | Point, seamBy: number, crossingBy: number): JoinSide {
+  const tangent = 'segments' in crossing ? startTangent(crossing.start, crossing.segments) : crossing;
+  return { ...side, inset: insetCorner(side.at, side.along, tangent, seamBy, crossingBy) };
+}
+
+/** A crossing in drafting space, before the piece outlines are flipped for the viewer. */
+export interface DraftJoin {
+  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
+  /** The staying edge arrives at the corner and the moving edge leaves it. */
+  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
+  readonly onto: string;
+  readonly moving: string;
+  readonly crossingEdge: string;
+  /** Landmark inside the staying piece that gives the lap direction. */
+  readonly toward: Point;
+  readonly lap: Pick<JoinOverlap, 'by' | 'ontoAllowance'>;
+}
+
+export function sewnAlong(join: Pick<DraftJoin, 'sides'>): Mat {
+  return sewnFlat(join.sides.onto, join.sides.moving);
+}

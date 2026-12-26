@@ -32,20 +32,18 @@
  * figures are printed in `test/draft/fcWaistcoat.test.ts` rather than restated here.
  */
 
-import { startTangent } from '../../geom/path';
 import { reverseRun } from '../../geom/path';
-import type { Mat, Path, Point } from '../../geom/types';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { WAISTCOAT_SEAM_ALLOWANCE } from '../waistcoatMeasures';
 import { draftFcWaistcoatPieces } from './waistcoatPieces';
 import {
@@ -57,17 +55,7 @@ import {
 /** The three seams this garment is assembled by. A subset of `JoinName`. */
 export type FcWaistcoatJoinName = 'shoulderSeam' | 'sideSeam' | 'centreBackSeam';
 
-export interface FcWaistcoatJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  /** The edge that crosses the stitching: this piece's, running **into** the corner, and the other's running **out** of it. */
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  /** A landmark in the **onto** piece's body — the direction the moving piece laps in. */
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type FcWaistcoatJoin = DraftJoin;
 
 const A = WAISTCOAT_SEAM_ALLOWANCE;
 
@@ -102,11 +90,6 @@ export function fcWaistcoatJoinSet(
   // these three seams as a point in their piece can be.
   const inTheBack = (side: JoinSide): JoinSide => ({ ...side, body: p['1'] });
   const inTheForepart = (side: JoinSide): JoinSide => ({ ...side, body: p['17'] });
-
-  const cornerOf = (side: JoinSide, crossing: Path, seamBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, crossingBy),
-  });
 
   // The forepart's side of the shoulder seam is **22 → 19, not 22 → 20**: *"the dash
   // line projection above 19-20"* is where the neck's ¼in *"is turned in to the
@@ -208,9 +191,7 @@ export function fcWaistcoatBreaks(
 }
 
 /** The transform that lays this join's moving piece flat against the staying one, in drafting space. */
-export function sewnAlong(join: FcWaistcoatJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /** The three joins in the space the finished pieces are handed back in — y down. */
 export function fcWaistcoatJoins(m: FcWaistcoatMeasures = FC_WAISTCOAT_EXAMPLE_MEASURES): Joins {
@@ -219,21 +200,7 @@ export function fcWaistcoatJoins(m: FcWaistcoatMeasures = FC_WAISTCOAT_EXAMPLE_M
 
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [FcWaistcoatJoinName, FcWaistcoatJoin][]) {
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join, 'omit');
   }
   return out;
-}
-
-function toWorld(join: FcWaistcoatJoin): JoinDef {
-  const overlap: JoinOverlap = {
-    by: join.lap.by,
-    ontoAllowance: join.lap.ontoAllowance,
-    toward: flipPoint(join.toward),
-  };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    overlap,
-  };
 }

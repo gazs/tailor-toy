@@ -13,35 +13,26 @@
  * reported, not hidden.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
+import { reverseRun } from '../../geom/path';
 import { halfway } from '../bookGeometry';
-import type { Mat, Path, Point } from '../../geom/types';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { SRJM_JACKET_EXAMPLE_MEASURES, SRJM_SEAM_ALLOWANCE, type SrjmJacketMeasures } from './srjmMeasures';
 import { draftSrjmJacketPieces } from './jacketPieces';
 import type { SrjmJacketPoints } from './jacket';
 
 export type SrjmJacketJoinName = 'shoulderSeam' | 'sideSeam' | 'sidePanelSeam' | 'centreBackSeam';
 
-export interface SrjmJacketJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type SrjmJacketJoin = DraftJoin;
 
 const A = SRJM_SEAM_ALLOWANCE;
 const SEAMED = { by: 2 * A, ontoAllowance: A };
@@ -63,10 +54,6 @@ export function srjmJacketJoinSet(
   const inTheBack = (side: JoinSide): JoinSide => ({ ...side, body: p['1'] });
   const inTheSidebody = (side: JoinSide): JoinSide => ({ ...side, body: halfway(p['20'], p['38']) });
   const inTheForepart = (side: JoinSide): JoinSide => ({ ...side, body: p['31'] });
-  const cornerOf = (side: JoinSide, crossing: Path, seamBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, crossingBy),
-  });
 
   // Taken at the scye end: 16 on the back, 34 on the forepart.
   const shoulder = joinSides({ onto: reverseRun(edge('back shoulder')), moving: reverseRun(edge('forepart shoulder')) });
@@ -144,28 +131,14 @@ export function srjmJacketBreaks(m: SrjmJacketMeasures = SRJM_JACKET_EXAMPLE_MEA
   return out;
 }
 
-export function sewnAlong(join: SrjmJacketJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 export function srjmJacketJoins(m: SrjmJacketMeasures = SRJM_JACKET_EXAMPLE_MEASURES): Joins {
   const { points, edges } = draftSrjmJacketPieces(m);
   const set = srjmJacketJoinSet(points, edges);
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [SrjmJacketJoinName, SrjmJacketJoin][]) {
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join);
   }
   return out;
-}
-
-function toWorld(join: SrjmJacketJoin): JoinDef {
-  const breakDeg = breakAcross(join.crossing.arriving, join.crossing.leaving, sewnAlong(join));
-  const overlap: JoinOverlap = { by: join.lap.by, ontoAllowance: join.lap.ontoAllowance, toward: flipPoint(join.toward) };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    breakDeg,
-    overlap,
-  };
 }

@@ -28,7 +28,7 @@ import { insetStretches } from '../../geom/offset';
 import { cutLine, type AllowedRing } from '../allowances';
 import { buildAnnotations } from '../annotations';
 import type { SeamTuning } from '../figures';
-import { breakAcross, insetCorner, carriedAcross, joinSideAtTangent, joinSides, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
+import { cornerOf, breakAcross, carriedAcross, joinSideAtTangent, joinSides, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
 import { copy, flipJoinSide, flipOutline, flipPoint, flipRing } from '../pieces';
 import { asPath, buildRun, type SeamRun } from '../seams';
 import { draftSrjmJacketPieces } from './jacketPieces';
@@ -351,11 +351,8 @@ export function srjmSleeveJoins(m: SrjmSleeveMeasures = SRJM_SLEEVE_EXAMPLE_MEAS
   const e = (name: string): Path => edges[name]!;
   const inTheTop: Point = { x: p['16'].x / 2, y: p['11'].y };
   const inTheUnder: Point = { x: p['17'].x / 2, y: p['11'].y };
-  const corner = (side: JoinSide, body: Point, crossing: Path, crossingBy: number): JoinSide => ({
-    ...side,
-    body,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), A, crossingBy),
-  });
+  const corner = (side: JoinSide, body: Point, crossing: Path, crossingBy: number): JoinSide =>
+    cornerOf({ ...side, body }, crossing, A, crossingBy);
   // The top head ends at 6 and the under head at SUF. Align the actual
   // stitching intersections, including the loop trimmed at the UF step.
   const forearmSeam: JoinDef = (() => {

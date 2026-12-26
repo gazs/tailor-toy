@@ -41,19 +41,18 @@
  * back. That V is the vent's spring, and it is the book's.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
-import type { Mat, Path, Point } from '../../geom/types';
+import { reverseRun } from '../../geom/path';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { JACKET_SEAM_ALLOWANCE, type JacketMeasures } from '../jacketMeasures';
 import { draftOvercoatPieces, OVERCOAT_EXAMPLE_MEASURES } from './overcoatPieces';
 import type { OvercoatPoints } from './overcoat';
@@ -62,15 +61,7 @@ import type { OvercoatPoints } from './overcoat';
 export type OvercoatJoinName = 'shoulderSeam' | 'sideSeam' | 'centreBackSeam';
 
 /** One join, in **drafting space** (y up). */
-export interface OvercoatJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type OvercoatJoin = DraftJoin;
 
 const A = JACKET_SEAM_ALLOWANCE;
 
@@ -97,11 +88,6 @@ export function overcoatJoinSet(
   // a flag: `docs/mistakes.md` §19. Both landmarks are on the garment's own centre lines.
   const inTheBack = (side: JoinSide): JoinSide => ({ ...side, body: p['2'] });
   const inTheForepart = (side: JoinSide): JoinSide => ({ ...side, body: p['22'] });
-
-  const cornerOf = (side: JoinSide, crossing: Path, seamBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, crossingBy),
-  });
 
   // Taken at 15/25, the SCYE end, because that is the end the scye crosses and the scye is
   // what this file exists to check. The two seams are not the same length: the back is
@@ -184,9 +170,7 @@ export function overcoatBreaksOf(
 }
 
 /** The transform that lays this join's moving piece flat against the staying one, in drafting space. */
-export function sewnAlong(join: OvercoatJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /**
  * The joins in the space the finished pieces are handed back in — y down. The **side seam is
@@ -202,23 +186,7 @@ export function overcoatJoinsOf(points: OvercoatPoints, edges: Readonly<Record<s
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [OvercoatJoinName, OvercoatJoin][]) {
     if (name === 'sideSeam') continue;
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join);
   }
   return out;
-}
-
-function toWorld(join: OvercoatJoin): JoinDef {
-  const breakDeg = breakAcross(join.crossing.arriving, join.crossing.leaving, sewnAlong(join));
-  const overlap: JoinOverlap = {
-    by: join.lap.by,
-    ontoAllowance: join.lap.ontoAllowance,
-    toward: flipPoint(join.toward),
-  };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    breakDeg,
-    overlap,
-  };
 }

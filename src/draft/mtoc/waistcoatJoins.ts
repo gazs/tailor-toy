@@ -48,19 +48,18 @@
  * below the slit, and that is the garment, not an error.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
-import type { Mat, Path, Point } from '../../geom/types';
+import { reverseRun } from '../../geom/path';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
-  sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { WAISTCOAT_EXAMPLE_MEASURES, WAISTCOAT_SEAM_ALLOWANCE, type WaistcoatMeasures } from '../waistcoatMeasures';
 import { draftWaistcoatPieces } from './waistcoatPieces';
 import type { WaistcoatPoints } from './singleBreastedWaistcoat';
@@ -77,18 +76,7 @@ export type WaistcoatJoinName = 'shoulderSeam' | 'sideSeam' | 'centreBackSeam';
  * a reflection preserves the angle between two directions. Only `waistcoatJoins`
  * converts, and it does it in one place.
  */
-export interface WaistcoatJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  /** The edge that crosses the stitching: this piece's, running **into** the corner, and the other's running **out** of it. */
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  /** A landmark in the **onto** piece's body — the direction the moving piece laps in. */
-  readonly toward: Point;
-  /** The two pieces' allowances added together, and the staying piece's share of it. */
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type WaistcoatJoin = DraftJoin;
 
 const A = WAISTCOAT_SEAM_ALLOWANCE;
 
@@ -144,10 +132,6 @@ export function waistcoatJoinSet(
    * `crossing` is the direction that edge leaves the corner in — read off the run rather
    * than a chord, because it is a corner and the corner is local.
    */
-  const cornerOf = (side: JoinSide, crossing: Path, seamBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, crossingBy),
-  });
 
   // The forepart's side of the shoulder seam is **18 → 16, not 18 → C**, and one word does
   // it: *"Continue the run of forepart shoulder ¾″ **beyond** 16 to C."* You continue a run
@@ -278,9 +262,7 @@ export function waistcoatBreaks(
 }
 
 /** The transform that lays this join's moving piece flat against the staying one, in drafting space. */
-export function sewnAlong(join: WaistcoatJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /**
  * The three joins in the space the finished pieces are handed back in — y down, the
@@ -296,27 +278,7 @@ export function waistcoatJoins(m: WaistcoatMeasures = WAISTCOAT_EXAMPLE_MEASURES
 
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [WaistcoatJoinName, WaistcoatJoin][]) {
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join);
   }
   return out;
-}
-
-function toWorld(join: WaistcoatJoin): JoinDef {
-  // Handed over rather than left to `waistcoatBreaks`, so the number reaches anything
-  // reading the registry. Without it `draft:table` printed "corner not worked out"
-  // against all three of this draft's joins — the three the source README argues are
-  // square by construction, and the whole reason `waistcoatJoins.ts` exists.
-  const corner = breakAcross(join.crossing.arriving, join.crossing.leaving, sewnAlong(join));
-  const overlap: JoinOverlap = {
-    by: join.lap.by,
-    ontoAllowance: join.lap.ontoAllowance,
-    toward: flipPoint(join.toward),
-  };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    breakDeg: corner,
-    overlap,
-  };
 }

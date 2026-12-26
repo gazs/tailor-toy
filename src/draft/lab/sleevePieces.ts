@@ -34,7 +34,7 @@ import type { Annotation, Piece } from '../../model/types';
 import { buildAnnotations } from '../annotations';
 import { cutLine, type AllowedRing } from '../allowances';
 import type { SeamTuning } from '../figures';
-import { breakAcross, breakDeg, insetCorner, joinSideAtTangent, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
+import { cornerOf, breakAcross, breakDeg, insetCorner, joinSideAtTangent, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
 import { copy, flipJoinSide, flipOutline, flipPoint, flipRing } from '../pieces';
 import { LAB_SEAM_ALLOWANCE } from './labMeasures';
 import {
@@ -186,11 +186,8 @@ export function labSleeveJoins(m: LabSleeveMeasures = LAB_SLEEVE_EXAMPLE_MEASURE
   const inTheTop: Point = { x: p['11'].x, y: (p['12'].y + p['14'].y) / 2 };
   const inTheUnder: Point = { x: p['11'].x, y: (p['12'].y + p['14'].y) / 2 - 0.5 };
   const leaving = (path: Path): Point => startTangent(path.start, path.segments);
-  const corner = (side: JoinSide, body: Point, crossing: Point, alongBy: number, crossingBy: number): JoinSide => ({
-    ...side,
-    body,
-    inset: insetCorner(side.at, side.along, crossing, alongBy, crossingBy),
-  });
+  const corner = (side: JoinSide, body: Point, crossing: Point, alongBy: number, crossingBy: number): JoinSide =>
+    cornerOf({ ...side, body }, crossing, alongBy, crossingBy);
   const def = (onto: JoinSide, moving: JoinSide, arriving: Path, leavingEdge: Path): JoinDef => ({
     onto: { pieceLabel: 'topsleeve', side: flipJoinSide(onto) },
     moving: { pieceLabel: 'undersleeve', side: flipJoinSide(moving) },

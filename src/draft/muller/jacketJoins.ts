@@ -41,19 +41,19 @@
  * lengths and the corners would not land.
  */
 
-import { startTangent, reverseRun } from '../../geom/path';
-import type { Mat, Path, Point } from '../../geom/types';
+import { reverseRun } from '../../geom/path';
+import type { Path } from '../../geom/types';
 import {
+  type DraftJoin,
+  cornerOf,
+  sewnAlong,
   breakAcross,
-  insetCorner,
   joinSides,
   sewnFlat,
-  type JoinDef,
-  type JoinOverlap,
   type JoinSide,
   type Joins,
 } from '../joins';
-import { flipJoinSide, flipPoint, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
+import { joinToWorld, mirrorCrossingEdges, mirrorJoinSides } from '../pieces';
 import { draftMullerJacketPieces } from './jacketPieces';
 import {
   MULLER_JACKET_EXAMPLE_MEASURES,
@@ -64,17 +64,7 @@ import {
 /** The four seams this garment is assembled by. */
 export type MullerJacketJoinName = 'shoulderSeam' | 'sideSeam' | 'sidePanelSeam' | 'centreBackSeam';
 
-export interface MullerJacketJoin {
-  readonly sides: { readonly onto: JoinSide; readonly moving: JoinSide };
-  /** The edge that crosses the stitching: this piece's, running **into** the corner, and the other's running **out** of it. */
-  readonly crossing: { readonly arriving: Path; readonly leaving: Path };
-  readonly onto: string;
-  readonly moving: string;
-  readonly crossingEdge: string;
-  /** A landmark in the **onto** piece's body — the direction the moving piece laps in. */
-  readonly toward: Point;
-  readonly lap: { readonly by: number; readonly ontoAllowance: number };
-}
+export type MullerJacketJoin = DraftJoin;
 
 /**
  * Nothing laps anywhere, because the draft is net on every edge. A zero rather
@@ -104,12 +94,8 @@ export function mullerJacketJoinSet(
   const sideBody = { x: (p.sidePanelBackChest.x + p.sidePanelFrontChest.x) / 2, y: p.chestCB.y };
   const frontBody = p.chestCF;
 
-  const cornerOf = (side: JoinSide, crossing: Path): JoinSide => ({
-    ...side,
-    // Net on both the seam and the edge that crosses it, so the sewing corner is the
-    // drafted corner. Computed rather than assumed, so it follows if that changes.
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), NET.by, NET.by),
-  });
+  const netCorner = (side: JoinSide, crossing: Path): JoinSide =>
+    cornerOf(side, crossing, NET.by, NET.by);
 
   const shoulder = joinSides({
     onto: reverseRun(edge('back shoulder')),
@@ -130,8 +116,8 @@ export function mullerJacketJoinSet(
     // transition is correct and needs no adjustment."*
     shoulderSeam: {
       sides: {
-        onto: cornerOf({ ...shoulder.onto, body: backBody }, backScye),
-        moving: cornerOf({ ...shoulder.moving, body: frontBody }, frontScye),
+        onto: netCorner({ ...shoulder.onto, body: backBody }, backScye),
+        moving: netCorner({ ...shoulder.moving, body: frontBody }, frontScye),
       },
       crossing: {
         // Round the armhole: up the back scye to the shoulder point, across the seam,
@@ -152,8 +138,8 @@ export function mullerJacketJoinSet(
     // leaves on its declared bearing, so this is the corner p. 90 asks you to blend.
     sideSeam: {
       sides: {
-        onto: cornerOf({ ...backSide.onto, body: backBody }, reverseRun(backScye)),
-        moving: cornerOf({ ...backSide.moving, body: sideBody }, reverseRun(sideScye)),
+        onto: netCorner({ ...backSide.onto, body: backBody }, reverseRun(backScye)),
+        moving: netCorner({ ...backSide.moving, body: sideBody }, reverseRun(sideScye)),
       },
       crossing: {
         arriving: backScye,
@@ -176,8 +162,8 @@ export function mullerJacketJoinSet(
     // was 12.6° before.
     sidePanelSeam: {
       sides: {
-        onto: cornerOf({ ...frontSide.onto, body: sideBody }, sideScye),
-        moving: cornerOf({ ...frontSide.moving, body: frontBody }, reverseRun(frontScye)),
+        onto: netCorner({ ...frontSide.onto, body: sideBody }, sideScye),
+        moving: netCorner({ ...frontSide.moving, body: frontBody }, reverseRun(frontScye)),
       },
       crossing: {
         arriving: frontScye,
@@ -198,7 +184,7 @@ export function mullerJacketJoinSet(
     centreBackSeam: {
       sides: (() => {
         // Off the centre back line — `chestCB` is ON it, so it names no side of it.
-        const withCorner = cornerOf({ ...spine.onto, body: p.bwChest }, edge('back neck'));
+        const withCorner = netCorner({ ...spine.onto, body: p.bwChest }, edge('back neck'));
         return { onto: withCorner, moving: withCorner };
       })(),
       // One of the two crossings. The back's hem crosses this join at `cbHem` exactly
@@ -250,9 +236,7 @@ export function mullerJacketNeckBreak(m: MullerJacketMeasures = MULLER_JACKET_EX
 }
 
 /** The transform that lays this join's moving piece flat against the staying one, in drafting space. */
-export function sewnAlong(join: MullerJacketJoin): Mat {
-  return sewnFlat(join.sides.onto, join.sides.moving);
-}
+export { sewnAlong } from '../joins';
 
 /** The four joins in the space the finished pieces are handed back in — y down. */
 export function mullerJacketJoins(m: MullerJacketMeasures = MULLER_JACKET_EXAMPLE_MEASURES): Joins {
@@ -261,21 +245,7 @@ export function mullerJacketJoins(m: MullerJacketMeasures = MULLER_JACKET_EXAMPL
 
   const out: Joins = {};
   for (const [name, join] of Object.entries(set) as [MullerJacketJoinName, MullerJacketJoin][]) {
-    out[name] = toWorld(join);
+    out[name] = joinToWorld(join, 'omit');
   }
   return out;
-}
-
-function toWorld(join: MullerJacketJoin): JoinDef {
-  const overlap: JoinOverlap = {
-    by: join.lap.by,
-    ontoAllowance: join.lap.ontoAllowance,
-    toward: flipPoint(join.toward),
-  };
-  return {
-    onto: { pieceLabel: join.onto, side: flipJoinSide(join.sides.onto) },
-    moving: { pieceLabel: join.moving, side: flipJoinSide(join.sides.moving) },
-    crossingEdge: join.crossingEdge,
-    overlap,
-  };
 }

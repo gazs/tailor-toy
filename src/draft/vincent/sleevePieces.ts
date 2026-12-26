@@ -19,7 +19,7 @@ import { buildAnnotations } from '../annotations';
 import { cutLine, FINISHED_EDGE, type AllowedRing } from '../allowances';
 import type { SeamTuning } from '../figures';
 import { lastAnswer } from '../engine';
-import { breakAcross, insetCorner, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
+import { cornerOf, breakAcross, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
 import { JACKET_SEAM_ALLOWANCE } from '../jacketMeasures';
 import { copy, flipJoinSide, flipOutline, flipPoint, flipRing } from '../pieces';
 import { VINCENT_LOUNGE_EXAMPLE_MEASURES, type VincentLoungeMeasures } from './loungeMeasures';
@@ -87,10 +87,8 @@ export function vincentSleeveJoinSet(m: VincentLoungeMeasures = VINCENT_LOUNGE_E
   const { sides } = sleeveSewn(p);
   const b = sleeveBodies(p);
   const leaving = (path: Path): Point => startTangent(path.start, path.segments);
-  const corner = (side: JoinSide, crossing: Point): JoinSide => ({
-    ...side,
-    inset: insetCorner(side.at, side.along, crossing, A, A),
-  });
+  const corner = (side: JoinSide, crossing: Point): JoinSide =>
+    cornerOf(side, crossing, A, A);
   const def = (onto: JoinSide, moving: JoinSide, arriving: Path, leavingEdge: Path): JoinDef => {
     const breakDeg = breakAcross(arriving, leavingEdge, sewnFlat(onto, moving));
     return {
@@ -120,7 +118,6 @@ export function vincentSleeveJoinSet(m: VincentLoungeMeasures = VINCENT_LOUNGE_E
     breaks: { forearmSeam: forearmSeam.breakDeg!, hindarmSeam: hindarmSeam.breakDeg! },
   };
 }
-
 
 /** Both caps against the coat's drafted armhole — *"Plenty of fulness will be found in this sleevehead"* — and the two seam pairs. */
 export function vincentSleeveChecks(m: VincentLoungeMeasures = VINCENT_LOUNGE_EXAMPLE_MEASURES): {

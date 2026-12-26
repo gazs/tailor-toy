@@ -4,7 +4,7 @@
  * and `test/draft/oneOff.test.ts` holds that to what the hand-written assembly produced.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
+import { reverseRun } from '../../geom/path';
 import { cubicLengthTo, runLength, runPointAtLength, trimRun } from '../../geom/arclen';
 import { closestOnCubic } from '../../geom/bezier';
 import type { Path, Point, Segment } from '../../geom/types';
@@ -17,7 +17,7 @@ import { placeStick } from '../curveStick';
 import { defsFromData } from '../dataTable';
 import { describePoints, resolvePoints, variantDefs, type DraftPoints, type PointDef } from '../engine';
 import type { SeamTuning } from '../figures';
-import { breakAcross, insetCorner, joinSides, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
+import { cornerOf, breakAcross, joinSides, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
 import { lapelFoldedOver, type Lapel } from '../lapel';
 import { copy, flipJoinSide, flipOutline, flipPoint, flipRing } from '../pieces';
 import type { DraftedPoint } from '../registry';
@@ -261,11 +261,8 @@ function joinFromDoc(spec: OneOffJoin, p: DraftPoints<string>, along: (entry: st
   const leaving = along(spec.crossing[1]);
   const net = spec.lap === 'net';
   const seamBy = net ? 0 : allowance;
-  const corner = (side: JoinSide, body: Point, crossing: Path): JoinSide => ({
-    ...side,
-    body,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), seamBy, allowance),
-  });
+  const corner = (side: JoinSide, body: Point, crossing: Path): JoinSide =>
+    cornerOf({ ...side, body }, crossing, seamBy, allowance);
   // The corner is inset along the edge that LEAVES the seam's corner on each piece: the
   // arriving edge walked back on the onto side, the leaving edge on the moving side —
   // or the edges the document names for it, where the corner is not on the crossing edge.

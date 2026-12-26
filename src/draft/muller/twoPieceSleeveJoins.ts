@@ -44,11 +44,11 @@
  * absence, as everywhere else in this book's drafts: worked out, and it is none.
  */
 
-import { reverseRun, startTangent } from '../../geom/path';
+import { reverseRun } from '../../geom/path';
 import type { Path, Point } from '../../geom/types';
 import {
+  cornerOf,
   breakAcross,
-  insetCorner,
   joinSides,
   sewnFlat,
   type JoinDef,
@@ -83,11 +83,8 @@ export function mullerSleeveJoinSet(m: MullerJacketMeasures = MULLER_JACKET_EXAM
   const inTheUpper: Point = { x: (p.upperFrontElbow.x + p.backFoldElbow.x) / 2, y: p.backFoldElbow.y };
   const inTheUnder: Point = { x: (p.underFrontElbow.x + p.backFoldElbow.x) / 2, y: p.backFoldElbow.y };
 
-  const cornerOf = (side: JoinSide, body: Point, crossing: Path): JoinSide => ({
-    ...side,
-    body,
-    inset: insetCorner(side.at, side.along, startTangent(crossing.start, crossing.segments), NET.by, NET.by),
-  });
+  const netCorner = (side: JoinSide, body: Point, crossing: Path): JoinSide =>
+    cornerOf({ ...side, body }, crossing, NET.by, NET.by);
 
   // Walked FROM the corner each join is taken at: the two forearm corners on the
   // biceps line, and the two back corners on the squared horizontal.
@@ -109,8 +106,8 @@ export function mullerSleeveJoinSet(m: MullerJacketMeasures = MULLER_JACKET_EXAM
     sides: { onto: JoinSide; moving: JoinSide },
     cross: { arriving: Path; leaving: Path },
   ): JoinDef => {
-    const onto = cornerOf(sides.onto, inTheUpper, cross.arriving);
-    const moving = cornerOf(sides.moving, inTheUnder, cross.leaving);
+    const onto = netCorner(sides.onto, inTheUpper, cross.arriving);
+    const moving = netCorner(sides.moving, inTheUnder, cross.leaving);
     return {
       onto: { pieceLabel: 'topsleeve', side: flipJoinSide(onto) },
       moving: { pieceLabel: 'undersleeve', side: flipJoinSide(moving) },
