@@ -1,8 +1,9 @@
+import { landmarkEdges } from './pieceRuns';
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { ENTRIES, type Built, type Entry } from '../draft/trouserCatalog';
 import { type AllowedRing, cutLine } from '../draft/allowances';
 import { ENGLISH_SEAM } from '../draft/englishSeams';
-import { bandedTrouserSewingPlan, garmentSewingPlan, type PieceRun } from '../draft/sewingPlan';
+import { bandedTrouserSewingPlan, garmentSewingPlan } from '../draft/sewingPlan';
 import { flipRing, FLIP } from '../draft/pieces';
 import { applyToPath } from '../geom/mat';
 import { reverseRun } from '../geom/path';
@@ -214,15 +215,7 @@ function riding(e: Entry, j: boolean): DrapeEntry {
         [calf]: b.rings[calf]!,
       };
       paths[front] = applyToPath(FLIP, cutLine(rings[front]));
-      function edge(piece: string, from: Point, to: Point, rev = false): PieceRun {
-        const path = paths[piece]!;
-        const start =
-          dist(path.start, from) < 1e-6 ? 0 : path.segments.findIndex((s) => dist(s.to, from) < 1e-6) + 1;
-        const stop = path.segments.findIndex((s) => dist(s.to, to) < 1e-6) + 1;
-        if (stop <= start) throw Error('Missing riding seam on ' + piece);
-        const run = { start: from, segments: path.segments.slice(start, stop) };
-        return { piece, run: rev ? reverseRun(run) : run };
-      }
+      const edge = landmarkEdges(paths, e.name);
       const inner = p(j ? 44 : 40),
         upper = p(j ? 43 : 39),
         lower = p(j ? 47 : 41);

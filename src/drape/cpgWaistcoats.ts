@@ -1,3 +1,4 @@
+import { landmarkEdges } from './pieceRuns';
 import { carrySeams } from '../draft/englishSeams';
 import {
   dressWaistcoatDetails,
@@ -8,13 +9,12 @@ import {
   sbWaistcoatDetails,
 } from '../draft/cpg/waistcoats';
 import { draftLandmarks } from './customFigure';
-import { garmentSewingPlan, type PieceRun } from '../draft/sewingPlan';
+import { garmentSewingPlan } from '../draft/sewingPlan';
 import { flipRing, FLIP } from '../draft/pieces';
 import { applyToPath } from '../geom/mat';
-import { reverseRun } from '../geom/path';
 import { dist } from '../geom/vec';
 import { along } from '../draft/bookGeometry';
-import type { Path, Point, Segment } from '../geom/types';
+import type { Path, Segment } from '../geom/types';
 import type { AllowedRing } from '../draft/allowances';
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { hisWaistcoatMeasures } from './body';
@@ -99,15 +99,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
           paths[label] = { start: path.start, segments: stretches.flatMap((s) => s.segments) };
           rings[label] = carrySeams(flipRing({ start: path.start, stretches }), drafted[piece.label!]!);
         }
-        function edge(piece: string, from: Point, to: Point, reverse = false): PieceRun {
-          const path = paths[piece]!;
-          const i =
-            dist(path.start, from) < 1e-6 ? 0 : path.segments.findIndex((s) => dist(s.to, from) < 1e-6) + 1;
-          const j = path.segments.findIndex((s) => dist(s.to, to) < 1e-6) + 1;
-          if (j <= i) throw Error(mod.key + ' missing ' + piece + ' edge');
-          const run = { start: from, segments: path.segments.slice(i, j) };
-          return { piece, run: reverse ? reverseRun(run) : run };
-        }
+        const edge = landmarkEdges(paths, mod.key);
         const band = paths['waist strap'];
         const side = band
           ? edge('waist strap', p('strapSide'), p(27))
