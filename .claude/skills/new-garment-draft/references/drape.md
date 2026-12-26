@@ -33,6 +33,12 @@ and the settled garment separate when diagnosing it.
   endpoints again, particularly when a helper takes numeric edge indices.
   Check which panels and landmarks meet. A waistband can end up on an armhole
   with the correct total seam count.
+- Use `src/drape/pieceRuns.ts` for shared edge selection. `landmarkEdges`
+  searches in drawing order, then reverses the chosen interval if requested.
+  `forwardSlice` leaves a descending range empty. `directedSlice` walks
+  it backwards. Both take vertex indices before winding or sampling.
+  Use `pieceRunWithin` for a repeated endpoint tolerance in the draft's units.
+  Check the actual landmarks before increasing a tolerance.
 - For windowpane matching put the back on the onto side of a back-to-front
   side seam. Reverse paired marks when swapping pieces. See `onTheCloth.ts`.
 - A mirrored fold can join halves without allowance as in `mtoc2-basic-skirt`.
