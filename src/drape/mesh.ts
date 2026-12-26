@@ -50,8 +50,6 @@ export interface DrapeMesh {
   readonly flyOpening?: MeshSeam['pairs'];
   /** Body edges at a shoulder formerly joined by a continuous sleeve crown. */
   readonly openScyes?: readonly (readonly number[])[];
-  /** Support the collar fall on the shoulder and upper front during dressing. */
-  readonly collarOverShoulders?: boolean;
   /** A continuous topcollar and facing over the sewn gorge. */
   readonly shawlFacing?: boolean;
   readonly backPleat?: SewingPlan['backPleat'];
@@ -849,7 +847,6 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
 
   const mesh: DrapeMesh = {
     ...(plan.shawlFacing && { shawlFacing: true }),
-    ...(plan.collarOverShoulders && { collarOverShoulders: true }),
     ...(plan.backPleat && { backPleat: plan.backPleat }),
     ...(plan.panels.some(p => p.underlap) && {
       vents: plan.seams.flatMap(s => {

@@ -70,7 +70,6 @@ it('fits the hacking collar to both notches', () => {
   const m = { ...hisJacketMeasures(), fullLength: HACKING_EXAMPLE_MEASURES.fullLength };
   const { NP } = draftHacking(m).points;
   const { plan } = drapeGarment('mtoc-hacking-jacket');
-  expect(plan.collarOverShoulders).toBe(true);
   expect(plan.mirrorGrid).toBe(true);
   for (const sign of [1, -1]) {
     const label = sign === 1 ? 'forepart' : 'forepart mirrored';

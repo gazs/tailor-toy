@@ -1338,7 +1338,6 @@ function mtocHacking(t: SeamTuning | undefined, _lay: PleatLay, vent?: Vent): Re
   const coat = mtocCoat(m, { ...pieces, edges, rings: { ...pieces.rings, forepart }, fitStand: true },
     { style: 'flap', hip: hackingPocket(pieces.points) }, marks.slice(0, 1),
     { under: hackingUnder(pieces.points), front: hackingFront(pieces.points) }, 6, undefined, 'A', t, marks);
-  coat.plan = { ...coat.plan, collarOverShoulders: true };
   if (vent === 'side') coat.plan = openVent(coat.plan, 'side', 0, INLAY, { back: pieces.points.C, front: pieces.points.F });
   return coat;
 }
@@ -1523,7 +1522,6 @@ function sewFittedCollar<C extends FittingCollar>(collar: C, sew: (c: C) => Sewi
   });
   const plan = {
     ...sewn, panels, mirrorGrid: true,
-    ...((followPeak || section === 'B') && { collarOverShoulders: true }),
     ...(section === 'B' && { shawlFacing: true }),
     ...(followPeak && { peakedLapel: true }),
     seams: sewn.seams.map(s => s.join === 'collar'
@@ -1575,8 +1573,7 @@ function cpgCollarPlan(edges: Readonly<Record<string, Path>>, lapel: Lapel,
     };
   }
   const neck = loungeNeckline(sew(make(len(back), len(inner), len(outer))));
-  const { collar, plan } = sewFittedCollar(make(neck.back, neck.toDart, neck.front - neck.toDart), sew);
-  return { collar, plan: { ...plan, collarOverShoulders: true } };
+  return sewFittedCollar(make(neck.back, neck.toDart, neck.front - neck.toDart), sew);
 }
 
 /** A coat's body pieces as a catalog draft builds them: the rings, edges and points in its own lettering. */

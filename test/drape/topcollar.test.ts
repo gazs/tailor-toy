@@ -170,14 +170,16 @@ it('leaves clearance for the back when first turning the reefer collar', () => {
   const tips: number[] = [];
   // Start upright with the roll horizontal and both centre edges at x=0.
   for (const { side, on, along, across } of foldSides(m)) {
+    const own = m.panelOf[side[0]!], turned = new Set(side);
     const roll = on.find(v => centre.pairs.some(pair => pair.includes(v)));
     if (roll === undefined) continue;
     const tip = side.filter(v => centre.pairs.some(pair => pair.includes(v)))
       .sort((a, b) => Math.abs(across(b)) - Math.abs(across(a)))[0]!;
     tips.push(tip);
-    for (const v of [...side, ...on]) {
+    for (let v = 0; v < m.panelOf.length; v++) {
+      if (m.panelOf[v] !== own) continue;
       const x = centre.pairs.some(pair => pair.includes(v)) ? 0 : 8 * (along(v) - along(roll));
-      p.set([x, 60 + Math.abs(across(v)), -6], 3 * v);
+      p.set([x, 60 + (turned.has(v) ? 1 : -1) * Math.abs(across(v)), -6], 3 * v);
     }
   }
   expect(tips).toHaveLength(2);
@@ -225,10 +227,11 @@ it.each(['lab-lounge-jacket', 'muller-two-button-jacket-sleeved', 'muller-three-
   expect(jacketLayers(m, false, true).collarShoulders).toBeUndefined();
 });
 
-it('leaves a separately cut stand out of one-piece collar contact', () => {
+it('protects the shoulders under a fall with a separately cut stand', () => {
   const g = drapeGarment('muller-roll-collar-jacket-sleeved');
   const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-  expect(jacketLayers(m).collarShoulders).toBeUndefined();
+  expect(jacketLayers(m).collarShoulders).toEqual(
+    m.seams.filter(s => s.join === 'shoulderSeam').flatMap(s => s.pairs.flat()));
 });
 
 it.each(['none', 'side'] as const)('protects both shoulder lips on the lounge with vent setting %s', vent => {
@@ -238,7 +241,6 @@ it.each(['none', 'side'] as const)('protects both shoulder lips on the lounge wi
   expect(seams).toHaveLength(2);
   expect(jacketLayers(mesh, true).collarShoulders).toEqual(seams.flatMap(s => s.pairs.flat()));
   expect(jacketLayers(mesh, true, true).collarShoulders).toBeUndefined();
-  expect(jacketLayers(mesh).collarShoulders).toBeUndefined();
 });
 
 it('keeps the facing and overlap but releases both roll shapes when raised', () => {

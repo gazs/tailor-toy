@@ -730,7 +730,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
     plan: {
       ...plan,
       ...(facing && { lapelPoint: facing.point }),
-      ...(rising && { peakedLapel: true, collarOverShoulders: true }),
+      ...(rising && { peakedLapel: true }),
     },
     creases,
     waist,

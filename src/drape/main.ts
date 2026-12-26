@@ -2146,7 +2146,7 @@ function turnTheFolds(p: Float32Array, worker: WorkerDrape): Float32Array {
   }
   const P = Float64Array.from(p, (v) => v / IN);
   const wideLapel = garment.plan.peakedLapel || garment.plan.shawlFacing || garment.key === chesterfield || isRafGreatcoat(garment.key) || garment.key === 'cpg-army-greatcoat' || garment.key === 'mtoc-evening-dress-coat' || /^mtoc-(db-|shawl-)?dinner-jacket$/.test(garment.key);
-  turnFolds(mesh, garment.form, P, garment.key === 'mtoc-lounge-jacket', wideLapel);
+  turnFolds(mesh, garment.form, P, wideLapel);
   const turned = Float32Array.from(P, (v) => v * IN);
   worker.turn(turned);
   return turned;
