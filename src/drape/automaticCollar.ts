@@ -14,6 +14,8 @@ const unit = (a: V) => mul(a, 1 / Math.max(length(a), 1e-9));
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 const mix = (a: V, b: V, t: number) => add(a, mul(sub(b, a), t));
 const mm = 25.4;
+/** Kept between the fall and its stand by the finishing press, mm: the felt, the canvas and the topcloth. A guess. */
+const STAND_CLEAR = 2.5;
 
 // Allow for the turn beyond the felt, in inches along the flat edge.
 // The springs account for this extra cloth while the rendered edges stay flush.
@@ -48,16 +50,18 @@ function closest(p: V, [a, b, c]: [V, V, V]) {
   return det > 1e-12 ? add(a, add(mul(ab, t / det), mul(ac, s / det))) : a;
 }
 
-// Spatial bins for the fixed coat. Distances beyond one cell are capped
-// so a loose tip cannot dominate both shoulders in the fitting score.
-function coatSurface(mesh: DrapeMesh, xyz: V[], high: number, low: number) {
+// Spatial bins for the fixed coat, or for the collar's own stand. Distances
+// beyond one cell are capped so a loose tip cannot dominate both shoulders
+// in the fitting score.
+function coatSurface(mesh: DrapeMesh, xyz: V[], high: number, low: number, stand?: Int8Array) {
   const bins = new Map<number, [V, V, V][]>();
   const cell = 32, bin = (x: number) => Math.floor(x / cell);
   const key = (x: number, y: number, z: number) => x + 4096 * (y + 4096 * z);
   const { faces, panels, panelOf } = mesh;
   for (let i = 0; i < faces.length; i += 3) {
     const a = faces[i]!;
-    if (panels[panelOf[a]!]!.includes('collar')) continue;
+    if (stand ? !(stand[a]! + stand[faces[i + 1]!]! + stand[faces[i + 2]!]! < 0)
+      : panels[panelOf[a]!]!.includes('collar')) continue;
     const tri: [V, V, V] = [xyz[a]!, xyz[faces[i + 1]!]!, xyz[faces[i + 2]!]!];
     const [p, q, r] = tri;
     if (Math.max(p[1], q[1], r[1]) < low - 64 || Math.min(p[1], q[1], r[1]) > high + 64) continue;
@@ -310,11 +314,13 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
     const top = clamp(paper, .94 * worn, 1.08 * worn);
     return { a, b, top };
   });
-  const planes = new Map<number, { point: V; normal: V }>();
-  for (const v of free) {
-    const { point } = surface(xyz[v]!);
-    if (point) planes.set(v, { point, normal: unit(sub(xyz[v]!, point)) });
-  }
+  // The fall is held outside the stand it turns over as well as the coat it
+  // rests on. A point already closer than that keeps the distance it settled at.
+  const stand = coatSurface(mesh, xyz, Math.max(...heights), Math.min(...heights), layer);
+  const planes = [stand, surface].flatMap(on => [...free].flatMap(v => {
+    const { point, distance } = on(xyz[v]!);
+    return point ? [{ v, on, point, normal: unit(sub(xyz[v]!, point)), gap: on === stand ? Math.min(STAND_CLEAR, distance) : .55 }] : [];
+  }));
   // Test the turned edge between mesh nodes as well as at the stitches.
   // Freeze the outside half-space before trying any width or press.
   const between = sides.flatMap(({ hem }) => hem.slice(1).flatMap((b, i) => {
@@ -352,7 +358,7 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
       return { a, b, delta, target: (3 * length(delta) + .9 * top) / 3.9 };
     });
     const x = rest.slice();
-    const contacts = new Map(planes);
+    const contacts = planes.map(p => ({ ...p }));
     for (let iteration = 0; iteration < 32; iteration++) {
       // Project the local stretch and press springs. Only penetration
       // activates contact. There is no attraction to a shoulder point.
@@ -374,17 +380,16 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
         if (left) x[a] = add(x[a]!, mul(repel, left));
         if (right) x[b] = add(x[b]!, mul(repel, right));
       }
-      for (const [v, plane] of contacts) {
+      for (const c of contacts) {
         if (iteration % 8 === 7) {
-          const { point } = surface(x[v]!);
+          const { point } = c.on(x[c.v]!);
           if (point) {
-            const normal = unit(sub(x[v]!, point));
-            if (dot(normal, plane.normal) > .75) contacts.set(v, { point, normal });
+            const normal = unit(sub(x[c.v]!, point));
+            if (dot(normal, c.normal) > .75) Object.assign(c, { point, normal });
           }
         }
-        const c = contacts.get(v)!;
-        const gap = dot(sub(x[v]!, c.point), c.normal);
-        if (gap < .55) x[v] = add(x[v]!, mul(c.normal, .55 - gap));
+        const gap = dot(sub(x[c.v]!, c.point), c.normal);
+        if (gap < c.gap) x[c.v] = add(x[c.v]!, mul(c.normal, c.gap - gap));
       }
     }
     return { x, width, cut };
@@ -412,6 +417,7 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
   const press = finish && centre.a === 'collar' && centre.join === 'centreBackSeam'
     ? pressStencils(mesh, pattern, free) : [];
   const start = best.x;
+  const under = new Map(press.map(({ v }) => [v, planes.filter(p => p.v === v)]));
   const pressed = start.slice();
   const normals = new Map<number, V>();
   for (const { v, tangent, raw, hand } of field) normals.set(v, mul(unit(cross(tangent, raw)), hand ? -1 : 1));
@@ -439,13 +445,12 @@ export function fitCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Pattern, p
       const side = sub(step, mul(n, dot(step, n)));
       const delta = add(mul(n, out), mul(side, Math.min(1, 12 / Math.max(length(side), 1e-6))));
       const candidate = add(start[v]!, mul(delta, Math.min(1, 15 / Math.max(length(delta), 1e-6))));
-      const plane = planes.get(v);
-      // Slide along the coat when a stroke would cross it. Discarding
+      // Slide along the coat or stand when a stroke would cross it. Discarding
       // the whole stroke here leaves a kink where the fall meets the lapel.
-      if (!plane) { pressed[v] = candidate; continue; }
-      const floor = Math.min(.55, dot(sub(start[v]!, plane.point), plane.normal));
-      const push = Math.max(0, floor - dot(sub(candidate, plane.point), plane.normal));
-      pressed[v] = add(candidate, mul(plane.normal, push));
+      pressed[v] = under.get(v)!.reduce((p, plane) => {
+        const floor = Math.min(plane.gap, dot(sub(start[v]!, plane.point), plane.normal));
+        return add(p, mul(plane.normal, Math.max(0, floor - dot(sub(p, plane.point), plane.normal))));
+      }, candidate);
     }
   }
   // Recheck adjacent triangles after each rollback. Each rejected

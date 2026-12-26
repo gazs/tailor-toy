@@ -197,8 +197,6 @@ export interface BackPleat {
 
 export interface SewingPlan {
   readonly buttonFly?: boolean;
-  /** Support the collar fall on the shoulder and upper front during dressing. */
-  readonly collarOverShoulders?: boolean;
   /** A continuous topcollar and facing over the sewn gorge. */
   readonly shawlFacing?: boolean;
   /** Allow the rising lapel tip to clear the collar during the initial turn. */

@@ -318,8 +318,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     : h.singleBreasted(buttons, fastened);
   const crease = [cut.frontBreak, rollEnd] as const;
   return {
-    plan: peaked ? { ...plan, peakedLapel: true, collarOverShoulders: true }
-      : id === 37 ? { ...plan, collarOverShoulders: true } : plan,
+    plan: peaked ? { ...plan, peakedLapel: true } : plan,
     ...(fitted && { sleeveMatch: fitted.sleeveMatch }),
     waist,
     buttonMarks,

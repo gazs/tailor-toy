@@ -158,7 +158,7 @@ function splitFront(h: SewingHelpers, m: Measures) {
     ties: [{ piece: centre, at: buttons.slice(0, 2) }],
   });
   return {
-    plan: { ...plan, collarOverShoulders: true }, waist: p['2'].y, sleeveMatch,
+    plan, waist: p['2'].y, sleeveMatch,
     buttonMarks: h.singleBreasted(buttons, 2),
     facing: { piece: centre, point: rotate(p.LP), chest: p['1'].y },
     folds: { ...h.pressed(centre, crease), ...h.pressed('collar', collar.roll) },
@@ -531,7 +531,6 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   return {
     plan: {
       ...plan,
-      ...((peaked || n === 21 || n === 25 || notched) && { collarOverShoulders: true }),
       ...(n === 21 && { shawlFacing: true }),
       ...(peaked && { peakedLapel: true }),
     },

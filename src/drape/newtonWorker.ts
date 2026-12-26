@@ -68,6 +68,8 @@ scope.onmessage = ({ data: m }) => {
     sewing.change(m);
     drape!.adjustCloth(m.material);
     adjusting = true;
+  } else if (m.type === 'smooth') {
+    drape!.smooth(m.hands);
   } else if (m.type === 'step' || m.type === 'stepAndPositions') {
     lastFrame = performance.now();
     drape!.step(m.type === 'stepAndPositions' && m.interactive);

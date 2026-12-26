@@ -39,9 +39,9 @@ it.each(['muller-basic-shirt', 'cpg-patrol-jacket', 'mtoc2-no1-dress-jacket'])(
   }, 30000);
 
 it('fits a lifted fall on the comparison mesh without changing the original or moving stitches', () => {
-  const { mesh, g, layer, pattern } = prepare('mtoc-lounge-jacket', 'comparison');
+  const { mesh, g, layer, pattern } = prepare('mtoc-reefer-jacket', 'comparison');
   const { start } = dress(g.family, mesh, g.form, g.waist);
-  turnFolds(mesh, g.form, start, true);
+  turnFolds(mesh, g.form, start);
   const pose = Float32Array.from(start, x => x * IN);
   const original = pose.slice(), rest = mesh.rest.slice();
   const fit = fitCollar(mesh, layer!, pattern!, pose);
@@ -61,7 +61,7 @@ it('fits a lifted fall on the comparison mesh without changing the original or m
 it('presses the overcoat fall without lifting the shoulder edge or pulling the gorge', () => {
   const { mesh, g, layer, pattern } = prepare('mtoc-db-overcoat');
   const { start } = dress(g.family, mesh, g.form, g.waist);
-  turnFolds(mesh, g.form, start, false);
+  turnFolds(mesh, g.form, start);
   const pose = Float32Array.from(start, x => x * IN);
   const before = fitCollar(mesh, layer!, pattern!, pose, false);
   const after = fitCollar(mesh, layer!, pattern!, pose);
@@ -99,7 +99,7 @@ it('presses the mess fall through to the sewn revers without moving the coat or 
   const { mesh, g, layer, pattern } = prepare('cpg-mess-jacket');
   expect(pattern!.sewnRevers).toBe(true);
   const { start } = dress(g.family, mesh, g.form, g.waist);
-  turnFolds(mesh, g.form, start, false);
+  turnFolds(mesh, g.form, start);
   const pose = Float32Array.from(start, x => x * IN);
   const fit = fitCollar(mesh, layer!, pattern!, pose);
   expect(fit.positions.every((x, i) => {
@@ -123,7 +123,7 @@ it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat'])(
     const { mesh, g, layer, pattern } = prepare(key);
     expect(g.plan.peakedLapel).toBeTruthy();
     const { start } = dress(g.family, mesh, g.form, g.waist);
-    turnFolds(mesh, g.form, start, false);
+    turnFolds(mesh, g.form, start);
     const pose = Float32Array.from(start, x => x * IN);
     const { vertices, sides, locked, centre } = pattern!;
     const roll = sides.flatMap(s => s.roll).filter(v => !locked.has(v));
