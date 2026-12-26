@@ -16,7 +16,7 @@ import { CPG18_CORPULENT_TROUSER_POINTS } from '../../src/draft/cpg18/corpulentT
 import { CPG18_PLEATED_TROUSER_POINTS } from '../../src/draft/cpg18/pleatedTrousers';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_MEASURES, SEAM_ALLOWANCE } from '../../src/draft/measures';
-import { draftNormalTrousers } from '../../src/draft/cpg/normalTrousers';
+import { draftNormalTrousers, NORMAL_TROUSER_POINTS } from '../../src/draft/cpg/normalTrousers';
 import { draftNormalTrouserPieces } from '../../src/draft/cpg/normalTrouserPieces';
 import { CPG19_NORMAL_EXAMPLE_MEASURES, draftCpg19NormalTrousers } from '../../src/draft/cpg19/normalTrousers';
 import { draftCpg19NormalTrouserPieces } from '../../src/draft/cpg19/normalTrouserPieces';
@@ -168,7 +168,7 @@ const DRAFTS = [
       // Its 16 is PLACED by the tailor (`cpg/normalTrousers.ts#FORK_FROM_O`),
       // 0.22in inside the sweep's arc, so the sweep device does not hold here and
       // the two tests that pin it are skipped for this draft.
-      forkPlaced: true,
+      placedForkTable: NORMAL_TROUSER_POINTS,
       measures: EXAMPLE_MEASURES,
       knee: { topside: '14', underside: '17', side: '15' },
       bottom: { topside: '12', underside: '18', side: '13' },
@@ -288,7 +288,7 @@ const DRAFTS = [
       undersideFork: '16',
       undersideKnee: '17',
       // The 17th's placed 16, unchanged.
-      forkPlaced: true,
+      placedForkTable: CPG18_NORMAL_TROUSER_POINTS,
       measures: EXAMPLE_MEASURES,
       knee: { topside: '14', underside: '17', side: '15' },
       bottom: { topside: '12', underside: '18', side: '13' },
@@ -475,7 +475,28 @@ describe.each(DRAFTS)('$name inseams', (d) => {
     return p;
   };
 
-  const forkPlaced = 'forkPlaced' in d && d.forkPlaced;
+  const forkPlaced = 'placedForkTable' in d;
+
+  if (forkPlaced) {
+    it('keeps 16 at the tailor’s fixed offsets from O as the measures change', () => {
+      const resized = { ...EXAMPLE_MEASURES, waist: 36, seat: 42, leg: 33, sideseam: 47 };
+      for (const m of [EXAMPLE_MEASURES, resized]) {
+        const { points } = draftNormalTrousers(m, d.placedForkTable);
+        expect(points['16'].x - points.O.x).toBeCloseTo(-5.375, 9);
+        expect(points['16'].y - points.O.y).toBeCloseTo(-0.5, 9);
+      }
+    });
+
+    it('accounts for the extra inseam shortfall from placing 16 inside the sweep', () => {
+      const radius = dist(at(d.pivot), at(d.topsideFork));
+      const placed = dist(at(d.pivot), at(d.undersideFork));
+      const walked = dist(at(d.undersideKnee), at(d.undersideFork));
+      // On the book’s measures, placement and the knee offset both shorten the seam.
+      expect(radius - placed).toBeCloseTo(0.22, 2);
+      expect(placed).toBeGreaterThan(walked);
+      expect(d.topside.total - d.underside.total).toBeCloseTo(0.36, 2);
+    });
+  }
 
   it.skipIf(forkPlaced)('has the book’s length-matching sweep set the underside fork at the topside inseam’s radius', () => {
     // This is the device: pivot at the knee, radius out to the topside's fork,

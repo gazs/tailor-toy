@@ -156,7 +156,7 @@ describe('the topside draft', () => {
 describe('the underside draft', () => {
   it('places 16 where the tailor put it, inside the book’s sweep', () => {
     // The page sweeps 16 from 9 about 14; the tailor placed it instead, at
-    // 5⅜ left of O and ½ below the fork line (`FORK_FROM_O`), an inch inside
+    // 5⅜ left of O and ½ below the fork line (`FORK_FROM_O`), about 0.22in inside
     // that arc. Pinned so a return to the sweep shows up here.
     near(P['16'].x, P.O.x - 5.375);
     near(P['16'].y, P.O.y - 0.5);
