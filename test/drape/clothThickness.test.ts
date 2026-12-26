@@ -34,3 +34,9 @@ it.each([[5.94, 0.25], [10, 0.42], [14.25, 0.60], [22, 0.93], [17.5, 0.74]])(
     expect(thicknessInches(oz!) * 25.4).toBeCloseTo(mm!, 2);
   },
 );
+
+it('omits only the cut edge enclosed by a continuous facing', () => {
+  const faces = new Uint32Array([0, 1, 2]);
+  const edges = clothEdges(faces, 3, new Set([0, 1]));
+  expect([...edges]).toEqual([1, 4, 2, 2, 4, 5, 2, 5, 0, 0, 5, 3]);
+});

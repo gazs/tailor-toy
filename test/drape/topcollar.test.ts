@@ -3,7 +3,9 @@ import { loungeNeckline } from '../../src/drape/loungeSewing';
 import { dist } from '../../src/geom/vec';
 import { CM_PER_IN } from '../../src/units';
 import { dress, collarSet, loungeStandStrips, foldSides, shapeCollar, jacketLayers, layCollarFall, turnFolds } from '../../src/drape/dress';
+import { collarPattern } from '../../src/drape/automaticCollar';
 import { cutTopcollar } from '../../src/drape/facing';
+import { WINDOWPANE_REPEAT } from '../../src/drape/fabrics';
 import { drapeGarment } from '../../src/drape/garments';
 import { collarFallStrips } from '../../src/drape/interlining';
 import { buildMesh } from '../../src/drape/mesh';
@@ -137,16 +139,59 @@ it.each([
     expect(ends.filter(v => faced![v])).toHaveLength(1);
     const tip = ends.find(v => faced![v])!;
     const i = top.source.indexOf(tip);
-    expect(top.flat[2 * i]).toBeCloseTo(uv[2 * neck[0]!]!);
+    const origin = m.shawlFacing ? uv[2 * neck[0]!]! : 0;
+    expect(top.flat[2 * i]).toBeCloseTo(origin);
     // Place a fall stitch halfway between the first two back stitches.
     const step = half ? -0.02 : 0.02;
     neck.forEach((v, j) => { positions[3 * v] = step * j; });
     positions[3 * b] = step / 2;
-    checks.push([top.source.indexOf(b), (uv[2 * neck[0]!]! + uv[2 * neck[1]!]!) / 2]);
+    checks.push([top.source.indexOf(b), origin + (uv[2 * neck[1]!]! - uv[2 * neck[0]!]!) / 2]);
+  }
+  const cb = new Set(centre.pairs.flat());
+  const centreRim = top.rim.filter(([a, b]) => cb.has(top.source[a]!) && cb.has(top.source[b]!));
+  if (m.shawlFacing) {
+    expect(centreRim.length).toBeGreaterThan(0);
+  } else {
+    expect(centreRim).toHaveLength(0);
+    const used = new Set(top.faces);
+    for (const [a, b] of centre.pairs) {
+      expect(used.has(top.source.indexOf(a))).toBe(true);
+      expect(used.has(top.source.indexOf(b))).toBe(false);
+    }
   }
   top.match(positions);
   for (const [i, u] of checks) expect(top.flat[2 * i]).toBeCloseTo(u, 4);
 }, 20000);
+
+it('bends a windowpane bar around both sides of the lounge collar', () => {
+  const g = drapeGarment('mtoc-lounge-jacket');
+  const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
+  const { faced, collarLayer } = jacketLayers(m);
+  const { uv } = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch, true);
+  const top = cutTopcollar(m, faced!, uv)!;
+  const repeat = WINDOWPANE_REPEAT;
+  const checked = top.checkedFlat(repeat);
+  for (const [i] of top.centreStitches!) expect(checked[2 * i]).toBeCloseTo(repeat / 2);
+  const { sides } = collarPattern(m, collarLayer!, top)!;
+  const bar = (v: number) => top.flat[2 * top.source.indexOf(v) + 1]!;
+  for (const { hem, roll } of sides) {
+    const panel = m.panels[m.panelOf[hem[0]!]!];
+    const neck = m.seams.find(s => s.join === 'collar' && s.a === panel && s.b.startsWith('back'))!;
+    const origin = uv[2 * neck.pairs[0]![1]]!;
+    expect(origin).toBeCloseTo(repeat / 2);
+    for (const v of hem) {
+      const i = top.source.indexOf(v);
+      expect(checked[2 * i]! - top.flat[2 * i]!).toBeCloseTo(origin, 5);
+      expect(checked[2 * i + 1]).toBe(top.flat[2 * i + 1]);
+    }
+    const edge = bar(hem[0]!);
+    expect(edge).toBeLessThan(0);
+    expect(bar(roll[0]!)).toBeCloseTo(-edge);
+    // Follow the long edge up to the corner, then turn up the short end.
+    for (const v of hem.slice(0, -3)) expect(bar(v)).toBeCloseTo(edge, 5);
+    expect(bar(hem.at(-1)!)).toBeGreaterThan(edge);
+  }
+});
 
 it('continues the 1938 reefer gorge smoothly to the peak on both fronts', () => {
   const { plan } = drapeGarment('tc-db-reefer-jacket');

@@ -45,15 +45,15 @@ export function outseamDistance(m: DrapeMesh, source: readonly number[]): Float3
  * @param matchAt the height the across bars are matched at, drafting y, inches
  * @param sleeve where a sleeve's across bars are matched to the body's: a point on the sleeve,
  *   drafting space, inches; the armhole stitch nearest it on the sleeve or its mirror image
- * @param matchSleeveChecks turn checked sleeves to match both ends of the crown
+ * @param matchChecks centre a pane at the nape and match both ends of the sleeve crown
  */
-export function onTheCloth(m: DrapeMesh, grain: Creases, scale: number, matchAt?: number, sleeve?: { piece: string; at: { x: number; y: number } }, matchSleeveChecks = false): Float32Array {
-  return clothLayout(m, grain, scale, matchAt, sleeve, matchSleeveChecks).uv;
+export function onTheCloth(m: DrapeMesh, grain: Creases, scale: number, matchAt?: number, sleeve?: { piece: string; at: { x: number; y: number } }, matchChecks = false): Float32Array {
+  return clothLayout(m, grain, scale, matchAt, sleeve, matchChecks).uv;
 }
 
 /** Keep the panel transforms for matching a facing to a point between
  * vertices of the front, independently of mesh spacing and stripe pitch. */
-export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChecks]: Parameters<typeof onTheCloth>) {
+export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchChecks]: Parameters<typeof onTheCloth>) {
   const lines = m.panels.map((label) => {
     const line = grain[label]?.[0];
     return line === undefined || line.length < 2 ? undefined : line;
@@ -142,7 +142,7 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChe
         .map((s) => ({ s, match: s.pairs.reduce((best, q) => (near(q[1]) < near(best[1]) ? q : best)) }));
       if (found.length === 0) return [];
       const best = found.reduce((x, y) => (near(y.match[1]) < near(x.match[1]) ? y : x));
-      if (matchSleeveChecks && sleeve.piece === 'topsleeve' && isCoatFront(best.s.a)) {
+      if (matchChecks && sleeve.piece === 'topsleeve' && isCoatFront(best.s.a)) {
         // The back run walks from shoulder to back pitch.
         const back = found.find(({ s }) => unmirrored(s.a) === 'back')?.s.pairs.at(-1);
         const under = m.panels.indexOf(k ? 'undersleeve mirrored' : 'undersleeve');
@@ -165,6 +165,16 @@ export function clothLayout(...[m, grain, scale, matchAt, sleeve, matchSleeveChe
       });
       return [{ ...best, rank: 1.5, off: 0, order: -1, across: true }, ...other.map(({ s, match }) => ({ s, match, rank: 1.6, off: 0, order: -1, across: true }))];
     });
+  }
+
+  // Slide each back on the cloth to put the nape halfway between
+  // stripes, just as on the one-piece topcollar. Keep the grain straight.
+  if (matchChecks && body && !m.shawlFacing) {
+    for (const s of m.seams) {
+      if (s.join !== 'collar' || unmirrored(s.b) !== 'back' || !s.pairs.length) continue;
+      const v = s.pairs[0]![1];
+      off[0][m.panelOf[v]!] = WINDOWPANE_REPEAT / 2 - at(v)[0];
+    }
   }
 
   // A bar on the line a piece meets its own reflection along, where its grain has not placed one.

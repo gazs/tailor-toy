@@ -42,6 +42,8 @@ export interface Surface {
   readonly colours: Float32Array;
   /** Faces drawn but left out of the normals (a seam strip joins two panels edge on). */
   readonly extraFaces?: Uint32Array;
+  /** A continuous facing encloses the cut edges along this shell seam. */
+  readonly coveredSeam?: ReadonlySet<number>;
   /** Each vertex's place on the pattern, x,y inches, y up the draft: where a fabric's stripes fall. */
   readonly flat?: Float32Array;
   readonly backDetails?: Surface | undefined;
@@ -752,12 +754,16 @@ export function vertexNormals(P: Float32Array, faces: Uint32Array, N = new Float
 
 /** Join the two skins only along panel boundaries. Seam strips and turned
  * rims are overlays and do not define the panel topology. */
-export function clothEdges(faces: Uint32Array, size: number): Uint32Array {
+export function clothEdges(faces: Uint32Array, size: number, coveredSeam?: ReadonlySet<number>): Uint32Array {
   const boundary = new Map<number, number>();
   for (let i = 0; i < faces.length; i++) {
     const a = faces[i]!, b = faces[i % 3 === 2 ? i - 2 : i + 1]!;
     const key = Math.min(a, b) * size + Math.max(a, b);
     if (!boundary.delete(key)) boundary.set(key, i);
+  }
+  if (coveredSeam) for (const [key, i] of boundary) {
+    const a = faces[i]!, b = faces[i % 3 === 2 ? i - 2 : i + 1]!;
+    if (coveredSeam.has(a) && coveredSeam.has(b)) boundary.delete(key);
   }
   const edges = new Uint32Array(6 * boundary.size);
   let j = 0;
@@ -923,9 +929,9 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, floats);
           if (cloth) gl.bufferSubData(gl.ARRAY_BUFFER, floats.byteLength, floats);
         });
-        if (resized || previous?.faces !== s.faces || previous.extraFaces !== s.extraFaces) {
+        if (resized || previous?.faces !== s.faces || previous.extraFaces !== s.extraFaces || previous.coveredSeam !== s.coveredSeam) {
           const single = s.faces.length + (s.extraFaces?.length ?? 0);
-          const edges = cloth ? clothEdges(s.faces, size) : undefined;
+          const edges = cloth ? clothEdges(s.faces, size, s.coveredSeam) : undefined;
           edgeCount = edges?.length ?? 0;
           count = single * (cloth ? 2 : 1);
           const all = new Uint32Array(count + edgeCount);

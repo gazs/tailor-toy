@@ -3321,7 +3321,7 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   // open, and the strip is the seam itself, not a gap. The gap column reports it.
   const print = fabric?.finish === 'draft' ? draftPrint(mesh, garment) : undefined;
   const mapDrawing = (uv: Float32Array) => Float32Array.from(flat.at, (_, k) => uv[2 * source[k >> 1]! + k % 2]!);
-  const checked = fabric?.lines?.across && garment.sleeveMatch?.piece === 'topsleeve';
+  const checked = fabric?.lines?.across && (garment.sleeveMatch?.piece === 'topsleeve' || topcollar);
   if (checked && !flat.checked) {
     const scale = garment.plan.units === 'cm' ? 1 / CM_PER_IN : 1;
     flat.checked = mapDrawing(clothLayout(mesh, garment.grain, scale, garment.waist, garment.sleeveMatch, true).uv);
@@ -3357,8 +3357,10 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
     ? withFacing(shell, printedFacing(facing), rgb(fabric?.colour ?? '#b58c62'), !hidden.has(garment.facing.piece), thickness)
     : shell;
   const cuffs = garment.turnUp && withTurnUps(shell, mesh, source, garment.turnUp, print?.point ?? clothUV.point, thickness);
-  const result = cuffs ?? (topcollar && !hidden.has(TOPCOLLAR_LABEL)
-    ? withFacing(fronts, printedFacing(shawl || topcollar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(topcollar.piece), thickness)
+  const collar = topcollar && (fabric?.lines?.across && !shawl
+    ? { ...topcollar, flat: topcollar.checkedFlat(fabric.lines.every) } : topcollar);
+  const result = cuffs ?? (collar && !hidden.has(TOPCOLLAR_LABEL)
+    ? withFacing(fronts, printedFacing(shawl || collar), rgb(fabric?.colour ?? '#577c80'), !hidden.has(collar.piece), thickness)
     : fronts);
   const size = result.positions.length / 3;
   if (flat.holes?.pattern.length !== 3 * size) flat.holes = buttonLayout?.buttonholes(source, size);
