@@ -135,7 +135,22 @@ describe('a set-in sleeve', () => {
     }
   });
 
-  test('takes the front\'s across bars at the bottom of its head, and the under sleeve the upper\'s', () => {
+  test.each(['muller-two-button-jacket-sleeved', 'muller-three-button-jacket',
+    'muller-roll-collar-jacket-sleeved'])('%s matches the check at FAN and the back pitch on both sleeves', key => {
+    const { g, m } = laid(key);
+    const { uv } = clothLayout(m, g.grain, 1 / CM_PER_IN, g.waist, g.sleeveMatch, true);
+    for (const side of ['', ' mirrored']) {
+      const head = m.seams.filter(s => s.join === 'armhole' && s.b === 'topsleeve' + side);
+      const back = head.find(s => s.a === 'back' + side)!;
+      // The run from FAN to the shoulder excludes the short forearm-to-FAN section.
+      const front = head.find(s => s.a === 'front' + side && s.pairs.at(-1)![1] === back.pairs[0]![1])!;
+      for (const [body, sleeve] of [front.pairs[0]!, back.pairs.at(-1)!]) {
+        expect(uv[2 * sleeve + 1]).toBeCloseTo(uv[2 * body + 1]!, 4);
+      }
+    }
+  });
+
+  test('matches the straight-grain Müller sleeve to the front at FAN and the undersleeve along the forearm', () => {
     const { g, m, at } = laid('muller-two-button-jacket-sleeved');
     const target = g.sleeveMatch!.at;
     const near = (v: number) => Math.hypot(m.rest[2 * v]! - target.x, m.rest[2 * v + 1]! - target.y);
@@ -144,7 +159,7 @@ describe('a set-in sleeve', () => {
     expect(m.panels[m.panelOf[va]!]).toBe('front');
     expect(near(vb)).toBeLessThan(0.5);
     expect(at[2 * va + 1]).toBeCloseTo(at[2 * vb + 1]!, 4);
-    // Up the front of the scye to the pitch the cap is sewn nearly without ease: the bars stay
+    // Up the front of the scye from the pitch the cap is sewn nearly without ease: the bars stay
     // within about ¼in there; turned over on the cloth, the sleeve would be 6–10in out.
     const front = m.seams.filter((s) => s.join === 'armhole' && s.a === 'front' && s.b === 'topsleeve').reduce((x, y) => (y.pairs.length > x.pairs.length ? y : x));
     for (const [a, b] of front.pairs.slice(0, Math.ceil(front.pairs.length / 2))) expect(Math.abs(at[2 * a + 1]! - at[2 * b + 1]!)).toBeLessThan(1 / 2);

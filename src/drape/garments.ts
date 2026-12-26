@@ -1185,9 +1185,9 @@ const mullerTwoButton = (sleeves: boolean, cutCollar = false, three = false, mea
     facing: facingCut('front', lapel, p.chestCF.y, 1 / CM_PER_IN),
     // Keep the ⅝in stand and the short stretch between its seam and the roll on the same fine grid.
     ...(cutCollar ? { fine: ['collar stand', 'upper collar'] } : {}),
-    // The check matched at the bottom of the head, where the upper sleeve meets the front at its
-    // forearm seam: below FAN, where the cap's ease stops.
-    ...(sleeves ? { sleeveMatch: { piece: 'topsleeve', at: { x: q.upperFrontTop.x / CM_PER_IN, y: q.upperFrontTop.y / CM_PER_IN } } } : {}),
+    // Match the check at the front armhole notch. The topsleeve continues below FAN
+    // to the forearm seam, where the cap and scye have different slopes.
+    ...(sleeves ? { sleeveMatch: { piece: 'topsleeve', at: { x: q.FAN.x / CM_PER_IN, y: q.FAN.y / CM_PER_IN } } } : {}),
   };
 };
 
