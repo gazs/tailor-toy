@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { landmarkEdges, pieceRunWithin } from '../../src/drape/pieceRuns';
+import { directedSlice, forwardSlice, landmarkEdges, pieceRunWithin, runVertex } from '../../src/drape/pieceRuns';
 import type { Path } from '../../src/geom/types';
 
 const a = { x: 0, y: 0 }, b = { x: 1, y: 0 }, c = { x: 1, y: 2 };
@@ -27,4 +27,26 @@ it('keeps the snap distance local to each sewing plan', () => {
   const eased = pieceRunWithin(0.35);
   expect(eased('back', path)).toEqual({ piece: 'back', run: path, within: 0.35 });
   expect(exact('back', path).within).toBe(0);
+});
+
+it('keeps forward slices empty for a descending range and counts from the end', () => {
+  expect(forwardSlice(path, -2)).toEqual({ start: c, segments: path.segments.slice(2) });
+  expect(forwardSlice(path, 2, 1)).toEqual({ start: c, segments: [] });
+  expect(directedSlice(path, 1, -1)).toEqual(forwardSlice(path, 1, 3));
+  expect(runVertex(path, 0)).toBe(a);
+});
+
+it('reverses cubic controls when walking backwards without closing the run', () => {
+  const c1 = { x: 2, y: 0 }, c2 = { x: 2, y: 1 };
+  const run: Path = { start: a, segments: [{ kind: 'line', to: b }, { kind: 'cubic', c1, c2, to: c }] };
+  expect(directedSlice(run, 2, -1)).toEqual({
+    start: c, segments: [{ kind: 'cubic', c1: c2, c2: c1, to: b }],
+  });
+  expect(directedSlice(run, 2, 2)).toEqual({ start: c, segments: [] });
+});
+
+it('rejects nonexistent corners instead of wrapping twice or clipping the seam', () => {
+  expect(runVertex(path, -4)).toBe(a);
+  expect(() => directedSlice(path, -5, 1)).toThrow(RangeError);
+  expect(() => forwardSlice(path, 0, 5)).toThrow(RangeError);
 });

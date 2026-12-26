@@ -1,4 +1,4 @@
-import { pieceRunWithin } from './pieceRuns';
+import { forwardSlice as span, pieceRunWithin } from './pieceRuns';
 import { openPeakTip } from './peakCollar';
 import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { carrySeams } from '../draft/englishSeams';
@@ -42,9 +42,6 @@ export function readSeams(rings: Record<string, AllowedRing>, drafted: Readonly<
 
 type Seams = GarmentJoins['seams'][number][];
 const on = pieceRunWithin(0.35);
-function span(p: Path, i: number, j = p.segments.length): Path {
-  return { start: i === 0 ? p.start : p.segments.at(i - 1)!.to, segments: p.segments.slice(i, j) };
-}
 function seam(seams: Seams, join: SewnJoin, onto: PieceRun, moving: PieceRun) {
   seams.push({ join, onto, moving, construction: { kind: 'pressedOpen' } });
 }

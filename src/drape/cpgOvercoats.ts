@@ -1,4 +1,4 @@
-import { pieceRunWithin } from './pieceRuns';
+import { directedSlice as edge, runVertex as vertex, pieceRunWithin } from './pieceRuns';
 import { openPeakTip } from './peakCollar';
 import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { draftLandmarks } from './customFigure';
@@ -24,12 +24,6 @@ import { measureSetIn } from '../draft/cpg/overcoats/setIn';
 
 type Edges = Record<string, Path>;
 const line = (to: Point): Segment => ({ kind: 'line', to });
-const vertex = (p: Path, i: number) => (i === 0 ? p.start : p.segments[i - 1]!.to);
-// Positions here are corners of the drafted runs, before winding or sampling.
-function edge(p: Path, from: number, to = p.segments.length): Path {
-  if (to < from) return reverse(edge(p, to, from));
-  return { start: vertex(p, from), segments: p.segments.slice(from, to) };
-}
 // The runs follow the cut edge, one seam outside the stitching line.
 const span = pieceRunWithin(0.3 + ENGLISH_SEAM);
 

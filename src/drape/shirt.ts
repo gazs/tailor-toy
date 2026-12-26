@@ -1,3 +1,4 @@
+import { forwardSlice } from './pieceRuns';
 import { draftShirt, shirtExample } from '../draft/muller/shirt';
 import { garmentSewingPlan, type PieceRun, type GarmentJoins } from '../draft/sewingPlan';
 import type { SeamTuning } from '../draft/figures';
@@ -82,8 +83,7 @@ export function shirtOnForm(t?: SeamTuning) {
   // Walk in the direction the cutter drew each outline, before winding normalisation.
   function edge(piece: string, first: number, count = 1, reverse = false): PieceRun {
     const p = outlines[piece]!;
-    const start = first === 0 ? p.start : p.segments[first - 1]!.to;
-    const path = applyToPath(fromScale(-1, 1), { start, segments: p.segments.slice(first, first + count) });
+    const path = applyToPath(fromScale(-1, 1), forwardSlice(p, first, first + count));
     return { piece, run: reverse ? reverseRun(path) : path };
   }
   const split = ({ piece, run }: PieceRun, fraction: number): [PieceRun, PieceRun] => {

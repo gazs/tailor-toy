@@ -1,4 +1,4 @@
-import { pieceRunWithin } from './pieceRuns';
+import { forwardSlice, pieceRunWithin } from './pieceRuns';
 import { panelOf } from '../draft/sewingPlan';
 import { sleeveForScye } from '../draft/cpg/jackets/components';
 import { sewingStretches, type AllowedRing } from '../draft/allowances';
@@ -64,18 +64,15 @@ export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: { paths: Record<s
     const ring = { start: path.start, stretches: path.segments.map((seg, i) => ({ segments: [seg], by: edges[i]!.by })) };
     rings[piece] = flipRing(ring);
     const runs = sewingStretches(ring);
-    const span = (from: number, to: number): Path => ({
-      start: path.segments[from - 1]!.to, segments: path.segments.slice(from, to),
-    });
     // The little diagonals at 14 and 21 cross the ends of the long seams.
     // They are net, and not sleeve head.
     const head = runs.slice(0, end).filter((_, i) => edges[i]!.by);
     const cap: Path = { start: head[0]!.start, segments: head.flatMap(r => r.segments) };
     return {
       cap,
-      hind: on(piece, span(end, end + 2)),
-      fore: on(piece, reverseRun(span(end + 3, end + 5))),
-      wrist: span(end + 2, end + 3),
+      hind: on(piece, forwardSlice(path, end, end + 2)),
+      fore: on(piece, reverseRun(forwardSlice(path, end + 3, end + 5))),
+      wrist: forwardSlice(path, end + 2, end + 3),
     };
   }
   const top = half('topsleeve'), bottom = half('undersleeve');

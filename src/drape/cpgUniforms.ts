@@ -1,4 +1,4 @@
-import { pieceRunWithin } from './pieceRuns';
+import { directedSlice as slice, runVertex as point, pieceRunWithin } from './pieceRuns';
 import { uniformRings } from '../draft/cpg/bodySeams';
 import type { AllowedRing } from '../draft/allowances';
 import { readSeams } from './cpgJackets';
@@ -32,13 +32,6 @@ const B = 'back',
   S = 'sidebody',
   K = 'skirt';
 const line = (to: Point): Segment => ({ kind: 'line', to });
-const point = (run: Path, index: number): Point => (index === 0 ? run.start : run.segments.at(index - 1)!.to);
-function slice(run: Path, first: number, last: number = run.segments.length): Path {
-  const end = last < 0 ? run.segments.length + last : last;
-  const start = first < 0 ? run.segments.length + first : first;
-  if (start > end) return reverseRun(slice(run, end, start));
-  return { start: point(run, start), segments: run.segments.slice(start, end) };
-}
 const on = pieceRunWithin(0.35);
 
 // Walk the cut pattern directly for this basting pass. Each original vertex
