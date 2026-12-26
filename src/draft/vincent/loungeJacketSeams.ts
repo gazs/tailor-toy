@@ -24,7 +24,7 @@ import { applyToVector, invert } from '../../geom/mat';
 import { joinSide, sewnFlat, type JoinSide } from '../joins';
 import type { Path, Point, Segment } from '../../geom/types';
 import { shapeBetween } from '../../geom/shaper';
-import { buildRun, fairThrough, type SeamRun, type Stretch } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun, type Stretch } from '../seams';
 import { awayFrom, evenBow } from '../bookGeometry';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
@@ -463,7 +463,6 @@ export function gorge(p: VincentJacketPoints, t?: SeamTuning): Run {
 
 /** Every shaped edge, by name. */
 export function vincentJacketEdges(p: VincentJacketPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   return {
     'back neck': asPath(backNeck(p, t), p['O']),
     'back shoulder': asPath(backShoulder(p, t), p['BN']),

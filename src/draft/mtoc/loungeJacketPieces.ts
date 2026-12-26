@@ -31,7 +31,7 @@
  */
 
 import { edgeLength } from '../../geom/arclen';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Path, Point } from '../../geom/types';
 import type { Annotation, Piece } from '../../model/types';
 import type { AllowedRing } from '../allowances';
 import type { Lapel } from '../lapel';
@@ -232,7 +232,4 @@ export function scyeLength(m: JacketMeasures = JACKET_EXAMPLE_MEASURES): { back:
 
 // -- helpers ----------------------------------------------------------------------
 
-/** Exported for the reefer, which builds its edge record from the same seam runs. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: copy(start), segments: [...run.segments] };
-}
+export { asPath } from '../seams';

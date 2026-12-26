@@ -26,9 +26,10 @@
  * `waistcoatSeams.ts#backNeck`.
  */
 
+import { asPath } from '../seams';
 import { flatten, lineRun, reverseRun } from '../../geom/path';
 import { polylineCrossesX, rayMeetsPolyline } from '../../geom/intersect';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Path, Point } from '../../geom/types';
 import { makePiece } from '../../model/scene';
 import type { Annotation, Piece } from '../../model/types';
 import { draftWaistcoatAnnotations } from './waistcoatAnnotations';
@@ -328,10 +329,6 @@ const FRONT_DART_CLEARANCE = 0.4;
 
 // -- helpers --------------------------------------------------------------------
 
-function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: copy(start), segments: [...run.segments] };
-}
-
 /**
  * What the finished garment measures at the chest and at the waist, and how much of that
  * is ease.
@@ -374,4 +371,3 @@ export function waistcoatEase(m: WaistcoatMeasures = WAISTCOAT_EXAMPLE_MEASURES)
     waistEase: waistHalf * 2 - m.waist,
   };
 }
-

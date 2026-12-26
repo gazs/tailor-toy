@@ -47,7 +47,7 @@ import headTrace from '../../../docs/sources/mtoc2/sb-panel-jacket/sleeve-head-t
 import forearmTrace from '../../../docs/sources/mtoc2/sb-panel-jacket/sleeve-forearm-trace.json';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { leaves, onDraft, plateTrace, type PointsAt } from '../plateTrace';
-import { buildRun, fairThrough, type SeamRun } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun } from '../seams';
 import { endTangent, startTangent } from '../../geom/path';
 import { carriedAcross, leavesAlong } from '../joins';
 import type { LadiesSleevePointId, LadiesSleevePoints } from './sleeve';
@@ -167,8 +167,8 @@ export function underScyeEnds(at: At, t?: SeamTuning): { start: Point; end: Poin
   const p = {
     '11': at('11'), '3': at('3'), '10': at('10'), '11U': at('11U'), '3X': at('3X'), UT: at('UT'),
   } as LadiesSleevePoints;
-  const topHindarm = asPathOf(hindarm(p, t), p['11']);
-  const underHindarm = asPathOf(underHindarmRun(p, t), p['11U']);
+  const topHindarm = asPath(hindarm(p, t), p['11']);
+  const underHindarm = asPath(underHindarmRun(p, t), p['11U']);
   // Round the armhole the way the head is walked, 5 → 10, and on across the hindarm seam.
   const start = carriedAcross(
     endTangent(head.start, head.segments),
@@ -186,10 +186,6 @@ export function underScyeEnds(at: At, t?: SeamTuning): { start: Point; end: Poin
 
 function negated(d: Point): Point {
   return { x: -d.x, y: -d.y };
-}
-
-function asPathOf(run: Run, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
 }
 
 // -- the edges ---------------------------------------------------------------------------
@@ -304,7 +300,6 @@ export function hindarmAboveElbowSag(p: LadiesSleevePoints, t?: SeamTuning): num
 /** Every edge, both halves, by the name the pieces walk them under — each in its ring direction. */
 export function ladiesSleeveEdges(p: LadiesSleevePoints, t?: SeamTuning): Readonly<Record<string, Path>> {
   const at = asAt(p);
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   return {
     'top sleeve head': topHead(at),
     'top sleeve forearm': topForearm(at),

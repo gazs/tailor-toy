@@ -35,8 +35,8 @@ import { applyToVector, invert } from '../../geom/mat';
 import { endTangent, reverseRun, startTangent } from '../../geom/path';
 import { joinSide, sewnFlat, squareAcross, type JoinSide } from '../joins';
 import { sub } from '../../geom/vec';
-import type { Path, Point, Segment } from '../../geom/types';
-import { buildRun, type SeamRun } from '../seams';
+import type { Path, Point } from '../../geom/types';
+import { asPath, buildRun, type SeamRun } from '../seams';
 import { shapeBetween } from '../../geom/shaper';
 import { at } from '../bookGeometry';
 import { NECK_ARRIVAL_DEG, upperSideSeam, type MullerWaistcoatPointId, type MullerWaistcoatPoints } from './basicWaistcoat';
@@ -535,7 +535,4 @@ export function centreFrontLine(p: MullerWaistcoatPoints): SeamRun<Id> {
   ]);
 }
 
-/** A `SeamRun`'s segments, with the start point it was built from, as a `Path`. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
-}
+export { asPath } from '../seams';

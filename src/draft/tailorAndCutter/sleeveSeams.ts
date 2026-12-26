@@ -41,7 +41,7 @@ import { endTangent, startTangent } from '../../geom/path';
 import type { Path, Point } from '../../geom/types';
 import { carriedAcross, leavesAlong } from '../joins';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
-import { buildRun, fairThrough, type SeamRun } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun } from '../seams';
 import type { ReeferSleevePointId, ReeferSleevePoints } from './sleeve';
 
 const figure = (key: string, t: SeamTuning | undefined): number => figureIn(REEFER_SLEEVE_FIGURES, key, t);
@@ -298,10 +298,6 @@ export function reeferSleeveEdges(
   p: ReeferSleevePoints,
   t?: SeamTuning,
 ): Readonly<Record<string, Path>> {
-  const asPath = (run: SeamRun<ReeferSleevePointId>, start: Point): Path => ({
-    start: { ...start },
-    segments: [...run.segments],
-  });
   return {
     'top sleeve cap': asPath(topCap(p), p['T']),
     'top sleeve forearm': asPath(forearm(p, 'top', t), p['FA']),

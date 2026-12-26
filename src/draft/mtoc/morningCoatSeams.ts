@@ -42,7 +42,7 @@
 import { shapeBetween } from '../../geom/shaper';
 import { add, sub, cross, dot, rotate, scale, lerp } from '../../geom/vec';
 import { endTangent, startTangent, reverseRun } from '../../geom/path';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Point, Segment } from '../../geom/types';
 import { buildRun, type SeamRun } from '../seams';
 import { placeRulerPortion } from '../armholeRuler';
 import { lapelEdgeStretches } from './loungeJacketSeams';
@@ -279,11 +279,6 @@ export const MORNING_COAT_FIGURES: readonly SeamFigure[] = [
 ];
 
 const figure = (key: string, t: SeamTuning | undefined): number => figureIn(MORNING_COAT_FIGURES, key, t);
-
-/** A run as a `Path`, which is what the outline builder and the joins want. */
-export function asPath(run: SeamRun<MorningPointId>, start: { x: number; y: number }): Path {
-  return { start: { x: start.x, y: start.y }, segments: run.segments };
-}
 
 // -- the back -----------------------------------------------------------------
 
@@ -829,3 +824,5 @@ export function skirtBack(p: MorningPoints, t?: SeamTuning): SeamRun<MorningPoin
 
 /** Reversed runs, for the outlines that walk an edge the other way. */
 export { reverseRun };
+
+export { pathView as asPath } from '../seams';

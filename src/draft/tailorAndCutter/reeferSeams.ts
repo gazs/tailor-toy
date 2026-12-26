@@ -28,7 +28,7 @@ import { add, copy, dir, dot, normalize, scale, sub } from '../../geom/vec';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { joinSide, sewnFlat } from '../joins';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
-import { buildRun, type SeamRun } from '../seams';
+import { asPath, buildRun, type SeamRun } from '../seams';
 import type { ReeferPointId, ReeferPoints } from './reefer';
 
 const figure = (key: string, t: SeamTuning | undefined): number => figureIn(REEFER_FIGURES, key, t);
@@ -386,10 +386,6 @@ export function forepartShoulder(p: ReeferPoints): SeamRun<ReeferPointId> {
 }
 
 export function reeferEdges(p: ReeferPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: SeamRun<ReeferPointId>, start: Point): Path => ({
-    start: { ...start },
-    segments: [...run.segments],
-  });
   return {
     'back neck': asPath(backNeck(p, t), p['O']),
     'back shoulder': asPath(backShoulder(p), p['NP']),

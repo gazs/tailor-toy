@@ -40,8 +40,9 @@
  * draws a line from the dart down to the hem that is not there.
  */
 
+import { asPath } from '../seams';
 import { lineRun, reverseRun } from '../../geom/path';
-import type { Path, Point } from '../../geom/types';
+import type { Path } from '../../geom/types';
 import { makePiece } from '../../model/scene';
 import type { Annotation, Piece } from '../../model/types';
 import { cutLine, type AllowedRing, FINISHED_EDGE } from '../allowances';
@@ -112,10 +113,6 @@ export interface DraftedOvercoatPieces {
   readonly edges: Readonly<Record<string, Path>>;
   /** What this draft's lapel is, in the terms every draft with one answers in — `lapel.ts`. */
   readonly lapel: Lapel;
-}
-
-function asPath(run: { segments: readonly Path['segments'][number][] }, start: Point): Path {
-  return { start: copy(start), segments: [...run.segments] };
 }
 
 export function draftOvercoatPieces(
@@ -232,4 +229,3 @@ export function forepartOutline(p: OvercoatPoints, edges: Record<string, Path>):
     ],
   };
 }
-

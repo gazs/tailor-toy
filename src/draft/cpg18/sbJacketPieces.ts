@@ -15,6 +15,7 @@
  * seat's room: "This allows for an allowance of 2¾ins. over the half seat measure."
  */
 
+import { pathView as asPath } from '../seams';
 import { reverseRun } from '../../geom/path';
 import type { Path } from '../../geom/types';
 import { makePiece } from '../../model/scene';
@@ -161,8 +162,4 @@ function forepartOutline(p: SbJacketPoints, edges: Record<string, Path>): Allowe
       { segments: reverseRun(edges['gorge']!).segments, by: 0 },
     ],
   };
-}
-
-function asPath(run: { segments: Path['segments'] }, start: Path['start']): Path {
-  return { start: copy(start), segments: run.segments };
 }

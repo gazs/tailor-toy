@@ -52,7 +52,7 @@
 import type { Path, Point, Segment } from '../../geom/types';
 import { reverse } from '../../geom/path';
 import { placeFrontEdge } from '../frontEdgeRuler';
-import { buildRun, endTangent, type SeamRun, type Stretch } from '../seams';
+import { asPath, buildRun, endTangent, type SeamRun, type Stretch } from '../seams';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { LAB_LOUNGE_LAPEL_FIGURES, type LabJacketPointId, type LabJacketPoints } from './loungeJacket';
@@ -86,7 +86,6 @@ const SIDEBODY_HEM_RUN = 0.12;
 
 /** How far each leg of the under-arm cut bows off its chord above the ¼in point. */
 const UNDER_ARM_CUT_BOW = 0.15;
-
 
 export const LAB_LOUNGE_FIGURES: readonly SeamFigure[] = [
   {
@@ -349,7 +348,6 @@ export function centreBackSeam(p: LabJacketPoints): SeamRun<LabJacketPointId> {
     { kind: 'line', to: '0' },
   ]);
 }
-
 
 /**
  * The top of the under-arm cut, 39 → its ¼in point — **drawn, not ruled**, on either piece.
@@ -684,10 +682,6 @@ export function gorge(p: LabJacketPoints): SeamRun<LabJacketPointId> {
 // -- everything, by name -----------------------------------------------------------
 
 export function labJacketEdges(p: LabJacketPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: SeamRun<LabJacketPointId>, start: Point): Path => ({
-    start: { ...start },
-    segments: [...run.segments],
-  });
   return {
     'back neck': asPath(backNeck(p, t), p['0']),
     'back shoulder': asPath(backShoulder(p), p['8']),

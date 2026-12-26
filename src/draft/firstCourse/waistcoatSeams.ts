@@ -26,8 +26,8 @@ import { applyToVector, invert } from '../../geom/mat';
 import { endTangent, reverseRun, startTangent } from '../../geom/path';
 import { joinSide, sewnFlat, squareAcross, type JoinSide } from '../joins';
 import { sub } from '../../geom/vec';
-import type { Path, Point, Segment } from '../../geom/types';
-import { buildRun, type SeamRun } from '../seams';
+import type { Path, Point } from '../../geom/types';
+import { asPath, buildRun, type SeamRun } from '../seams';
 import { shapeBetween } from '../../geom/shaper';
 import { at } from '../bookGeometry';
 import type { FcWaistcoatPointId, FcWaistcoatPoints } from './singleBreastedWaistcoat';
@@ -590,11 +590,6 @@ export function centreLine(p: FcWaistcoatPoints): Path {
   return { start: { ...knots[0]! }, segments: fitThrough(knots) };
 }
 
-/** A `SeamRun`'s segments, with the start point it was built from, as a `Path`. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
-}
-
 export {
   BACK_SCYE_HOLLOW,
   BACK_SCYE_HOLLOW_BELOW_8,
@@ -605,3 +600,5 @@ export {
   FRONT_EDGE_PLUMB_BELOW_18,
   backScyeHollow,
 };
+
+export { asPath } from '../seams';

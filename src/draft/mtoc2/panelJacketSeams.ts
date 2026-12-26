@@ -39,7 +39,7 @@
 
 import type { Path, Point, Segment } from '../../geom/types';
 import { shapeBetween } from '../../geom/shaper';
-import { buildRun, endTangent, startTangent, type SeamRun, type Stretch } from '../seams';
+import { asPath, buildRun, endTangent, startTangent, type SeamRun, type Stretch } from '../seams';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import type { PanelJacketPointId, PanelJacketPoints } from './panelJacket';
@@ -511,7 +511,6 @@ export function frontNeck(p: PanelJacketPoints): Run {
 // -- everything, by name -----------------------------------------------------------------------
 
 export function panelJacketEdges(p: PanelJacketPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   return {
     'back neck': asPath(backNeck(p, t), p['0']),
     'back shoulder': asPath(backShoulder(p), p['7']),

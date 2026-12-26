@@ -30,7 +30,7 @@ import { buildAnnotations } from '../annotations';
 import type { SeamTuning } from '../figures';
 import { breakAcross, insetCorner, carriedAcross, joinSideAtTangent, joinSides, sewnFlat, type JoinDef, type JoinSide, type Joins } from '../joins';
 import { copy, flipJoinSide, flipOutline, flipPoint, flipRing } from '../pieces';
-import { buildRun, type SeamRun } from '../seams';
+import { asPath, buildRun, type SeamRun } from '../seams';
 import { draftSrjmJacketPieces } from './jacketPieces';
 import { SRJM_SEAM_ALLOWANCE } from './srjmMeasures';
 import { crownSegments, forearm, underHindarm, draftSrjmSleeve, type SrjmSleevePointId, type SrjmSleevePoints, type SrjmSleeveDerived } from './sleeve';
@@ -115,7 +115,6 @@ export function underHead(p: SrjmSleevePoints, d: SrjmSleeveDerived, head = topH
 
 export function srjmSleeveEdges(p: SrjmSleevePoints, d: SrjmSleeveDerived): Record<string, Path> {
   const head = topHead(p);
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   const line = (from: SrjmSleevePointId, to: SrjmSleevePointId): Path => asPath(buildRun(p, from, [{ kind: 'line', to }]), p[from]);
   return {
     'top sleeve head': asPath(head, p['5']),

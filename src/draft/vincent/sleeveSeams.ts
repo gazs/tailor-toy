@@ -20,7 +20,7 @@ import type { Mat, Path, Point } from '../../geom/types';
 import { awayFrom, evenBow } from '../bookGeometry';
 import { joinSideAtTangent, sewnFlat, type JoinSide } from '../joins';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
-import { buildRun, fairThrough, type SeamRun } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun } from '../seams';
 import { CAP_ROUND_BACK, CAP_ROUND_FRONT, type VincentSleevePointId, type VincentSleevePoints } from './sleeve';
 
 export const VINCENT_SLEEVE_FIGURES: readonly SeamFigure[] = [
@@ -179,7 +179,6 @@ export function capCornerAt5(p: VincentSleevePoints, t?: SeamTuning): number {
 
 /** Every edge, by name. */
 export function vincentSleeveEdges(p: VincentSleevePoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   return {
     'top sleeve cap': asPath(topCap(p), p['9']),
     forearm: asPath(forearm(p), p['5']),
@@ -189,4 +188,3 @@ export function vincentSleeveEdges(p: VincentSleevePoints, t?: SeamTuning): Reco
     'under sleeve cap': underCap(p, t),
   };
 }
-

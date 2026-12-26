@@ -38,7 +38,7 @@ import { edgeLength } from '../../geom/arclen';
 import { endTangent, reverseRun, startTangent } from '../../geom/path';
 import { applyToVector, invert } from '../../geom/mat';
 import { joinSide, sewnFlat, type JoinSide } from '../joins';
-import { buildRun, fairThrough, type SeamRun, type Stretch } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun, type Stretch } from '../seams';
 import { awayFrom, evenBow, halfway } from '../bookGeometry';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import type { No1DressPointId, No1DressPoints } from './no1DressJacket';
@@ -549,7 +549,6 @@ export function frontNeck(p: No1DressPoints): Path {
 // -- everything, by name -----------------------------------------------------------------
 
 export function no1DressEdges(p: No1DressPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: Run, start: Point): Path => ({ start: { ...start }, segments: [...run.segments] });
   return {
     'back neck': asPath(backNeck(p, t), p['0']),
     'back shoulder': asPath(backShoulder(p, t), p['7']),

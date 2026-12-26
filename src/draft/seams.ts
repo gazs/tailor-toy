@@ -47,9 +47,19 @@
 import { deviationFromChord, endTangent, startTangent } from '../geom/path';
 import { shapeBetween } from '../geom/shaper';
 import type { ShapeConstraint, ShapeOptions, ShapedRun, ShapeReport } from '../geom/shaper';
-import type { Point, Segment } from '../geom/types';
+import type { Path, Point, Segment } from '../geom/types';
 import { copy, sub } from '../geom/vec';
 import type { DraftPoints } from './engine';
+
+/** A path with its own segment array. Segment objects remain immutable. */
+export function asPath(run: Pick<Path, 'segments'>, start: Point): Path {
+  return { start: copy(start), segments: [...run.segments] };
+}
+
+/** For outlines that retain the original run's segment array. */
+export function pathView(run: Pick<Path, 'segments'>, start: Point): Path {
+  return { start: copy(start), segments: run.segments };
+}
 
 export { deviationFromChord, endTangent, startTangent };
 
@@ -273,7 +283,6 @@ function solveSmall(columns: readonly (readonly number[])[], rhs: readonly numbe
   }
   return m.map((row, i) => row[n]! / row[i]!);
 }
-
 
 /**
  * The run through `knots` that leaves and arrives on the given directions and has **no

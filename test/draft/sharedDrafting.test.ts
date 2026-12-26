@@ -1,3 +1,4 @@
+import { asPath, pathView } from '../../src/draft/seams';
 import { circleCrossingToward } from '../../src/draft/bookGeometry';
 import { unitDirection } from '../../src/geom/vec';
 import { expect, it } from 'vitest';
@@ -27,4 +28,14 @@ it('uses the shared zero-vector policy for coincident landmarks', () => {
   const a = { x: 2, y: 1 };
   expect(unitDirection(a, a)).toEqual({ x: 0, y: 0 });
   expect(unitDirection(a, { x: 5, y: 5 })).toEqual({ x: 0.6, y: 0.8 });
+});
+
+it('distinguishes a copied path from a view of the run', () => {
+  const start = { x: 1, y: 2 };
+  const run = { segments: [{ kind: 'line', to: start }] } as const;
+  const path = asPath(run, start);
+  expect(path.start).not.toBe(start);
+  expect(path.segments).not.toBe(run.segments);
+  expect(path.segments[0]).toBe(run.segments[0]);
+  expect(pathView(run, start).segments).toBe(run.segments);
 });

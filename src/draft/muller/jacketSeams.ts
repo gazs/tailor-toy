@@ -60,7 +60,7 @@
 
 import { sub } from '../../geom/vec';
 import { endTangent, lineRun } from '../../geom/path';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Path, Point } from '../../geom/types';
 import { buildRun, type SeamRun } from '../seams';
 import { shapeBetween } from '../../geom/shaper';
 import { at } from '../bookGeometry';
@@ -585,7 +585,4 @@ function perpendicular(v: Point): Point {
   return { x: -v.y, y: v.x };
 }
 
-/** A `SeamRun`'s segments, with the start point it was built from, as a `Path`. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
-}
+export { asPath } from '../seams';

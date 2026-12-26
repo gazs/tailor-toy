@@ -52,7 +52,7 @@ import { reverseRun, startTangent } from '../../geom/path';
 import { applyToVector, invert } from '../../geom/mat';
 import { joinSide, sewnFlat, type JoinSide } from '../joins';
 import type { Path, Point } from '../../geom/types';
-import { buildRun, fairThrough, type SeamRun } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun } from '../seams';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { lapelEdgeStretches } from '../mtoc/loungeJacketSeams';
 import { gorgeGuide, type FcJacketPointId, type FcJacketPoints } from './loungeJacket';
@@ -681,10 +681,6 @@ export function gorge(p: FcJacketPoints, hollow: number): SeamRun<FcJacketPointI
 
 /** Every shaped edge of this draft, by name — the record the pieces, the joins and the table read. */
 export function fcJacketEdges(p: FcJacketPoints, t?: SeamTuning): Record<string, Path> {
-  const asPath = (run: SeamRun<FcJacketPointId>, start: Point): Path => ({
-    start: { ...start },
-    segments: [...run.segments],
-  });
   return {
     'back neck': asPath(backNeck(p, t), p['0']),
     'back shoulder': asPath(backShoulder(p), p['9']),

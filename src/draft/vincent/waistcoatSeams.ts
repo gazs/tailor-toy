@@ -17,12 +17,12 @@
 import { applyToVector, invert } from '../../geom/mat';
 import { endTangent, reverseRun, startTangent } from '../../geom/path';
 import { shapeBetween } from '../../geom/shaper';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Path, Point } from '../../geom/types';
 import { sub } from '../../geom/vec';
 import { at } from '../bookGeometry';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 import { joinSide, sewnFlat, squareAcross, type JoinSide } from '../joins';
-import { buildRun, fairThrough, type SeamRun } from '../seams';
+import { asPath, buildRun, fairThrough, type SeamRun } from '../seams';
 import { BUTTON_STAND, type VincentWaistcoatPointId, type VincentWaistcoatPoints } from './singleBreastedWaistcoat';
 
 type Run = SeamRun<VincentWaistcoatPointId>;
@@ -99,11 +99,6 @@ export const VINCENT_SEAM_FIGURES: readonly SeamFigure[] = [
 ];
 
 const fig = (key: string, t: SeamTuning | undefined): number => figureIn(VINCENT_SEAM_FIGURES, key, t);
-
-/** A run's segments with the point it starts from, as a `Path`. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
-}
 
 function converged(what: string, ...runs: { report: { converged: boolean } }[]): void {
   if (runs.some((r) => !r.report.converged)) throw new Error(`${what}: the run cannot meet its constraints`);
@@ -370,3 +365,5 @@ export function centreLine(p: P): Path {
     ],
   };
 }
+
+export { asPath } from '../seams';

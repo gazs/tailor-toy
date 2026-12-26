@@ -36,13 +36,13 @@
  */
 
 import { edgeLength } from '../../geom/arclen';
-import type { Path, Point, Segment } from '../../geom/types';
+import type { Path, Point } from '../../geom/types';
 import { makePiece } from '../../model/scene';
 import type { Annotation, Piece } from '../../model/types';
 import { cutLine, type AllowedRing } from '../allowances';
 import { tuned, type SeamTuning } from '../figures';
 import { copy, flipOutline, flipRing } from '../pieces';
-import { buildRun, type SeamRun } from '../seams';
+import { asPath, buildRun, type SeamRun } from '../seams';
 import { draftMullerSleeveAnnotations } from './twoPieceSleeveAnnotations';
 import { lowerSleeveLineFromFigure, upperCapFromFigure } from './twoPieceSleeveCap';
 import { MULLER_JACKET_EXAMPLE_MEASURES, type MullerJacketMeasures } from './basicJacket';
@@ -224,7 +224,4 @@ export function mullerSleeveCapEase(
   };
 }
 
-/** A `SeamRun`'s segments, with the start point it was built from, as a `Path`. */
-export function asPath(run: { segments: Segment[] }, start: Point): Path {
-  return { start: { ...start }, segments: [...run.segments] };
-}
+export { asPath } from '../seams';

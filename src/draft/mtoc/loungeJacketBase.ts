@@ -8,6 +8,7 @@
  * `forepartOutline` in `loungeJacketPieces.ts` describe, as data.
  */
 
+import { asPath } from '../seams';
 import { lineRun } from '../../geom/path';
 import type { Path } from '../../geom/types';
 import { figureIn, type SeamTuning } from '../figures';
@@ -62,11 +63,6 @@ export const CENTRE_BACK_NET = 0;
 /** Diagram 15 fitting convention. Sew the collar on the drawn back neck
  * so that its centre meets the back seam at the nape, point 0. */
 export const BACK_NECK_NET = 0;
-
-
-function asPath(run: { segments: readonly Path['segments'][number][] }, start: { x: number; y: number }): Path {
-  return { start: copy(start), segments: [...run.segments] };
-}
 
 export function loungeEdges(p: JacketPoints, t?: SeamTuning): Readonly<Record<string, () => Path>> {
   return {

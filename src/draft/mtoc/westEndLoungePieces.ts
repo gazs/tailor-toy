@@ -42,6 +42,7 @@
  * is how a dart appears on a pattern.
  */
 
+import { pathView as asPath } from '../seams';
 import { reverseRun } from '../../geom/path';
 import type { Path } from '../../geom/types';
 import { makePiece } from '../../model/scene';
@@ -292,8 +293,4 @@ export function westEndEase(m: JacketMeasures = WEST_END_EXAMPLE_MEASURES, t?: S
     waistCheck,
     waistCheckTarget: m.waist / 2 + 3,
   };
-}
-
-function asPath(run: { segments: Path['segments'] }, start: Path['start']): Path {
-  return { start: copy(start), segments: run.segments };
 }
