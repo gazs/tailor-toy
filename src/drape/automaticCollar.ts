@@ -155,7 +155,8 @@ export function collarPattern(mesh: DrapeMesh, layer: Int8Array, top: Facing & {
   // A dart divides the mess revers into two gorge runs. The fall is
   // sewn all the way to the notch, so it cannot flare like a free end.
   const sewnRevers = !!top.sewnRevers;
-  return { sides, flat, locked, vertices, springs, centre, sewnRevers };
+  const raglan = mesh.seams.some(s => s.join === 'collar' && s.b.includes('sleeve'));
+  return { sides, flat, locked, vertices, springs, centre, sewnRevers, raglan };
 }
 
 type Pattern = NonNullable<ReturnType<typeof collarPattern>>;
@@ -510,7 +511,7 @@ export function blockPeakCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Patt
     const seams = mesh.seams.filter(s => s.a === mesh.panels[panel]);
     const neck = seams.filter(s => s.join === 'collar').flatMap(s => s.pairs.slice(1).map(
       ([b], i) => [s.pairs[i]![0], b] as const));
-    if (!neck.length || !seams.some(s => s.join === 'gorge')) return pose;
+    if (!neck.length || (!pattern.raglan && !seams.some(s => s.join === 'gorge'))) return pose;
     for (const v of roll) {
       if (!free.has(v)) continue;
       let height = Infinity, base = x[v]!;
@@ -548,6 +549,43 @@ export function blockPeakCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Patt
       }
     }
   }
+  // Closed raglans have no gorge to hold the front of the fall down.
+  // Lay the point over the chest, then fair the free end back to the roll.
+  if (pattern.raglan) for (const { roll, hem, edge } of sides) {
+    const end = roll.at(-1)!;
+    const tip = hem.findIndex((v, i) => i > 0 && i + 1 < hem.length &&
+      dot(unit(sub(flat[v]!, flat[hem[i - 1]!]!)), unit(sub(flat[hem[i + 1]!]!, flat[v]!))) < .7);
+    if (tip < 1) continue;
+    const depth = length(sub(flat[hem[tip]!]!, flat[end]!)) * mm;
+    const ridge = roll[0]!, axis = unit(sub(flat[end]!, flat[ridge]!));
+    for (let i = 0; i <= tip; i++) {
+      const v = hem[i]!;
+      if (!free.has(v)) continue;
+      const run = (edge[tip]! - edge[i]!) * mm;
+      const t = clamp(1 - run / (2 * depth));
+      if (!t) continue;
+      const along = dot(sub(flat[v]!, flat[ridge]!), axis);
+      const j = roll.findIndex((w, k) => k && dot(sub(flat[w]!, flat[ridge]!), axis) >= along);
+      const b = roll[j < 0 ? roll.length - 1 : j]!, a = roll[j < 0 ? roll.length - 2 : j - 1]!;
+      const span = dot(sub(flat[b]!, flat[a]!), axis);
+      if (span < 1e-6) continue;
+      const u = dot(sub(flat[v]!, flat[a]!), axis) / span;
+      const root = mix(x[a]!, x[b]!, u);
+      const probe = clear(add(root, [0, -depth * .85, 0]), 2, depth * .6);
+      const { point } = coat(probe);
+      const target = point ? add(point, mul(unit(sub(probe, point)), STAND_CLEAR)) : probe;
+      // A loose front can shift sideways under the stand. Keep the cut
+      // extension beyond the roll directed towards centre front.
+      const advance = dot(sub(flat[v]!, flat[end]!), axis) * mm;
+      const reach = clamp(1 + advance / depth);
+      target[0] = target[0] * (1 - reach) + reach * (x[end]![0] - Math.sign(x[end]![0]) * advance);
+      target[1] = target[1] * (1 - reach) + reach * (x[end]![1] - depth * .9);
+      x[v] = mix(x[v]!, target, t * t * (3 - 2 * t));
+    }
+    const point = hem[tip]!;
+    for (const v of hem.slice(tip + 1)) if (free.has(v))
+      x[v] = mix(x[end]!, x[point]!, segment(flat[v]!, flat[end]!, flat[point]!));
+  }
   for (const [a, b] of centre.pairs) {
     if (free.has(a) && free.has(b)) x[a] = x[b] = mix(x[a]!, x[b]!, .5);
   }
@@ -561,6 +599,29 @@ export function blockPeakCollar(mesh: DrapeMesh, layer: Int8Array, pattern: Patt
       let p: V = [0, 0, 0];
       for (const { a, w } of weights) p = add(p, mul(x[a]!, w));
       x[v] = layer[v]! > 0 ? clear(p, 6, .55) : clear(p, 1);
+    }
+  }
+  // The corner of the outer wrap can pass through the fall between
+  // samples. Keep the fall outside both fronts in the overlap, tapering
+  // the clearance over the neighbouring mesh cells. Work in mm.
+  if (pattern.raglan) {
+    const low = Math.min(...heights) - 32;
+    const fronts = x.filter((p, v) => unmirrored(mesh.panels[mesh.panelOf[v]!]!) === 'forepart'
+      && p[1] > low);
+    for (const { panel, roll } of sides) {
+      const end = roll.at(-1)!, axis = unit(sub(flat[end]!, flat[roll[0]!]!));
+      for (const v of free) {
+        if (mesh.panelOf[v] !== panel || layer[v]! <= 0 || roll.includes(v)) continue;
+        const run = dot(sub(flat[end]!, flat[v]!), axis);
+        if (run >= 4) continue;
+        const p = x[v]!;
+        let floor = p[2];
+        for (const q of fronts) {
+          const offset = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (offset < 30) floor = Math.max(floor, q[2] + 8 - .8 * offset);
+        }
+        p[2] += clamp(4 - run) * (floor - p[2]);
+      }
     }
   }
   const result = pose.slice();

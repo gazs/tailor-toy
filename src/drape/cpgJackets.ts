@@ -1,4 +1,5 @@
 import { forwardSlice as span, pieceRunWithin } from './pieceRuns';
+import { sbCollar } from '../draft/cpg/jackets/sbCollar';
 import { openPeakTip } from './peakCollar';
 import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { carrySeams } from '../draft/englishSeams';
@@ -38,6 +39,21 @@ export function paperRings(paths: Record<string, Path>): Record<string, AllowedR
 export function readSeams(rings: Record<string, AllowedRing>, drafted: Readonly<Record<string, AllowedRing>>, pieces = Object.keys(drafted)) {
   for (const piece of pieces) if (rings[piece] && drafted[piece]) rings[piece] = carrySeams(rings[piece], drafted[piece]);
   return rings;
+}
+
+/** Fit Diagram 58A on a continuous gorge. Measure on the stitching
+ * lines and divide the collar at the shoulder and the lapel break. */
+export function fitStepCollar(h: Pick<SewingHelpers, 'head' | 'tail'>, neckPoint: Point, breakPoint: Point,
+  roll: Point, back: Path, neck: Path, gorge: Path, toMouth: number) {
+  const shoulder = len(back), toRoll = shoulder + len(neck);
+  const mouth = h.head(gorge, toMouth).segments.at(-1)!.to;
+  const { stand, fall, ridge, five, six } = sbCollar(neckPoint, breakPoint, roll, gorge.start,
+    mouth, shoulder, len(neck) + len(gorge) - toMouth, toMouth);
+  const centre: Path = { start: five, segments: [{ kind: 'line', to: ridge }, { kind: 'line', to: six }] };
+  const path = { start: five, segments: [...stand.segments, ...fall.segments, ...reverse(centre).segments] };
+  const inner = h.head(stand, toRoll);
+  return { path, centre, roll: [ridge, roll], back: h.head(stand, shoulder),
+    front: h.tail(inner, shoulder), gorge: reverse(h.tail(stand, toRoll)) };
 }
 
 type Seams = GarmentJoins['seams'][number][];
@@ -220,6 +236,10 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     weltPockets,
     rings: drafted,
   } = draft;
+  // Diagram 26 draws the fall to the left of the neck seam. Turn the pattern
+  // over so the same face lies outside as on the other coat stands.
+  const turnOver = (q: Point) => ({ x: -q.x, y: q.y });
+
   const back = paths.back!,
     front = paths.forepart!;
   const tail = !!paths.sidebody,
@@ -278,7 +298,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   } else if (blouse) {
     seam(seams, 'sideSeam', b(4, 5), f(armEnd, armEnd + 1));
     mirrors.push({ join: 'centreBackSeam', edge: b(6) });
-    const collar = paths.collar!;
+    const collar = h.mapPath(paths.collar!, turnOver);
     mirrors.push({ join: 'centreBackSeam', edge: on('collar', span(collar, 0, 1)) });
     walk(
       h,
@@ -301,7 +321,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   // and 2in fall. The front tip and outside curve remain estimates.
   const folds: ReturnType<SewingHelpers['pressed']> = {};
   let crease: readonly [Point, Point] | undefined;
-  if (collarRoll) Object.assign(folds, h.pressed('collar', collarRoll));
+  if (collarRoll) Object.assign(folds, h.pressed('collar', collarRoll.map(turnOver)));
   if (n === 21) {
     // The shawl continues across 42–47. Walk from the roll to the rim.
     const gorge = reverse(f(-1).run);
@@ -444,6 +464,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     }
   }
   readSeams(rings, drafted);
+  if (collarRoll) rings.collar = h.mapRing(rings.collar!, turnOver);
   if (stitched) Object.assign(rings, stitched.rings);
   if (waistCuts) {
     // Fold the diagonal and flat into the same stitch at the sidebody head.

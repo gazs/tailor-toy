@@ -87,3 +87,34 @@ it('reads both kinds of lapel', () => {
   for (const key of ['cpg-db-ulster', 'mtoc-reefer-jacket']) expect(peaks).toContain(key);
   for (const key of ['cpg-hunt-tail-coat', 'cpg-sb-blazer', 'mtoc-lounge-jacket', 'muller-two-button-jacket-sleeved']) expect(peaks).not.toContain(key);
 });
+
+it.each(['srjm-jacket', 'cpg-split-sac-overcoat'])('%s uses the Marsh notch template and ends both rolls on the same stitch', key => {
+  const { plan, folds, facing } = drapeGarment(key);
+  for (const side of ['', ' mirrored']) {
+    const collar = plan.panels.find(p => p.label === 'collar' + side)!;
+    const front = plan.panels.find(p => p.label === 'forepart' + side)!;
+    const joins = plan.seams.filter(s => s.a === collar.label && s.b === front.label);
+    const gorge = joins.find(s => s.join === 'gorge')!;
+    const [a, b] = gorge.pairs.at(-1)!;
+    expect(joins.find(s => s.join === 'collar')!.pairs.at(-1)).toEqual([a, b]);
+    expect(gap(collar.points[a]!, folds[collar.label]![0]!.at(-1)!)).toBeLessThan(1e-6);
+    expect(gap(front.points[b]!, folds[front.label]![0]!.at(-1)!)).toBeLessThan(1e-6);
+    const notch = front.points[gorge.pairs[0]![1]]!;
+    expect(gap({ x: Math.abs(facing!.point.x), y: -facing!.point.y }, { x: Math.abs(notch.x), y: notch.y })).toBeCloseTo(1.375, 5);
+  }
+  expect(collarFit(key)!.end).toBeCloseTo(1.25, 2);
+});
+
+it('joins the Müller upper collar roll to the lapel roll above the separate stand', () => {
+  const { plan, folds } = drapeGarment('muller-roll-collar-jacket-sleeved');
+  for (const side of ['', ' mirrored']) {
+    const upper = plan.panels.find(p => p.label === 'upper collar' + side)!;
+    const front = plan.panels.find(p => p.label === 'front' + side)!;
+    const gorge = plan.seams.filter(s => s.join === 'gorge' && s.a === upper.label && s.b === front.label);
+    expect(gorge).toHaveLength(2);
+    const [a, b] = gorge[0]!.pairs.at(-1)!;
+    expect(gorge[1]!.pairs[0]).toEqual([a, b]);
+    expect(gap(upper.points[a]!, folds[upper.label]![0]![0]!)).toBeLessThan(1e-6);
+    expect(gap(front.points[b]!, folds[front.label]![0]!.at(-1)!)).toBeLessThan(1e-6);
+  }
+});

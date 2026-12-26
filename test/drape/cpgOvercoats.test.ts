@@ -17,6 +17,25 @@ it.each(CPG_OVERCOATS.map((m) => m.key))(
       expect(seams.length).toBeGreaterThanOrEqual(2);
       for (const seam of seams) expect(seam.pairs.length).toBeGreaterThan(1);
     }
+    for (const side of ['', ' mirrored']) {
+      const collar = plan.panels.find(p => p.label === 'collar' + side)!;
+      const front = plan.panels.find(p => p.label === 'forepart' + side)!;
+      const roll = g.folds[collar.label]![0]!.at(-1)!;
+      const lapel = g.folds[front.label]?.[0];
+      const joins = plan.seams.filter(s => s.a === collar.label && s.b === front.label);
+      if (lapel) {
+        // The stand and gorge must meet where both folds end.
+        const stitch = joins.find(s => s.join === 'collar')!.pairs.at(-1)!;
+        expect(joins.find(s => s.join === 'gorge')!.pairs.at(-1)).toEqual(stitch);
+        expect(collar.points[stitch[0]]).toEqual(roll);
+        const at = front.points[stitch[1]]!, end = lapel.at(-1)!;
+        expect(Math.hypot(at.x - end.x, at.y - end.y)).toBeLessThan(1e-6);
+      } else {
+        // Closed raglans carry the full two-inch fall to the front.
+        const tip = collar.points.reduce((a, b) => Math.abs(a.x) > Math.abs(b.x) ? a : b);
+        expect(roll.y - tip.y).toBeCloseTo(2);
+      }
+    }
     const mesh = buildMesh(plan, g.creases, 'comparison', g.folds);
     expect(new Set(mesh.faces).size).toBe(mesh.rest.length / 2);
     const { start } = dress(g.family, mesh, g.form, g.waist);

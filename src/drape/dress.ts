@@ -95,7 +95,10 @@ export interface Dressing {
 // The unvented lounge developed more collar crossings with a local lap.
 // Keep the original wrap for other cuts until their settled fits are verified.
 export function useLocalLap(garment: { key: string; vent?: string }): boolean {
-  return garment.key === 'mtoc-lounge-jacket' && garment.vent === 'side';
+  // Both entries hang the same Diagram 40/41 coat. Separate the wrap
+  // only at the overlap so the high front clears the opposite collar point.
+  return (garment.key === 'mtoc-lounge-jacket' && garment.vent === 'side')
+    || garment.key === 'cpg-deep-scye-raglan' || garment.key === 'cpg-pivot-raglan-sleeve';
 }
 
 /**
@@ -798,7 +801,9 @@ function dressTorso(mesh: DrapeMesh, form: Form, waist: number, localLap: boolea
       // (estimated) so the side seams still start near the sides.
       const coverFront = front && !left;
       const lap = openCentre !== undefined || (localLap && base === 'forepart');
-      const out = openCentre !== undefined ? 0.5 : lap ? 3 / 16 : !front ? 0 : coverFront ? 0.25 : 0.125;
+      // Keep the long raglan skirt clear of the back at the side seams.
+      const lapEase = lap && mesh.seams.some(s => s.join === 'collar' && s.b.includes('sleeve')) ? 0.25 : 3 / 16;
+      const out = openCentre !== undefined ? 0.5 : lap ? lapEase : !front ? 0 : coverFront ? 0.25 : 0.125;
       if (lap) lapLifts[pi] ??= frontOverlap(mesh, pi, v => (u(v) - uCentre(v)) * toward);
       const lapLift = lapLifts[pi];
       const ring = ellipseArc(a + TORSO_EASE + out + extra, b + TORSO_EASE + out + extra);
@@ -1169,8 +1174,11 @@ export function turnFolds(mesh: DrapeMesh, form: Form, P: Float64Array, dinner =
     const nape = cb ? on.find((v) => cb.pairs.some((pair) => pair.includes(v))) : undefined;
     /** One at centre back, fading to nothing 3in along the crease. */
     const fromNape = (v: number) => nape === undefined ? 0 : 1 - smooth(0, 3, Math.abs(along(v) - along(nape)) * length);
-    const neck = collar ? mesh.seams.filter((q) => q.join === 'collar' && q.a === label)
-      .flatMap((q) => q.pairs.slice(1).map(([b], i) => [q.pairs[i]![0], b] as const)) : [];
+    const neck = collar ? mesh.seams.flatMap(q => {
+      const column = q.join === 'collar' && q.a === label ? 0 : q.join === 'collarStand' && q.b === label ? 1 : undefined;
+      if (column === undefined) return [];
+      return q.pairs.slice(1).map((pair, i) => [q.pairs[i]![column], pair[column]] as const);
+    }) : [];
     // Sewn, a stand can have sunk under its own fall. Stand it up again above
     // the neck seam at its cut height before anything is turned over it.
     if (neck.length) {
@@ -1230,10 +1238,13 @@ export function turnFolds(mesh: DrapeMesh, form: Form, P: Float64Array, dinner =
       const [cx, cy, cz] = [ky * z - kz * y, kz * x - kx * z, kx * y - ky * x];
       return [0, 1, 2].map((i) => pivot[i]! + [x, y, z][i]! * c + [cx, cy, cz][i]! * sn + [kx, ky, kz][i]! * dot * (1 - c)) as [number, number, number];
     };
-    // Outward: the way the farthest point's distance from the body's centre grows.
+    // The lapel turns away from the body at its widest point.
     const far = side.reduce((p, q) => (Math.abs(across(q)) > Math.abs(across(p)) ? q : p));
     const radius = ([x, , z]: readonly number[]) => Math.hypot(x!, z! - c.z);
-    const sign = radius(turn(far, 0.1)) > radius(turn(far, -0.1)) ? 1 : -1;
+    // A collar point can extend past the roll and swing towards the
+    // chest even when the fall turns out. Read its direction at the nape.
+    const probe = cb && neck.length ? cb.pairs.flat().find(v => side.includes(v)) ?? far : far;
+    const sign = radius(turn(probe, 0.1)) > radius(turn(probe, -0.1)) ? 1 : -1;
     // A rigid flip of the wrapped front bows the tip away from the chest.
     // Compensate for the reversed curvature as the lapel is first laid.
     // A wide peak or shawl sweeps through the collar if given the
@@ -1263,12 +1274,19 @@ export function turnFolds(mesh: DrapeMesh, form: Form, P: Float64Array, dinner =
   // (a collar's fall into the back below the neck): lifted off the form to lie on that cloth.
   const under = [...Array(n).keys()].filter((v) => !turnedAll.has(v)).map((v) => {
     const p = { x: P[3 * v]!, y: P[3 * v + 1]!, z: P[3 * v + 2]! };
-    return { ...p, d: form.distance(p) };
+    return { ...p, d: form.distance(p), stand: mesh.panels[mesh.panelOf[v]!]!.includes('collar') };
   });
   for (const v of turnedAll) {
     const p = { x: P[3 * v]!, y: P[3 * v + 1]!, z: P[3 * v + 2]! };
     let floor = -Infinity;
-    for (const q of under) if (Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < TURN_REACH) floor = Math.max(floor, q.d);
+    const collar = mesh.panels[mesh.panelOf[v]!]!.includes('collar');
+    // A raised stand is not the shoulder surface. Lifting the fall
+    // to its height along the form normal can push it through the roll.
+    // layCollarFall handles that clearance along the stand normal.
+    for (const q of under) {
+      if (collar && q.stand) continue;
+      if (Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < TURN_REACH) floor = Math.max(floor, q.d);
+    }
     const { distance, normal } = form.closest(p);
     const lift = floor + TURN_CLEAR - distance;
     if (lift > 0) P.set([p.x + lift * normal.x, p.y + lift * normal.y, p.z + lift * normal.z], 3 * v);
@@ -1284,7 +1302,7 @@ const STAND_LIFT = 0.08;
 export function layCollarFall(mesh: DrapeMesh, P: Float64Array, turned: ReadonlySet<number>): void {
   const panels = new Set<number>();
   for (const seam of mesh.seams) {
-    if (!isCollarCentre(seam) || seam.a !== 'collar') continue;
+    if (!isCollarCentre(seam)) continue;
     panels.add(mesh.panels.indexOf(seam.a));
     panels.add(mesh.panels.indexOf(seam.b));
   }
@@ -1691,17 +1709,18 @@ export function collarSet(mesh: DrapeMesh, neckline: readonly number[], nape: Fo
   function path(label: string) {
     const seams = mesh.seams.filter(s => s.join === 'collar' && s.a === label);
     const back = seams.find(s => unmirrored(s.b) === 'back');
-    const front = seams.filter(s => isCoatFront(s.b));
+    const front = seams.filter(s => isCoatFront(s.b) || s.b.includes('sleeve'));
     if (!back || !front.length) return [];
     const vertices = back.pairs.map(([v]) => v);
-    // A gorge dart divides the front neck into two runs on one stand.
+    // Include the sleeve horns and any runs divided by a gorge dart.
     for (const run of front) {
       if (vertices.at(-1) !== run.pairs[0]?.[0]) return [];
       vertices.push(...run.pairs.slice(1).map(([v]) => v));
     }
     return vertices.filter(v => stand.has(v));
   }
-  const left = path('collar'), right = path('collar mirrored');
+  const piece = mesh.panels.includes('upper collar') ? 'collar stand' : 'collar';
+  const left = path(piece), right = path(piece + ' mirrored');
   if (left.length !== right.length) return set;
   const length = (a: number, b: number) => Math.hypot(mesh.rest[2*a]! - mesh.rest[2*b]!,
     mesh.rest[2*a+1]! - mesh.rest[2*b+1]!);
@@ -1800,6 +1819,11 @@ export function jacketLayers(mesh: DrapeMesh, lounge = false, collarUp = false, 
     if (label === `${lapped} mirrored`) layers[v] = 1;
   });
   const collarLayer = new Int8Array(layers.length);
+  if (mesh.panels.includes('upper collar')) {
+    mesh.panelOf.forEach((panel, v) => {
+      if (unmirrored(mesh.panels[panel]!) === 'collar stand') collarLayer[v] = -1;
+    });
+  }
   const faced = new Uint8Array(layers.length);
   const paddedShape = new Float64Array(3 * layers.length);
   const rollAngle = new Float32Array(layers.length);
@@ -1880,7 +1904,7 @@ export function jacketLayers(mesh: DrapeMesh, lounge = false, collarUp = false, 
   // seam runs must receive the same pressure as any other stitch.
   const neckline = new Set<number>();
   for (const seam of mesh.seams) {
-    if (seam.join !== 'collar' || unmirrored(seam.a) !== 'collar') continue;
+    if (seam.join !== 'collar') continue;
     for (const [a, b] of seam.pairs) {
       // The same stitch run continues past the break onto the lapel.
       // Pulling that part inward traps the collar tip under the front.

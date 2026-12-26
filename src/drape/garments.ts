@@ -1,5 +1,5 @@
 import { pieceRunWithin } from './pieceRuns';
-import { sbCollar } from '../draft/cpg/jackets/sbCollar';
+import { MARSH_NOTCH, sbCollar } from '../draft/cpg/jackets/sbCollar';
 import { capeExample } from '../draft/mtoc2/navalCape';
 import { capeCut, capeRoll, NAVAL_CAPE_MODULE } from '../draft/mtoc2/navalCapeModule';
 import { draftSbJacket, breastWelt, frontButtons as cpgButtons, FRONT_CUT_WIDTH, pocketMouth as cpgMouth, SB_JACKET_EXAMPLE_MEASURES, underArmCutWidth } from '../draft/cpg18/sbJacket';
@@ -49,7 +49,7 @@ import { VENT_LENGTH as OVERCOAT_VENT, VENT_WIDTH } from '../draft/mtoc/overcoat
 import { reverseRun } from '../geom/path';
 import { edgeLength, lengthTo, runLength, runPointAtLength, trimRun } from '../geom/arclen';
 import type { Path, Point } from '../geom/types';
-import { dist } from '../geom/vec';
+import { dist, lerp } from '../geom/vec';
 import { CM_PER_IN, formatInches } from '../units';
 import { figureIn, tuned, type SeamFigure, type SeamTuning } from '../draft/figures';
 import { trueScye } from './trueScye';
@@ -1122,6 +1122,8 @@ const mullerTwoButton = (sleeves: boolean, cutCollar = false, three = false, mea
   const frontNeck = edge('front neck');
   const atShoulder = len(collar) * (len(backNeck) / (len(backNeck) + len(frontNeck)));
 
+  // Split the two outlines at the roll before sampling the sewing plan.
+  const cutSeams = cutCollar ? cutCollarSeams(rings, edge, p, collar, atShoulder, backNeck, frontNeck, snap) : undefined;
   const fastened = three ? [(p as unknown as { upperButton: Point }).upperButton, p.closingButton] : [p.closingButton];
   const plan = garmentSewingPlan(
     rings,
@@ -1132,7 +1134,7 @@ const mullerTwoButton = (sleeves: boolean, cutCollar = false, three = false, mea
         { join: 'sideSeam', construction: pressedOpen, onto: { piece: 'side panel', run: head(sideFront, share), within: snap }, moving: { piece: 'front', run: upper, within: snap } },
         { join: 'sideSeam', construction: pressedOpen, onto: { piece: 'side panel', run: tail(sideFront, share), within: snap }, moving: { piece: 'front', run: lower, within: snap } },
         { join: 'pocket', onto: { piece: 'front', run: reverseRun(edge('pocket opening')), within: snap }, moving: { piece: 'front', run: edge('pocket entry'), within: snap } },
-        ...(cutCollar ? cutCollarSeams(edge, p, collar, atShoulder, backNeck, frontNeck, snap) : [
+        ...(cutSeams ?? [
           { join: 'collar', onto: { piece: 'collar', run: head(collar, atShoulder), within: snap }, moving: { piece: 'back', run: backNeck, within: snap } },
           { join: 'collar', onto: { piece: 'collar', run: tail(collar, atShoulder), within: snap }, moving: { piece: 'front', run: reverseRun(frontNeck), within: snap } },
           { join: 'gorge', onto: { piece: 'collar', run: edge('collar gorge'), within: snap }, moving: { piece: 'front', run: { start: { ...p.lapelNotchOut }, segments: [{ kind: 'line', to: { ...p.gorgeNeck } }] }, within: snap } },
@@ -1171,7 +1173,7 @@ const mullerTwoButton = (sleeves: boolean, cutCollar = false, three = false, mea
     ? { ...pressed('topsleeve', plumb((q.upperFrontElbow.x + q.backFoldElbow.x) / 2)), ...pressed('undersleeve', plumb((q.underFrontElbow.x + q.backFoldElbow.x) / 2)) }
     : {};
   // Sample the two shoulders in phase under the continuous collar roll.
-  return { plan: cutCollar ? plan : { ...plan, mirrorGrid: true }, waist: p.N.y / CM_PER_IN - HIS_FIGURE.naturalWaist, folds,
+  return { plan: { ...plan, mirrorGrid: true }, waist: p.N.y / CM_PER_IN - HIS_FIGURE.naturalWaist, folds,
     pockets: {
       style: 'flap',
       hip: three ? threeButtonPocket(p) : twoButtonPocket(p),
@@ -1181,8 +1183,8 @@ const mullerTwoButton = (sleeves: boolean, cutCollar = false, three = false, mea
     grain: { ...grain, ...sleeveGrain },
     canvas: mullerCanvas(p),
     facing: facingCut('front', lapel, p.chestCF.y, 1 / CM_PER_IN),
-    // The stand is ⅝in wide. The upper collar on the fine mesh wrinkles where the coarse one lies smooth.
-    ...(cutCollar ? { fine: ['collar stand'] } : {}),
+    // Keep the ⅝in stand and the short stretch between its seam and the roll on the same fine grid.
+    ...(cutCollar ? { fine: ['collar stand', 'upper collar'] } : {}),
     // The check matched at the bottom of the head, where the upper sleeve meets the front at its
     // forearm seam: below FAN, where the cap's ease stops.
     ...(sleeves ? { sleeveMatch: { piece: 'topsleeve', at: { x: q.upperFrontTop.x / CM_PER_IN, y: q.upperFrontTop.y / CM_PER_IN } } } : {}),
@@ -1540,7 +1542,7 @@ function sewFittedCollar<C extends FittingCollar>(collar: C, sew: (c: C) => Sewi
 function sbGorgeRuns(edges: Readonly<Record<string, Path>>) {
   const gorge = edges.gorge!, top = edges['lapel top']!;
   // Lee Marsh's notch template, measured back from the lapel corner.
-  const advance = len(top) - 1.375;
+  const advance = len(top) - MARSH_NOTCH;
   const free = tail(top, advance);
   const inner = { start: gorge.start, segments: gorge.segments.slice(0, -1) };
   return {
@@ -2352,8 +2354,9 @@ function polylineOf(run: Path): Point[] {
  * gorge, the upper collar's from the notch down to its seamline and the stand's front end below.
  */
 function cutCollarSeams(
+  rings: Record<string, AllowedRing>,
   edge: (name: string) => Path,
-  p: { readonly lapelNotchOut: Point; readonly gorgeNeck: Point },
+  p: Pick<MullerRollCollarPoints, 'lapelPointOut' | 'lapelNotchOut' | 'gorgePoint' | 'gorgeNeck'>,
   neck: Path,
   atShoulder: number,
   backNeck: Path,
@@ -2363,12 +2366,26 @@ function cutCollarSeams(
   const gorge: Path = { start: { ...p.lapelNotchOut }, segments: [{ kind: 'line', to: { ...p.gorgeNeck } }] };
   const upperGorge = edge('upper collar gorge');
   const standFront = edge('stand front');
-  const share = len(gorge) * (len(upperGorge) / (len(upperGorge) + len(standFront)));
+  const roll = edge('upper collar roll line').segments.at(-1)!.to;
+  const toRoll = dist(p.lapelNotchOut, p.gorgePoint);
+  const toStand = dist(upperGorge.start, roll);
+  const share = toRoll + toStand;
+  // Give each end of the roll an exact stitch. The wedge swings the
+  // upper collar, so take its roll from the shaped edge, not the block.
+  const front = rings.front!, upper = rings['upper collar']!;
+  const split = lerp(p.gorgePoint, p.gorgeNeck, toStand / dist(p.gorgePoint, p.gorgeNeck));
+  const stretch = (a: Point, b: Point) => ({ by: 0, segments: lineRun([flipPoint(a), flipPoint(b)]) });
+  rings.front = { ...front, stretches: [...front.stretches.slice(0, -2),
+    stretch(p.lapelPointOut, p.lapelNotchOut), stretch(p.lapelNotchOut, p.gorgePoint),
+    stretch(p.gorgePoint, split), stretch(split, p.gorgeNeck), front.stretches.at(-1)!] };
+  rings['upper collar'] = { ...upper, stretches: [stretch(upperGorge.start, roll),
+    stretch(roll, upperGorge.segments.at(-1)!.to), ...upper.stretches.slice(1)] };
   return [
     { join: 'collar', onto: { piece: 'collar stand', run: head(neck, atShoulder), within: snap }, moving: { piece: 'back', run: backNeck, within: snap } },
     { join: 'collar', onto: { piece: 'collar stand', run: tail(neck, atShoulder), within: snap }, moving: { piece: 'front', run: reverseRun(frontNeck), within: snap } },
     { join: 'collarStand', onto: { piece: 'collar stand', run: edge('stand to collar'), within: snap }, moving: { piece: 'upper collar', run: edge('upper collar seam'), within: snap } },
-    { join: 'gorge', onto: { piece: 'upper collar', run: reverseRun(upperGorge), within: snap }, moving: { piece: 'front', run: head(gorge, share), within: snap } },
+    { join: 'gorge', onto: { piece: 'upper collar', run: reverseRun(tail(upperGorge, toStand)), within: snap }, moving: { piece: 'front', run: head(gorge, toRoll), within: snap } },
+    { join: 'gorge', onto: { piece: 'upper collar', run: reverseRun(head(upperGorge, toStand)), within: snap }, moving: { piece: 'front', run: tail(head(gorge, share), toRoll), within: snap } },
     { join: 'gorge', onto: { piece: 'collar stand', run: standFront, within: snap }, moving: { piece: 'front', run: tail(gorge, share), within: snap } },
   ];
 }

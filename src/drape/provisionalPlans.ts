@@ -1,3 +1,5 @@
+import { fitStepCollar, paperRings, stitchRuns } from './cpgJackets';
+import { MARSH_NOTCH } from '../draft/cpg/jackets/sbCollar';
 import { fittedStandCollar } from '../draft/mtoc2/standCollar';
 // Example cuts with temporary braces and approximate sleeve pitch.
 // These use the same construction as the before/after fitting photographs.
@@ -509,16 +511,39 @@ export function provisionalEntries(
         plan, cf.y, c.chestY(p), b.lapel?.crease,
         key === 'mtoc2-no1-dress-jacket' ? { tipUp: p.H, belly: p.UW } : sewnUnder, front,
       );
+      if (marsh && srjm) {
+        // Keep the paper break at G. Split LP–G at Marsh's template
+        // mark so the notch and roll each have their own stitch.
+        const { lapel } = marsh;
+        const top = e['lapel top']!, fore = flipRing(rings.forepart!);
+        rings.forepart = flipRing({ ...fore, stretches: [
+          ...fore.stretches.slice(0, -2),
+          { by: 0, segments: head(top, MARSH_NOTCH).segments },
+          { by: 0, segments: tail(top, MARSH_NOTCH).segments },
+          fore.stretches.at(-1)!,
+        ] });
+        const run = stitchRuns({ back: rings.back!, forepart: rings.forepart! });
+        const back = run('back', 0, 1), neck = rev(run(front, -2, -1)), gorge = run(front, -3, -2);
+        // No dart on this block. Divide the straight gorge at its midpoint.
+        const collar = fitStepCollar({ head, tail }, p['32'], lapel.crease[0], p.G,
+          back, neck, gorge, edgeLength(gorge) / 2);
+        rings.collar = paperRings({ collar: collar.path }).collar!;
+        pair('collar', collar.back, 'back', back, 'collar');
+        pair('collar', collar.front, front, neck, 'collar');
+        pair('collar', collar.gorge, front, gorge, 'gorge');
+        mirrors.push({ join: 'centreBackSeam', edge: piece('collar', collar.centre) });
+        const plan = { ...garmentSewingPlan(rings, joins), mirrorGrid: true };
+        return { plan, waist: cf.y, buttonMarks, canvas: canvasFor(plan)!,
+          facing: facingCut(front, lapel, c!.chestY(p)), sleeveMatch: { piece: 'topsleeve', at: srjm.points['6'] },
+          folds: { ...pressed(front, [lapel.crease[0], p.G]), ...pressed('collar', collar.roll) } };
+      }
       // Fit a separate Diagram 25A collar only where the block supplies a
       // lapel and its stand. These are fitting adaptations across systems.
       if (b.lapel && front === 'forepart' && !metric && !key.includes('waistcoat')) {
         const evening = key === 'mtoc-evening-dress-coat';
         const lapel: NonNullable<BuiltCoat['lapel']> = {
           ...b.lapel, edges: b.lapel.edges.slice(-3),
-          // The morning coat turns at D. SRJM ends at the crease,
-          // so extend along the lapel top to give the fall room to turn.
-          notch: key === 'mtoc-morning-coat' ? p.D : key === 'srjm-jacket'
-            ? { x: b.lapel.notch.x + 1, y: b.lapel.notch.y } : b.lapel.notch,
+          notch: key === 'mtoc-morning-coat' ? p.D : b.lapel.notch,
         };
         // Diagrams 27 and 28. LC–D continues the gorge beyond the chest dart.
         const dart = morning ? { mouthA: p.GE, mouthB: p.LC, tip: p.CD } : undefined;
@@ -557,7 +582,7 @@ export function provisionalEntries(
           evening ? { spring: 1.25 } : undefined)
           : key === 'vincent-lounge-jacket' ? openVent(joined, 'centre', 0, p.VT.x - p.VS.x, { back: p['32'], front: p['32'] })
           : joined;
-        const match = morning?.match ?? srjm?.points['6'] ?? (lounge && ('forearm' in lounge.edges
+        const match = morning?.match ?? (lounge && ('forearm' in lounge.edges
           ? lounge.edges.forearm!.start : lounge.edges['top sleeve forearm']!.start));
         const pockets = !lounge ? undefined : key === 'first-course-lounge-jacket'
           ? { style: 'flap' as const, hip: flapRun(fcMouth(p), FC_POCKET_FLAP) }

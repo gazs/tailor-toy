@@ -1,4 +1,5 @@
 import { directedSlice as edge, runVertex as vertex, pieceRunWithin } from './pieceRuns';
+import { MARSH_NOTCH } from '../draft/cpg/jackets/sbCollar';
 import { openPeakTip } from './peakCollar';
 import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { draftLandmarks } from './customFigure';
@@ -17,7 +18,7 @@ import { openVent } from './vents';
 import { carrySeams, ENGLISH_SEAM } from '../draft/englishSeams';
 import { flipPoint } from '../draft/pieces';
 import type { AllowedRing } from '../draft/allowances';
-import { paperRings, readSeams, stitchRuns } from './cpgJackets';
+import { fitStepCollar, paperRings, readSeams, stitchRuns } from './cpgJackets';
 import { garmentSewingPlan } from '../draft/sewingPlan';
 import { setInSleeves, sewnFit } from './cpgSetIn';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
@@ -162,9 +163,15 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   // Collar spring and point angle remain estimates. Include both sleeve
   // horns between neck and gorge on the raglan versions.
   const neck = [span('back', edge(back, 0, 1))];
-  if (arm === 38) neck.push(span(top, edge(paths[top]!, 7, 8)), span(top, edge(paths[top]!, 10, 11)));
-  if (arm === 39 || arm === 41) neck.push(span(under, edge(paths[under]!, 1, 2)), span(top, edge(paths[top]!, 2, 1)));
-  neck.push(span('forepart', edge(forepart, frontNeck, frontNeck - 1)));
+  if (raglan) {
+    // Walk the inset neckline. Each sleeve horn loses its scye
+    // allowance before the collar is attached.
+    const stitch = stitchRuns(sleeveSeams(readSeams(paperRings(paths), d.rings)));
+    neck[0] = span('back', stitch('back', 0, 1));
+    if (arm === 38) neck.push(span(top, stitch(top, 7, 8)), span(top, stitch(top, 10, 11)));
+    else neck.push(span(under, stitch(under, 1, 2)), span(top, reverse(stitch(top, 1, 2))));
+    neck.push(span('forepart', reverse(stitch('forepart', frontNeck - 1, frontNeck))));
+  } else neck.push(span('forepart', edge(forepart, frontNeck, frontNeck - 1)));
   if (sewn) {
     neck[0] = span('back', sewn('back', 0, 1));
     neck[1] = span('forepart', reverse(sewn('forepart', 6, 7)));
@@ -172,9 +179,9 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   const peaked = id === 32 || id === 42 || id === 43 || id === 44;
   let rollEnd = shift(cut.neck, 1.25, 0);
   const makeCollar = () => {
-    if (id === 33 || peaked) {
-      // Split the hollow at the roll line 48–44. The fall continues
-      // down the last part of the hollow and along 51–47–50.
+    if (!raglan) {
+      // Split the hollow where the lapel rolls. On 35 continue
+      // past 34 to the template notch. On 33 continue along 51–47–50.
       const hollow = neck[1]!.run;
       const cross = h.crossing(hollow, rollEnd, cut.frontBreak);
       // Share one actual neckline stitch between the fall and stand.
@@ -194,10 +201,29 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
         ...front.segments.slice(0, frontNeck - 1), ...reverse(tail).segments,
         ...reverse(stand).segments, ...front.segments.slice(frontNeck),
       ] };
+      if (id === 35) {
+        const topEdge = edge(forepart, frontNeck - 2, frontNeck - 1);
+        const rim = paths.forepart!;
+        paths.forepart = { start: rim.start, segments: [
+          ...rim.segments.slice(0, frontNeck - 2), ...h.head(topEdge, MARSH_NOTCH).segments,
+          ...h.tail(topEdge, MARSH_NOTCH).segments, ...rim.segments.slice(frontNeck - 1),
+        ] };
+        const stitch = stitchRuns(readSeams(paperRings(paths), d.rings));
+        const backRun = stitch('back', 0, 1), frontRun = reverse(stitch('forepart', frontNeck + 1, frontNeck + 2));
+        const outer = stitch('forepart', frontNeck - 1, frontNeck + 1);
+        const to34 = edgeLength(stitch('forepart', frontNeck - 1, frontNeck));
+        const collar = fitStepCollar(h, cut.neck, cut.frontBreak, rollEnd, backRun, frontRun, outer, to34);
+        paths.collar = collar.path;
+        pair('collar', 'collar', collar.back, 'back', backRun);
+        pair('collar', 'collar', collar.front, 'forepart', frontRun);
+        pair('gorge', 'collar', collar.gorge, 'forepart', outer);
+        return h.pressed('collar', collar.roll);
+      }
       const shoulder = edgeLength(neck[0]!.run);
-      if (peaked) {
+      if (id !== 33) {
         const turned = turnedCoatCollar(shoulder, shoulder + edgeLength(stand),
-          id === 42 ? 5 : 3.25, edgeLength(gorge), 'plain', { gorge, point: cut.lapel!, stand: id === 42 ? 1.5 : 1.25 });
+          id === 42 ? 5 : 3.25, edgeLength(gorge), 'plain',
+          { gorge, point: cut.lapel!, stand: id === 42 ? 1.5 : 1.25 });
         paths.collar = turned.path;
         pair('collar', 'collar', turned.back, 'back', neck[0]!.run);
         pair('collar', 'collar', turned.front, 'forepart', stand);
@@ -242,15 +268,15 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     }
     // The closed raglan roll stays at stand height to the front.
     // Measure its fall from the roll, as at centre back.
-    const peak = shift(mark, 0.5, id === 37 ? stand + fall : fall);
+    const peak = shift(mark, 0.5, stand + fall);
     collar.push(
-      line(peak),
-      { kind: 'cubic', c1: shift(peak, -2, id === 37 ? 0 : stand * 0.75), c2: shift(outer, 3, 0), to: outer },
+      line(shift(mark, 0, stand)), line(peak),
+      { kind: 'cubic', c1: shift(peak, -2, 0), c2: shift(outer, 3, 0), to: outer },
       line(ridge),
       line(centre),
     );
     paths.collar = { start: centre, segments: collar };
-    return h.pressed('collar', [ridge, shift(mark, 0, raglan ? stand : 0)]);
+    return h.pressed('collar', [ridge, shift(mark, 0, stand)]);
   };
   const roll = makeCollar();
   const count = paths.collar!.segments.length;
@@ -281,7 +307,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
     seams,
     mirrors: [
       { join: 'centreBackSeam', edge: span('back', reverse(edge(back, locate(vent)))) },
-      { join: 'centreBackSeam', edge: span('collar', edge(paths.collar!, count, count - (id === 33 || peaked ? 1 : 2))) },
+      { join: 'centreBackSeam', edge: span('collar', edge(paths.collar!, count, count - (raglan || id === 35 ? 2 : 1))) },
     ],
     ties: db ? [] : [{ piece: 'forepart', at: buttons.slice(0, fastened) }],
   });

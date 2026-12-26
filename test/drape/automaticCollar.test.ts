@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { blockPeakCollar, collarPattern, fitCollar, turnAllowance } from '../../src/drape/automaticCollar';
-import { jacketLayers, IN, dress, turnFolds } from '../../src/drape/dress';
+import { jacketLayers, IN, dress, turnFolds, useLocalLap } from '../../src/drape/dress';
 import { cutTopcollar } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
 import { garmentMesh } from '../../src/drape/garmentCache';
@@ -118,11 +118,11 @@ it('puts the extra turn of a sewn revers over the shoulder and tapers it towards
   expect(turnAllowance(3)).toBeGreaterThan(turnAllowance(5.6));
 });
 
-it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat'])(
+it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat', 'cpg-deep-scye-raglan'])(
   '%s rebuilds a collapsed roll without moving the lapel or its stitches', key => {
     const { mesh, g, layer, pattern } = prepare(key);
-    expect(g.plan.peakedLapel).toBeTruthy();
-    const { start } = dress(g.family, mesh, g.form, g.waist);
+    expect(g.plan.peakedLapel || pattern!.raglan).toBeTruthy();
+    const { start } = dress(g.family, mesh, g.form, g.waist, useLocalLap(g));
     turnFolds(mesh, g.form, start);
     const pose = Float32Array.from(start, x => x * IN);
     const { vertices, sides, locked, centre } = pattern!;
@@ -140,6 +140,12 @@ it.each(['mtoc-morning-coat', 'mtoc-evening-dress-coat'])(
     }
     const { positions } = fitCollar(mesh, layer!, pattern!, blocked);
     const free = new Set(vertices.filter(v => !locked.has(v)));
+    if (pattern!.raglan) for (const side of sides) {
+      // The free front point must turn down below the roll on both sides.
+      const end = side.roll.at(-1)!;
+      const tip = side.hem.reduce((a, b) => Math.abs(mesh.rest[2*a]!) > Math.abs(mesh.rest[2*b]!) ? a : b);
+      expect(positions[3 * tip + 1]!).toBeLessThan(positions[3 * end + 1]!);
+    }
     expect(positions.every(Number.isFinite)).toBe(true);
     expect(positions.every((x, i) => free.has(Math.floor(i / 3)) || x === pose[i])).toBe(true);
   }, 30000);

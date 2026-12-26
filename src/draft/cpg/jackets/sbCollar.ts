@@ -12,6 +12,9 @@ export function sbGorgeMark(p: Readonly<Record<string, Point>>) {
   return [mouth, add(mouth, scale({ x: along.y, y: -along.x }, 2.75))] as const;
 }
 
+// Lee Marsh's notch template, inches back from the lapel point.
+export const MARSH_NOTCH = 1.375;
+
 // Pocket CPG 17th, pp. 126–127, Diagram 58A. Draft in inches, y up.
 // Use net seams at 8 and 9. The notch is the stitch, not the cut corner.
 export function sbCollar(neck: Point, breakPoint: Point, one: Point, notch: Point,

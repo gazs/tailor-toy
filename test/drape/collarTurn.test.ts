@@ -35,6 +35,7 @@ function cuts(faces: Uint32Array, layer: Int8Array, p: ArrayLike<number>) {
 }
 
 it.each(['mtoc-lounge-jacket', 'mtoc-reefer-jacket', 'tc-db-reefer-jacket', 'first-course-lounge-jacket',
+  'muller-roll-collar-jacket-sleeved', 'lab-lounge-jacket', 'srjm-jacket', 'cpg-blouse-jacket', 'cpg-split-sac-overcoat', 'cpg-deep-scye-raglan',
   'cpg-raf-greatcoat', 'cpg-mess-jacket'])('%s stands its collar up and lays the fall outside it', (key) => {
   const g = drapeGarment(key);
   const { mesh } = garmentMesh(g, true, 0.5);

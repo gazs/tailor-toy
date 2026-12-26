@@ -12,7 +12,7 @@ The squared neck depth locates a point on the gorge. In the fitted coats, the la
 | 43 | Continue 43–40 by 1″ to 41. Take ½″ out at the gorge. |
 | 44 | Continue 46–44 by ¾″ to 45. |
 
-Diagrams 34, 36, 38, 39 and 41 are sleeve components. The fitting walks the curved front and back necklines and includes the raglan sleeve horns in the collar seam. The extra notch extensions remain free of that seam.
+Diagrams 34, 36, 38, 39 and 41 are sleeve components. The fitting walks the curved front and back necklines and includes the raglan sleeve horns in the collar seam. On Diagram 35 the roll line from 37 to 35 divides the hollow at a shared stitch. Sew the stand up to that stitch and the fall from there through 34. For the Drape fitting, continue along the lapel top until 1⅜″ remains open at the corner, borrowing the Lee Marsh notch template. On both closed raglans the estimated 2″ fall starts above the 1¼″ stand all the way to the front.
 
 In Diagram 36 advance 10 one inch from 9, then square up 1½″ to 11. The setback of 9 from the vertical through 3 is unclear, so keep it plumb provisionally. In Diagram 41 advance 13 by ¾″ from 10. Reflect 13 about 11 and 12 for the cuff ends and shape the edge through 17–18–10–13–19–16.
 

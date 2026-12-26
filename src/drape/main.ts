@@ -1788,7 +1788,8 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
       const locked = new Set(collarDraft.locked);
       for (const grip of grips) for (const v of grip.vertices) locked.add(v);
       const pattern = { ...collarDraft, locked };
-      const blocked = garment.plan.peakedLapel ? blockPeakCollar(mesh, layer, pattern, pose, garment.form) : pose;
+      const blocked = garment.plan.peakedLapel || pattern.raglan
+        ? blockPeakCollar(mesh, layer, pattern, pose, garment.form) : pose;
       const fit = fitCollar(mesh, layer, pattern, blocked);
       // Apply the wider cut to the felt only. Keep the original pattern
       // and pose cache intact for repeat fittings and other figures.
