@@ -122,9 +122,9 @@ it.each(CPG_UNIFORMS.map((m) => m.key))(
         return [p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)];
       });
       for (const across of [1, 1 - width * 25.4 / depth]) {
-        // The peaked jackets and Army fall are reshaped from the shoulder forward. Sample
+        // The peaked and notched falls and the Army fall are reshaped from the shoulder forward. Sample
         // the blank behind that join and still check the full neck edge.
-        const stations = [48, 50, 53].includes(diagram) && across !== 1 ? [.25, .32] : [.25, .5];
+        const stations = [45, 46, 48, 50, 51, 53, 54].includes(diagram) && across !== 1 ? [.25, .32] : [.25, .5];
         for (const u of stations) {
           const [a, b] = blankPoint(u, across);
           const y = (a / 93.455 - 1) * depth / 25.4;
@@ -168,13 +168,9 @@ it.each(['cpg-hunt-tail-coat', 'cpg-hunt-frock-coat', 'cpg-mess-jacket', 'cpg-na
     expect(gorge).toHaveLength(key === 'cpg-hunt-frock-coat' ? 1 : 2);
     if (key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket') {
       expect(gorge[0]!.pairs.at(-1)).toEqual(gorge[1]!.pairs[0]);
-      const ps = plan.panels.find(p => p.label === b)!.points;
-      const mark = gorge[0]!.pairs[0]![1];
-      let mouth = 0;
-      for (let i = mark; i + 1 < ps.length && ps[i + 1]!.y < ps[i]!.y; i++)
-        mouth += Math.hypot(ps[i]!.x - ps[i + 1]!.x, ps[i]!.y - ps[i + 1]!.y);
-      expect(mouth).toBeCloseTo(Math.hypot(7 / 8, 1.25), 1);
     }
+    // Diagram 58B's 1½″ end, less the ⅛″ left free. The hunt tail coat is sewn to its notch.
+    if (key !== 'cpg-hunt-frock-coat') expect(gorge[0]!.lengthB).toBeCloseTo(key === 'cpg-hunt-tail-coat' ? 1.625 : 1.375, 1);
     for (const s of gorge) expect(s.lengthA).toBeCloseTo(s.lengthB, 4);
     const front = plan.panels.find(p => p.label === b)!;
     if (key === 'cpg-hunt-tail-coat') {

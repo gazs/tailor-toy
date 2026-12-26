@@ -107,7 +107,7 @@ it('sews D60 on the ⅜″ body line and walks the collar along the uncut gorge'
     const rim = panel.points.filter(p => Math.abs(p.x) < 1e-6);
     expect(Math.max(...rim.map(p => dist(p, roll)))).toBeCloseTo(1.625);
     const notch = panel.points[collar.find(s => s.join === 'gorge')!.pairs[0]![0]]!;
-    expect(panel.points.some(p => Math.abs(p.x - notch.x) < 1e-6 && Math.abs(notch.y - p.y - 1.5) < 1e-6)).toBe(true);
+    expect(panel.points.some(p => Math.abs(dist(p, notch) - 1.5) < 1e-6)).toBe(true);
     for (const seam of collar) {
       const walk = (label: string, k: 0 | 1) => {
         const points = plan.panels.find(p => p.label === label)!.points;

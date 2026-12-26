@@ -1042,7 +1042,8 @@ function fittedPeakRoll(plan: SewingPlan, panels: readonly Point[][], folds: Dra
   if (!label || !crease || !roll || roll.length < 3 || !folds['collar mirrored']) return folds;
   const front = panels[plan.panels.findIndex(p => p.label === label)]!;
   const stand = panels[plan.panels.findIndex(p => p.label === 'collar')]!;
-  const origin = crease[0]!, tip = crease.at(-1)!;
+  // A crease across the gorge dart opens out at its legs. The stretch by the neck meets the collar.
+  const origin = crease.at(-2)!, tip = crease.at(-1)!;
   const axis = normalize(sub(tip, origin));
   const offset = (v: number) => dot(sub(front[v]!, origin), { x: -axis.y, y: axis.x });
   const [shoulder, neck] = seams[0]!.pairs[0]!;

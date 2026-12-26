@@ -424,9 +424,14 @@ it.each([
   'cpg-direct-sb-jacket', 'cpg-corpulent-sb-jacket', 'cpg-db-jacket', 'cpg-sb-dinner-jacket',
   'cpg-db-tuxedo', 'cpg-dress-coat', 'cpg-corpulent-dress-coat', 'cpg-morning-coat',
   'cpg-corpulent-morning-coat', 'cpg-block-overcoat', 'cpg-db-ulster', 'cpg-guards-coat',
-  'cpg-corpulent-chesterfield', 'cpg-hunt-tail-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket', 'cpg-naval-greatcoat',
+  'cpg-corpulent-chesterfield', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket', 'cpg-naval-greatcoat',
 ])('the %s collar follows the exposed peak after sewing', key => {
   const { opening } = peakOpening(key);
   expect(opening).toBeGreaterThan(0);
   expect(opening).toBeLessThan(11);
+});
+
+// The tailor drew this collar end as a notch, although the lapel edge rises like a peak.
+it('the cpg-hunt-tail-coat collar opens off its lapel edge as a notch', () => {
+  expect(peakOpening('cpg-hunt-tail-coat').opening).toBeCloseTo(28, 1);
 });

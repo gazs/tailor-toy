@@ -22,10 +22,9 @@ Diagrams 45–47 share the blade curve between back and sidebody. Step out ½″
 Match 53–14–43 to 56–14–59 at the breast line. The model closes
 53 and 56 as a wedge ending at 14 and combines the two layers of
 the join below 14 into one panel. Sew the remaining inch of the
-lapel to the skirt from 44 towards 45. End the collar seam 1.526″
-back from the peak, leaving the last ⅛″ of the collar free. This
-distance comes from [Marsh’s meeting mark](https://youtu.be/Mdxycv3bgp0?t=1464),
-⅞″ along and 1¼″ across from the peak on his template.
+lapel to the skirt from 44 towards 45. End the collar 1½″ up the peak,
+leaving its last ⅛″ free. Diagram 58B (p. 126) marks 2″ from 9, two
+seams in front of the lapel. Taking both seams off the 2″ is an estimate.
 
 Allow ¼″ each side of 29 and exclude the flats from the sleeve.
 Continue 38 and 39 down the lines from 29. Estimate the lean at
@@ -63,7 +62,7 @@ Start the front on the upright grain beneath its own waist corner, blending into
 
 ### Diagram 46, hunt frock coat
 
-Measure 53–54 along the guide to 14 and walk back ¾″ to 57. Estimate the gorge cut at ¼″ wide and 3″ deep. Carry the roll from 56 to a break ¾″ above 48. Round the neck into the intersection with 55–54 and extend that line 2⅜″ beyond 54. End the stand at the roll and sew the fall across both sides of the closed cut. The open notch uses the hacking collar’s estimated 20° gorge and matching scarlet wool.
+Measure 53–54 along the guide to 14 and walk back ¾″ to 57. Estimate the gorge cut at ¼″ wide and 3″ deep. Carry the roll from 56 to a break ¾″ above 48. Round the neck into the intersection with 55–54 and extend that line 2⅜″ beyond 54. End the stand at the roll and sew the fall across both sides of the closed cut. The open notch uses the jackets’ shared estimate and matching scarlet wool.
 
 Use the straight 1¼″ front extension and two fastening stations. Estimate the break, sloping waist cut and breast welt from p. 103. Keep the 2½″ spring and round the lower front in the fitting. Register the engraving on the breast and natural waist lines. The illustrated skirt is short relative to the printed length.
 
@@ -172,7 +171,7 @@ third of 31–15 at the waist crossing 37. The 6¼″ welt drops an estimated
 Keep 40–43 at 3″ and bow the lapel out to the break at 44. Estimate
 the break 3¼″ below the breast line, with four rows 2¾″ apart and
 6″ across. Work the inside button with the third row. Use a 1″ stand,
-walk the fall along the uncut gorge and sew to Marsh’s mark 1.526″ back from the peak,
+walk the fall along the uncut gorge and end the collar 1½″ up the peak as on 45,
 leaving ⅛″ of collar free. The peak angle and collar are fitting estimates.
 
 ### Diagram 51, Naval greatcoat

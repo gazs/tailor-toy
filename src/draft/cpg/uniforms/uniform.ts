@@ -1041,15 +1041,16 @@ export function uniform(n: number, m: Measures) {
         gorgeDart(gorge, centre, start, dist(gorge, start));
         cut('lapel', start, lapel, curve(move(lapel, 1, 3), move(breast, 0, -3), breast),
           curve(move(breast, 0, 4), move(end, 0.7, -3), end), foot, centre);
-        // Estimate the three working rows from the Burton coat.
+        // GUESSED: three working rows, spaced to clear the crease. Page 100 gives none.
+        // Diagram 45 breaks the crease about 13⅞″ below 18, ⅝″ above the top row.
         // Widen each file by ¼″ per row towards the lapel break.
         for (let i = 0; i < 3; i++) {
           const offset = 2.25 + i * 0.25;
-          const eye = p(front + offset, hem.y - 1 - 2.5 * i);
+          const eye = p(front + offset, hem.y - 1 - 1.5 * i);
           rows.push(flipPoint(eye));
           buttons.push(flipPoint(eye), flipPoint(move(eye, -2 * offset)));
         }
-        draw(move(top, 1), p(front + 3.85, hem.y - 6.75));
+        draw(move(top, 1), p(front + 3.85, hem.y - 4.625));
       } else if (mess) {
         const foot = mark(
           44,
