@@ -48,3 +48,31 @@ export function sewnCrease(line: readonly Point[], panel: Panel): readonly Point
   }
   return line;
 }
+
+/** Put a stitch exactly where each forepart crease crosses its dart. Sampled stitches can
+ * miss it by over a quarter inch, and the cloth then turns at the nearest one instead. */
+export function stitchCrease(plan: SewingPlan, folds: Readonly<Record<string, readonly (readonly Point[])[]>>): SewingPlan {
+  const panels = [...plan.panels], seams = [...plan.seams];
+  for (const [label, lines] of Object.entries(folds)) for (const line of lines) {
+    if (line.length !== 4) continue;
+    const pi = panels.findIndex((p) => p.label === label);
+    const legs = line.slice(1, 3);
+    for (const [si, seam] of seams.entries()) {
+      if (pi < 0 || seam.join !== 'dart' || seam.a !== label || seam.b !== label) continue;
+      const points = [...panels[pi]!.points];
+      // Either side of the pair can be the leg nearer the foot.
+      const off = (k: number, [p, q]: readonly Point[]) =>
+        Math.max(dist(points[seam.pairs[k]![0]]!, p!), dist(points[seam.pairs[k]![1]]!, q!));
+      const best = [legs, [...legs].reverse()].flatMap((ends) =>
+        seam.pairs.slice(1, -1).map((_, i) => ({ k: i + 1, ends, off: off(i + 1, ends) })))
+        .sort((p, q) => p.off - q.off)[0];
+      if (!best || best.off > 0.5) continue;
+      const [a, b] = seam.pairs[best.k]!;
+      points[a] = best.ends[0]!;
+      points[b] = best.ends[1]!;
+      panels[pi] = { ...panels[pi]!, points };
+      seams[si] = { ...seam, marks: [...new Set([...(seam.marks ?? []), best.k])].sort((p, q) => p - q) };
+    }
+  }
+  return { ...plan, panels, seams };
+}

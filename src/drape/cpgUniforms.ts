@@ -48,6 +48,12 @@ function ring(path: Path, by = 0) {
 // with a seam at 9. The net length follows MTOC Diagram 25's 1½″.
 const NOTCH_OPENING = 62 * Math.PI / 180;
 const NOTCH_END = 1.5;
+// The hunt lapel keeps the book's 56–57, but its edge falls once turned, so the tailor has the
+// collar end as a notch. All three come off the tailor's line on the hung coat, not the book. The
+// collar is sewn this far along 56–57, then a 2″ end opens this far off it to its own point.
+const HUNT_GORGE = 1.625;
+const HUNT_OPENING = 28 * Math.PI / 180;
+const HUNT_END = 2;
 // GUESSED: where the reshaped fall leaves the blank, in eighteenths back from the front. Diagram
 // 58 sweeps 6–10 in one line on both lapels, so join behind the shoulder.
 const FALL_JOIN = 8;
@@ -62,7 +68,7 @@ const JACKET_WIDTH = 3.25;
 export function turnedCoatCollar(
   shoulder: number, span: number, width: number, gorgeLength = 0,
   style: 'plain' | 'lounge' | 'peak' | 'notch' | 'raf' | 'army' | 'dinner' | 'morning' | 'shawl' = 'plain',
-  rising?: { gorge: Path; point: Point; departure?: Point; stand?: number; sewnLength?: number },
+  rising?: { gorge: Path; point: Point; departure?: Point; stand?: number; sewnLength?: number; opens?: boolean },
 ) {
   const [depth] = blankPoint(0, 1);
   const [, run] = blankPoint(1, 1);
@@ -130,10 +136,14 @@ export function turnedCoatCollar(
     finish = [{ kind: 'cubic', c1: { x: notch.x - 1.25, y: notch.y + 0.75 },
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(7)];
   } else if (rising) {
-    const tip = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength, width > JACKET_WIDTH);
+    const edge = peakCollarTip(rising.gorge, rising.point, gorgeLength ? gorge : front, rising.departure, rising.sewnLength, width > JACKET_WIDTH);
     const join = point(fall, FALL_JOIN);
-    peakEnd = { start: notch, segments: [line(tip)] };
-    finish = [line(tip), { kind: 'cubic', c1: { x: tip.x - 1.25, y: tip.y + 0.25 },
+    peakEnd = { start: notch, segments: [line(edge)] };
+    const turn = Math.atan2(edge.y - notch.y, edge.x - notch.x) + HUNT_OPENING;
+    const tip = { x: edge.x + HUNT_END * Math.cos(turn), y: edge.y + HUNT_END * Math.sin(turn) };
+    const reach = (tip.x - join.x) / 3;
+    finish = rising.opens ? [line(edge), line(tip), { kind: 'cubic', c1: { x: tip.x - reach, y: tip.y + (join.y - tip.y) / 3 },
+      c2: { x: join.x + reach, y: join.y }, to: join }, ...fall.segments.slice(FALL_JOIN)] : [line(edge), { kind: 'cubic', c1: { x: edge.x - 1.25, y: edge.y + 0.25 },
       c2: { x: join.x + 1.5, y: join.y }, to: join }, ...fall.segments.slice(FALL_JOIN)];
   } else if (style === 'army') {
     // The 1940 Pattern photograph shows a broad, softly rounded end.
@@ -560,7 +570,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
     span = shoulder + collarRuns.reduce((sum, r) => sum + edgeLength(r), 0);
   const free = slice(front, frontNeck.segments.length + neckStart + (hunt ? 1 : 0), frontHead - sideCount);
   // Walk the roll to the same point on the forepart and on the stand.
-  const y = hunt ? rows[2]!.y + 0.75 : chest - (great ? 1.25 : 2.5);
+  const y = hunt ? rows[2]!.y + 0.625 : chest - (great ? 1.25 : 2.5);
   const foot = highNeck ? undefined : service ? at('46') : naval ? at('break') : coatFoot ??
     (mess || reefer ? at('44') : number === 46 ? free.segments[1]!.to : h.crossing(free, { x: 0, y }, { x: 1, y }));
   const roll = foot && (peaked || coatFoot || notched ? collarRuns[0]!.segments.at(-1)!.to
@@ -574,7 +584,8 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   const rising = topEdge && peaked
     ? { gorge: frontNeck, point: hunt
         ? add(at('53'), rotate(sub(topEdge.to, at('56')), swing)) : topEdge.to,
-        ...((hunt || mess || reefer) && { sewnLength: cpgPeakEnd(edgeLength(slice(free, 0, 1))) - FREE_TIP }),
+        ...(hunt && { opens: true, sewnLength: HUNT_GORGE - FREE_TIP }),
+        ...((mess || reefer) && { sewnLength: cpgPeakEnd(edgeLength(slice(free, 0, 1))) - FREE_TIP }),
         ...(topEdge.kind === 'cubic' && { departure: topEdge.c1 }) } : undefined;
   const turned = highNeck ? undefined : turnedCoatCollar(shoulder, span, great ? 4 : 3, gorgeLength, notched ? 'notch' : longArmy ? 'army' : raf ? 'raf' : mess || reefer ? 'peak' : 'plain', rising);
   const collar = turned?.path ?? fittedStandCollar(span, shoulder, height);
@@ -587,8 +598,8 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   );
   if ((hunt || mess || reefer) && turned?.peakEnd) {
     // Sew up the rising edge of the revers, leaving the outer
-    // point free. Leave ⅛″ of collar beyond the last stitch.
-    const sewn = edgeLength(turned.peakEnd) - FREE_TIP;
+    // point free. Leave ⅛″ of collar beyond the last stitch, or open at the notch.
+    const sewn = edgeLength(turned.peakEnd) - (hunt ? 0 : FREE_TIP);
     const peakStart = hunt ? huntNotch + 1 : neckStart + frontNeck.segments.length;
     const peak = slice(front, peakStart, peakStart + 1);
     const split = (label: string, index: number, edge: Path) => {
@@ -606,7 +617,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
     // Cutting the mess or reefer gorge dart replaces one stretch with two legs
     // of the gorge and the wedge between them.
     const peakIndex = peakStart + (mess || reefer ? 2 : 0);
-    pair('gorge', split('collar', corner, turned.peakEnd), split(F, peakIndex, peak));
+    pair('gorge', hunt ? on('collar', reverseRun(turned.peakEnd)) : split('collar', corner, turned.peakEnd), split(F, peakIndex, peak));
   }
   if (lapelRuns.length && turned) {
     // Traverse the gorge from notch to roll, in the same order on both pieces.

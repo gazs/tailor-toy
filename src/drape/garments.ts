@@ -25,7 +25,7 @@ import { draftLabFrontSleevePieces } from '../draft/lab/frontSleeve';
  */
 
 import type { CoatPockets } from './pockets';
-import { sewnCrease } from './sewnCrease';
+import { sewnCrease, stitchCrease } from './sewnCrease';
 import { draftLabJacketPieces } from '../draft/lab/loungeJacketPieces';
 import { LAB_POCKET_FLAP, frontButtons as labButtons, pocketMouth as labPocket } from '../draft/lab/loungeJacket';
 import { draftLabSleevePieces } from '../draft/lab/sleevePieces';
@@ -3019,7 +3019,7 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
     pleated: entry.pleated === true,
     ...(vent && { vent }),
     figures: [...entry.figures.map(f => f === CPG_SHOULDER ? { ...f, value: tuned(f, t) } : f), ...(entry.family === 'skirt' || key === 'mtoc2-naval-cape' ? [] : FORM_FIGURES.filter(f => !entry.figures.some(q => q.key === f.key))), ...(opening && key !== 'mtoc-db-overcoat' ? [JACKET_VENT] : [])],
-    plan,
+    plan: stitchCrease(plan, folds),
     creases,
     folds,
     pleatFolds,

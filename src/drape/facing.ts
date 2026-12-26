@@ -3,6 +3,7 @@ import { isCollarCentre, unmirrored } from '../draft/sewingPlan';
 import { apply, reflectAcross } from '../geom/mat';
 import type { Point } from '../geom/types';
 import type { FacingCut } from './garments';
+import { foldSides } from './dress';
 import { gorgeDarts, type DrapeMesh } from './mesh';
 import { vertexNormals, type Surface } from './glView';
 
@@ -167,7 +168,7 @@ function settleShawlGrain({ source, faces, flat, rim, roll }: Facing, pose: Floa
 
 /** Cut a matching layer using the shell's stitch nodes. Edges shared
  * by two triangles cancel, leaving just the perimeter to turn under. */
-function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Array): Facing {
+function cutLayer(m: DrapeMesh, include: (corners: readonly number[]) => boolean, fall?: Uint8Array): Facing {
   const count = m.panelOf.length;
   const ids = new Map<number, number>();
   const source: number[] = [], faces: number[] = [];
@@ -187,7 +188,7 @@ function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Arr
   const edges: [number, number][] = [];
   for (let i = 0; i < m.faces.length; i += 3) {
     const a = m.faces[i]!, b = m.faces[i + 1]!, c = m.faces[i + 2]!;
-    if (!include(a) || !include(b) || !include(c)) continue;
+    if (!include([a, b, c])) continue;
     shellFaces[i / 3] = 1;
     const stand = fall && !(fall[a] && fall[b] && fall[c]) ? 1 : 0;
     for (let k = 0; k < 3; k++) {
@@ -222,27 +223,11 @@ function cutLayer(m: DrapeMesh, include: (v: number) => boolean, fall?: Uint8Arr
 /** Both lapels cut separately from the fronts. Use the same triangulation
  * to eliminate the stitch constraints exactly, with no extra solver unknowns. */
 export function cutFacings(m: DrapeMesh, cut: FacingCut, roll: Float32Array, onCloth: (panel: number, p: Point) => [number, number]): Facing {
-  // Where the roll crosses a sewn dart there is no continuous row of
-  // crease vertices. Carry the facing across the triangles at that join.
-  const lips = new Set<number>();
-  for (const dart of gorgeDarts(m)) {
-    if (!dart.pairs.some(([v]) => !roll[v])) continue;
-    // Include the first stitch beyond the turn on each leg.
-    dart.pairs.forEach(([a, b], i, pairs) => {
-      if (roll[a] || (i > 0 && roll[pairs[i - 1]![0]]) || (i + 1 < pairs.length && roll[pairs[i + 1]![0]])) {
-        lips.add(a);
-        lips.add(b);
-      }
-    });
-  }
-  const allowance = new Set<number>();
-  if (lips.size) for (let i = 0; i < m.faces.length; i += 3) {
-    const a = m.faces[i]!, b = m.faces[i + 1]!, c = m.faces[i + 2]!;
-    if (lips.has(a) || lips.has(b) || lips.has(c)) {
-      allowance.add(a); allowance.add(b); allowance.add(c);
-    }
-  }
-  const facing = cutLayer(m, (v) => !!roll[v] || allowance.has(v));
+  // Cover each triangle with a corner turned past the crease. A short stretch between a dart and
+  // the gorge may have no row of crease vertices, and its triangles then turn on two corners.
+  // Anything further would show through the front that stays flat.
+  const turned = new Set(foldSides(m).flatMap((f) => f.side).filter((v) => roll[v]));
+  const facing = cutLayer(m, (corners) => corners.some((v) => turned.has(v)));
   const { source, flat } = facing;
   const ids = new Map(source.map((v, i) => [v, i]));
   const rim = facing.rim.map(([a, b]) => [source[a]!, source[b]!] as const);
@@ -309,7 +294,7 @@ export function cutTopcollar(m: DrapeMesh, faced: Uint8Array, cloth: Float32Arra
   if (!piece) return;
   const centre = m.seams.find((s) => s.a === piece && isCollarCentre(s));
   if (!centre || centre.pairs.length < 2) return;
-  const layer = cutLayer(m, (v) => unmirrored(m.panels[m.panelOf[v]!]!) === piece, faced);
+  const layer = cutLayer(m, ([v]) => unmirrored(m.panels[m.panelOf[v!]!]!) === piece, faced);
   const matches: ((p: Float32Array) => void)[] = [];
   const rest = m.rest;
   const at = (v: number) => ({ x: rest[2 * v]!, y: rest[2 * v + 1]! });

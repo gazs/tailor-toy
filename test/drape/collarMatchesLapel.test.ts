@@ -66,7 +66,8 @@ function collarFit(key: string) {
 const fits = DRAPE_KEYS.flatMap(key => { const fit = collarFit(key); return fit ? [{ key, ...fit }] : []; });
 const PEAK_RISE = 25;
 // The 18th-edition collar takes Diagram 25's figures on a wide lapel. The greatcoats follow photographs.
-const NARROW = ['cpg18-sb-jacket', 'cpg-army-greatcoat', 'cpg-raf-greatcoat', 'cpg-raf-greatcoat-sleeve'];
+// The hunt tail coat's opening is the tailor's own line.
+const NARROW = ['cpg-hunt-tail-coat', 'cpg18-sb-jacket', 'cpg-army-greatcoat', 'cpg-raf-greatcoat', 'cpg-raf-greatcoat-sleeve'];
 
 it.each(fits.filter(f => f.rise > PEAK_RISE))('lays the $key collar along its peak', ({ key, end, open, bends }) => {
   // Diagram 58B's 2″ less two seams. The ulster and naval greatcoat have deeper falls.
@@ -83,6 +84,6 @@ it.each(fits.filter(f => f.rise <= PEAK_RISE))('opens the $key collar at its not
 
 it('reads both kinds of lapel', () => {
   const peaks = fits.filter(f => f.rise > PEAK_RISE).map(f => f.key);
-  for (const key of ['cpg-hunt-tail-coat', 'cpg-db-ulster', 'mtoc-reefer-jacket']) expect(peaks).toContain(key);
-  for (const key of ['cpg-sb-blazer', 'mtoc-lounge-jacket', 'muller-two-button-jacket-sleeved']) expect(peaks).not.toContain(key);
+  for (const key of ['cpg-db-ulster', 'mtoc-reefer-jacket']) expect(peaks).toContain(key);
+  for (const key of ['cpg-hunt-tail-coat', 'cpg-sb-blazer', 'mtoc-lounge-jacket', 'muller-two-button-jacket-sleeved']) expect(peaks).not.toContain(key);
 });

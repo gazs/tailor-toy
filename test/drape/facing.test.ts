@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { apply, reflectAcross } from '../../src/geom/mat';
 import { CM_PER_IN } from '../../src/units';
-import { jacketLayers } from '../../src/drape/dress';
+import { foldSides, jacketLayers } from '../../src/drape/dress';
 import { collarFallStrips } from '../../src/drape/interlining';
 import { cutFacings, cutTopcollar, shawlFacing, withFacing } from '../../src/drape/facing';
 import { drapeGarment } from '../../src/drape/garments';
@@ -129,21 +129,24 @@ it.each([
   }
 }, 20000);
 
-it.each(['mtoc-dinner-jacket', 'mtoc-db-dinner-jacket'])('%s faces both sides of the sewn dart across the roll', key => {
+it.each(['mtoc-dinner-jacket', 'cpg-hunt-tail-coat', 'cpg-sb-blazer', 'cpg-raf-greatcoat'])('%s faces what turns, and nothing flat, where the crease crosses the sewn dart', key => {
   const g = drapeGarment(key);
   const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
-  const roll = jacketLayers(m).rollAngle!;
   const layout = clothLayout(m, g.grain, 1, g.waist, g.sleeveMatch);
-  const facing = cutFacings(m, g.facing!, roll, layout.point);
-  const darts = gorgeDarts(m);
-  expect(darts).toHaveLength(2);
-  for (const { pairs } of darts) {
-    const crossing = pairs.findIndex(([v], i) => i > 0 && !!roll[v] !== !!roll[pairs[i - 1]![0]]);
-    expect(crossing).toBeGreaterThan(0);
-    const stitches = new Set(pairs.slice(crossing - 1, crossing + 1).flat());
+  const facing = cutFacings(m, g.facing!, jacketLayers(m).rollAngle!, layout.point);
+  const fronts = foldSides(m).filter(f => m.panels[m.panelOf[f.on[0]!]!]!.startsWith('forepart'));
+  expect(fronts).toHaveLength(2);
+  const turned = new Set(fronts.flatMap(f => f.side));
+  for (const { a: label, pairs } of gorgeDarts(m)) {
+    const legs = new Set(pairs.flat());
+    let faced = 0;
     for (let i = 0; i < m.faces.length; i += 3) {
-      if (m.faces.subarray(i, i + 3).some(v => stitches.has(v))) expect(facing.shellFaces[i / 3]).toBe(1);
+      const corners = [...m.faces.subarray(i, i + 3)];
+      if (m.panels[m.panelOf[corners[0]!]!] !== label || !corners.some(v => legs.has(v))) continue;
+      expect(facing.shellFaces[i / 3]).toBe(corners.some(v => turned.has(v)) ? 1 : 0);
+      faced += facing.shellFaces[i / 3]!;
     }
+    expect(faced).toBeGreaterThan(1);
   }
 });
 

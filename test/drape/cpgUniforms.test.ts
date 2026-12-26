@@ -168,8 +168,8 @@ it.each(['cpg-hunt-tail-coat', 'cpg-hunt-frock-coat', 'cpg-mess-jacket', 'cpg-na
     if (key === 'cpg-mess-jacket' || key === 'cpg-naval-reefer-jacket') {
       expect(gorge[0]!.pairs.at(-1)).toEqual(gorge[1]!.pairs[0]);
     }
-    // Diagram 58B's 1½″ end, less the ⅛″ left free.
-    if (key !== 'cpg-hunt-frock-coat') expect(gorge[0]!.lengthB).toBeCloseTo(1.375, 1);
+    // Diagram 58B's 1½″ end, less the ⅛″ left free. The hunt tail coat is sewn to its notch.
+    if (key !== 'cpg-hunt-frock-coat') expect(gorge[0]!.lengthB).toBeCloseTo(key === 'cpg-hunt-tail-coat' ? 1.625 : 1.375, 1);
     for (const s of gorge) expect(s.lengthA).toBeCloseTo(s.lengthB, 4);
     const before = gorge.at(-2)!.pairs.at(-1)!, after = gorge.at(-1)!.pairs[0]!;
     expect(before[0]).toBe(after[0]);

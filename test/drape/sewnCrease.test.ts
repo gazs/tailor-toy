@@ -24,3 +24,15 @@ test.each(['cpg-hunt-tail-coat', 'cpg-raf-greatcoat', 'cpg-naval-reefer-jacket',
     }
   },
 );
+
+test.each(['cpg-hunt-tail-coat', 'cpg-raf-greatcoat', 'mtoc-reefer-jacket'])('%s has a stitch where the crease crosses its dart', (key) => {
+  const { plan, folds } = drapeGarment(key);
+  for (const label of ['forepart', 'forepart mirrored']) {
+    const legs = folds[label]![0]!.slice(1, 3);
+    const points = plan.panels.find((p) => p.label === label)!.points;
+    const kept = plan.seams.filter((s) => s.join === 'dart' && s.a === label)
+      .flatMap((s) => (s.marks ?? []).map((k) => s.pairs[k]!));
+    expect(kept.some(([a, b]) => [legs, [...legs].reverse()].some(([p, q]) =>
+      dist(points[a]!, p!) < 1e-6 && dist(points[b]!, q!) < 1e-6))).toBe(true);
+  }
+});
