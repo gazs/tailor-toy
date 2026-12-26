@@ -1,7 +1,7 @@
 import { edgeLength, lengthTo } from '../../../geom/arclen';
 import { dist, lerp } from '../../../geom/vec';
 import type { Point } from '../../../geom/types';
-import { onHorizontal, along } from '../../bookGeometry';
+import { circleChord, onHorizontal, along } from '../../bookGeometry';
 import { measureSetIn } from './setIn';
 import { body, example } from './body';
 import { at, shift, curve, bow, Drawing } from './drawing';
@@ -19,11 +19,11 @@ const back = (a: Point, y: number, r: number) => at(2 * a.x - onHorizontal(a, y,
 // Intersection on the neck side of the baseline. Opposite horns turn in
 // opposite directions. Reject a tape that cannot reach the other sweep.
 function sweep(a: Point, ra: number, b: Point, rb: number, sign: number) {
-  const ab = dist(a, b),
-    t = (ab * ab + ra * ra - rb * rb) / (2 * ab);
+  const ab = dist(a, b);
+  const { projection: t, heightSq } = circleChord(ab, ra, rb);
   if (Math.abs(t) > ra) throw new Error('Raglan sweeps: shoulder widths cannot meet');
   const pivot = along(a, b, t);
-  const h = (sign * Math.sqrt(ra * ra - t * t)) / ab;
+  const h = (sign * Math.sqrt(heightSq)) / ab;
   return shift(pivot, (a.y - b.y) * h, (b.x - a.x) * h);
 }
 

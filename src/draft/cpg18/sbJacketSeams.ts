@@ -8,6 +8,7 @@
  * read from. No run is ruled between two points unless the ink is straight there.
  */
 
+import { unitDirection as unit } from '../../geom/vec';
 import { crossingY } from '../../geom/split';
 import { applyToPath, fromRotate } from '../../geom/mat';
 import { pointAt, reverseRun } from '../../geom/path';
@@ -104,10 +105,6 @@ const fig = (key: string, t: SeamTuning | undefined): number => figureIn(SB_JACK
 const deg = (d: number): number => (d * Math.PI) / 180;
 const PLUMB_DOWN: Point = { x: 0, y: -1 };
 const PLUMB_UP: Point = { x: 0, y: 1 };
-const unit = (a: Point, b: Point): Point => {
-  const l = Math.hypot(b.x - a.x, b.y - a.y);
-  return { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
-};
 
 // -- the back -------------------------------------------------------------------
 

@@ -25,9 +25,10 @@
  * 0 is the origin, at the forearm end of the top line. x runs toward the cuff, y up.
  */
 
+import { normalize as unit } from '../../geom/vec';
 import type { Point } from '../../geom/types';
 import { deriveJacket, type JacketDerived, type JacketMeasures } from '../jacketMeasures';
-import { at, down, halfway, right } from '../bookGeometry';
+import { circleChord, at, down, halfway, right } from '../bookGeometry';
 import { headTop, hindarmEnd, notchAt16, notchAt19, topForearm, underForearm } from './sleeveHead';
 import { runLength, runPointAtLength } from '../../geom/arclen';
 import { resolvePoints } from '../engine';
@@ -131,7 +132,6 @@ const FOREARM_HOLLOW = 1;
 /** *"21 … is sunk ¾″ below the line 2–8."* */
 const UNDER_HEAD_SUNK = 0.75;
 
-
 /**
  * The two **notches**, ¼in — *"Make small 'steps' at 16 and 19, as shown, for the seams."*
  *
@@ -140,12 +140,6 @@ const UNDER_HEAD_SUNK = 0.75;
  */
 
 // -- the drafting ------------------------------------------------------------
-
-/** A unit vector. */
-function unit(v: Point): Point {
-  const n = Math.hypot(v.x, v.y);
-  return { x: v.x / n, y: v.y / n };
-}
 
 /** Turned a quarter turn, so that "square from" a line is one call. */
 function square(v: Point): Point {
@@ -173,8 +167,7 @@ function circlesMeet(a: Point, ra: number, b: Point, rb: number, toward: 'up' | 
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const d = Math.hypot(dx, dy);
-  const x = (d * d + ra * ra - rb * rb) / (2 * d);
-  const h2 = ra * ra - x * x;
+  const { projection: x, heightSq: h2 } = circleChord(d, ra, rb);
   if (h2 < 0) throw new Error('sleeve: the cuff and the sleeve length do not meet');
   const h = Math.sqrt(h2);
   const mx = a.x + (dx * x) / d;

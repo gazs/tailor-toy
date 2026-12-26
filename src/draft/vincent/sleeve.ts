@@ -36,7 +36,7 @@
 import { runLength, runPointAtLength } from '../../geom/arclen';
 import { apply, invert } from '../../geom/mat';
 import type { Path, Point } from '../../geom/types';
-import { at, dist, down, halfway, left, normalTo, up } from '../bookGeometry';
+import { at, circleCrossingToward, dist, down, halfway, left, normalTo, up } from '../bookGeometry';
 import { resolvePoints, type PointDef as GenericPointDef } from '../engine';
 import type { SeamTuning } from '../figures';
 import { pocketMouth, type VincentJacketPoints } from './loungeJacket';
@@ -296,13 +296,7 @@ function cuffHind(eh: Point, x: number, d: number, w: number): Point {
 function meet(from: Point, d: number, pivot: Point, r: number, toward: Point): Point {
   const span = dist(from, pivot);
   if (d + r < span || Math.abs(d - r) > span) throw new Error('meet: the undersleeve width cannot reach the arc about 21½');
-  const a = (d * d - r * r + span * span) / (2 * span);
-  const h = Math.sqrt(Math.max(0, d * d - a * a));
-  const ux = (pivot.x - from.x) / span;
-  const uy = (pivot.y - from.y) / span;
-  const mid = { x: from.x + ux * a, y: from.y + uy * a };
-  const side = (toward.x - mid.x) * -uy + (toward.y - mid.y) * ux >= 0 ? 1 : -1;
-  return { x: mid.x + side * h * -uy, y: mid.y + side * h * ux };
+  return circleCrossingToward(from, d, pivot, r, toward);
 }
 
 export interface DraftedVincentSleeve {

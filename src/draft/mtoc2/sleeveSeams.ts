@@ -40,6 +40,7 @@
  *   tailor curves it, because it is sewn to the top's.
  */
 
+import { normalize as unit } from '../../geom/vec';
 import type { Path, Point } from '../../geom/types';
 import { deviationFromChord } from '../../geom/path';
 import headTrace from '../../../docs/sources/mtoc2/sb-panel-jacket/sleeve-head-trace.json';
@@ -181,11 +182,6 @@ export function underScyeEnds(at: At, t?: SeamTuning): { start: Point; end: Poin
     leavesAlong(underForearm(at), 'start'),
   );
   return { start: unit(start), end: unit(negated(end)) };
-}
-
-function unit(d: Point): Point {
-  const n = Math.hypot(d.x, d.y);
-  return { x: d.x / n, y: d.y / n };
 }
 
 function negated(d: Point): Point {

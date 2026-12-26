@@ -10,6 +10,7 @@
  * figures this draft decided.
  */
 
+import { normalize as unit } from '../../geom/vec';
 import { buildRun, endTangent, type SeamRun } from '../seams';
 import { shapeBetween } from '../../geom/shaper';
 import type { Point } from '../../geom/types';
@@ -282,11 +283,6 @@ function atWaist(t: SeamTuning | undefined): Point {
 
 /** Turned a quarter clockwise: the direction from a point on the round to its centre. */
 const inward = (v: Point): Point => ({ x: v.y, y: -v.x });
-
-const unit = (v: Point): Point => {
-  const n = Math.hypot(v.x, v.y);
-  return { x: v.x / n, y: v.y / n };
-};
 
 /**
  * **Where the front edge stops sweeping and starts rounding**, solved.

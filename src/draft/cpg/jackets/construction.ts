@@ -7,7 +7,7 @@ import { dist, lerp } from '../../../geom/vec';
 import { crossingY, splitRunAt } from '../../../geom/split';
 import { BREAST_WELT_HEIGHT, flapRun, jettedRun } from '../../pockets';
 import { runLength, lengthTo, runPointAtLength } from '../../../geom/arclen';
-import { along, at, down, up, left, right, normalTo } from '../../bookGeometry';
+import { circleChord, along, at, down, up, left, right, normalTo } from '../../bookGeometry';
 import type { DraftedPoint } from '../../registry';
 import type { JacketMeasures } from '../../jacketMeasures';
 import { buildAnnotations } from '../../annotations';
@@ -29,9 +29,9 @@ export interface Measures extends JacketMeasures {
 // Circle intersections. Choose the upper crossing for the neck, the left crossing
 // for the shoulder. The back neck run is measured on the same curve as the outline.
 function sweep(a: Point, b: Point, r: number, s: number) {
-  const d = dist(a, b),
-    x = (d * d + r * r - s * s) / (2 * d),
-    h = Math.sqrt(r * r - x * x);
+  const d = dist(a, b);
+  const { projection: x, heightSq } = circleChord(d, r, s);
+  const h = Math.sqrt(heightSq);
   if (!Number.isFinite(h) || r <= 0 || s <= 0) throw new Error('Unreachable shoulder sweep');
   const q = along(a, b, x);
   return at(q.x - ((b.y - a.y) * h) / d, q.y + ((b.x - a.x) * h) / d);

@@ -118,7 +118,21 @@ export function tapeMeetsArc(from: Point, d: number, pivot: Point, through: Poin
     );
   }
 
-  // Standard two-circle intersection: `a` along the centre line, `h` square to it.
+  return circleCrossingToward(pivot, r, from, d, toward);
+}
+
+/** Projection of the common chord along the line of centres and its squared half-length.
+ * Keep the reachability check and the choice of crossing with the drafting instruction. */
+export function circleChord(span: number, radius: number, other: number) {
+  const projection = (span * span + radius * radius - other * other) / (2 * span);
+  return { projection, heightSq: radius * radius - projection * projection };
+}
+
+/** Two reachable sweeps with a landmark identifying which crossing to take. */
+export function circleCrossingToward(pivot: Point, r: number, from: Point, d: number, toward: Point): Point {
+  const span = dist(pivot, from);
+  if (span < EPS || d + r < span || Math.abs(d - r) > span) throw new Error('The sweeps have no distinct crossing');
+  // Subtract the squared radii first to retain precision for similar radii.
   const a = (r * r - d * d + span * span) / (2 * span);
   const h = Math.sqrt(Math.max(0, r * r - a * a));
   const ux = (from.x - pivot.x) / span;

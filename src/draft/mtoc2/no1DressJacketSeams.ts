@@ -31,6 +31,7 @@
  *   3.0in by the seat line and runs plumb to 15.
  */
 
+import { unitDirection as unit } from '../../geom/vec';
 import type { Path, Point, Segment } from '../../geom/types';
 import { shapeBetween } from '../../geom/shaper';
 import { edgeLength } from '../../geom/arclen';
@@ -133,11 +134,6 @@ type Run = SeamRun<No1DressPointId>;
 
 const PLUMB_DOWN: Point = { x: 0, y: -1 };
 const PLUMB_UP: Point = { x: 0, y: 1 };
-
-const unit = (a: Point, b: Point): Point => {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-};
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 

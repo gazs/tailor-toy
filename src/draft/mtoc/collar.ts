@@ -18,6 +18,7 @@
  * turnings.
  */
 
+import { normalize as unit } from '../../geom/vec';
 import { type DraftPoints, type PointDef, resolvePoints } from '../engine';
 import { peakReach, FREE_TIP, TIP_CLEARANCE } from '../peakMouth';
 import { along, halfway } from '../bookGeometry';
@@ -102,10 +103,6 @@ const GORGE_RUN = 0.5;
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const plus = (a: Point, b: Point, k = 1): Point => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y;
-const unit = (a: Point): Point => {
-  const l = Math.hypot(a.x, a.y);
-  return { x: a.x / l, y: a.y / l };
-};
 
 /** The nearest point of `run` to `at`, as a length along it. */
 function lengthAt(run: Path, at: Point): number {

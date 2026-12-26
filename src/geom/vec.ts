@@ -78,6 +78,11 @@ export function normalize(a: Point): Point {
   return { x: a.x / l, y: a.y / l };
 }
 
+/** Direction from a to b, with the same short-vector policy as normalize. */
+export function unitDirection(a: Point, b: Point): Point {
+  return normalize(sub(b, a));
+}
+
 /** Linear interpolation; `t === 0` gives `a`, `t === 1` gives `b`. Not clamped. */
 export function lerp(a: Point, b: Point, t: number): Point {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };

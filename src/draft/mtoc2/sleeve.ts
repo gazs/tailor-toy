@@ -74,6 +74,7 @@
  * it is. The panel jacket is left as read until the tailor says the same of it.
  */
 
+import { normalize as unit } from '../../geom/vec';
 import type { Point } from '../../geom/types';
 import type { PointDef as GenericPointDef } from '../engine';
 import { resolvePoints } from '../engine';
@@ -176,11 +177,6 @@ export const UNDER_SCYE_FIGURES: readonly SeamFigure[] = [
     why: '"apply this amount … as shown": the plate\'s under scye passes through 8 and stands 0.4in behind 2\'s square line at its fullest, midway between 8 and 5U, before returning to the forearm\'s top',
   },
 ];
-
-const unit = (d: Point): Point => {
-  const n = Math.hypot(d.x, d.y);
-  return { x: d.x / n, y: d.y / n };
-};
 
 /**
  * The notch's V at a corner, from the seam's direction produced past it (`along`, unit) and

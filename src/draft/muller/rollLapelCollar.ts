@@ -24,6 +24,7 @@
  * 1.5 cm from it is the neck edge.
  */
 
+import { unitDirection as unit } from '../../geom/vec';
 import { trimRun } from '../../geom/arclen';
 import { endTangent, reverseRun } from '../../geom/path';
 import { applyToPath, fromRotateAbout } from '../../geom/mat';
@@ -141,12 +142,6 @@ export function onTheCollar(at: At, run: keyof Omit<typeof traces, 'from'>, from
   placed[0] = { ...from };
   placed[placed.length - 1] = { ...to };
   return { start: { ...from }, segments: spline(placed) };
-}
-
-/** The unit vector from `a` toward `b`. */
-function unit(a: Point, b: Point): Point {
-  const d = dist(a, b);
-  return { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
 }
 
 /** Turn `v` by `rad`, counter-clockwise. */
