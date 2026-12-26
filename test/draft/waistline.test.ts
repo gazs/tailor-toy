@@ -783,9 +783,9 @@ const DRAFTS = [
       topsideCorner: 'M',
       topsideInto: 'K',
       undersideCorner: 'sideTop',
-      // 6.2°, with CPG Diagram 1's 0.7°, MTOC's 3.4° and First Course's 4.2°: a grown-on
-      // top whose fishtail back arrives near the direction the level top edge asks for.
-      straightBackCornerDeg: 6.21,
+      // With Diagram 7's plumb back above 6, the straight chord from the
+      // fishtail needs this much correction to meet the level topside.
+      straightBackCornerDeg: 7.58,
       // K to M is level, both ends on the top line.
       topEdgeStraight: true,
       fly: vincentFlySeam(points, seams),

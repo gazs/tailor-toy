@@ -63,6 +63,8 @@ import * as fcPlus from '../draft/firstCourse/plusFoursTrouserPieces';
 import * as mtocPlus from '../draft/mtoc/plusFoursTrouserPieces';
 import { BAND_WIDTH, PLEAT_DEPTH } from '../draft/firstCourse/plusFoursTrousers';
 import { PLEAT_FOLD_DEPTH } from '../draft/mtoc/plusFoursTrousers';
+import * as vincentLegs from '../draft/vincent/flyFrontTrouserPieces';
+import { VINCENT_EXAMPLE_MEASURES } from '../draft/vincent/flyFrontTrousers';
 import * as fcPlainTop from '../draft/firstCourse/plainTopTrouserPieces';
 import { FC_PLAIN_TOP_EXAMPLE_MEASURES } from '../draft/firstCourse/plainTopTrousers';
 import * as mtocPlainTop from '../draft/mtoc/plainTopTrouserPieces';
@@ -583,14 +585,17 @@ interface Braced<P extends Readonly<Record<string, Point>>, S> {
   readonly centre: (p: P) => Point;
   readonly underBottom: (p: P) => readonly [Point, Point];
   readonly fork: (p: P) => number;
+  /** For a measured top line, the full distance above the waist goes into the side length. */
+  readonly measuredTopAboveWaist?: number;
   readonly top: (p: P) => number;
 }
 
 /** A plain-top trouser on braces as CPG Diagram 1 is (`cpgNormalOnBraces`), its buttons placed against the same roles. */
 function bracedOf<P extends Readonly<Record<string, Point>>, S>(c: Braced<P, S>) {
   return (t: SeamTuning | undefined): { plan: SewingPlan; creases: Creases; waist: number } => {
-    const above = figureIn([GROWN_ON_TOP], 'grownOnTopAboveWaist', t);
-    const m = hisEnglishTrouserMeasures(above - 0.5, tuned(HEM_HEIGHT, t) * CM_PER_IN, c.example.knee, c.example.bottom, t);
+    const above = c.measuredTopAboveWaist ?? tuned(GROWN_ON_TOP, t);
+    // Whife adds ½in to the side measure in the draft. Vincent takes it bare.
+    const m = hisEnglishTrouserMeasures(c.measuredTopAboveWaist ?? (above - 0.5), tuned(HEM_HEIGHT, t) * CM_PER_IN, c.example.knee, c.example.bottom, t);
     const { rings, points: p, seams } = c.draft(m);
     const legs = trouserSewingPlan(rings, {
       inseam: c.edges.inseamEdges(p, seams),
@@ -619,6 +624,22 @@ function bracedOf<P extends Readonly<Record<string, Point>>, S>(c: Braced<P, S>)
     };
   };
 }
+
+// Vincent, Lesson 2: J is two inches below K. Support each tail along Z–Y.
+const VINCENT_TOP = 2;
+const vincentBraced = bracedOf({
+  example: VINCENT_EXAMPLE_MEASURES,
+  measuredTopAboveWaist: VINCENT_TOP,
+  draft: (m) => vincentLegs.draftVincentPieces(m),
+  edges: vincentLegs,
+  front: (p) => [p.M, p.K],
+  back: (p) => [p.Z, p.Y],
+  marks: (p) => [p.D, p.B],
+  centre: (p) => p.A,
+  underBottom: (p) => [p.V, p.P],
+  fork: (p) => p.F.y,
+  top: (p) => p.K.y,
+});
 
 const fcPlainBraced = bracedOf({
   example: FC_PLAIN_TOP_EXAMPLE_MEASURES,
@@ -2726,6 +2747,13 @@ const STANDARD: Readonly<Record<string, DrapeEntry>> = {
     figures: [...BRACES_FIGURES, CPG_BACK_CREASE],
     build: cpgBracesOf(CPG19_NORMAL_EXAMPLE_MEASURES, (m) => cpg19Normal.draftCpg19NormalTrouserPieces(m), cpg19Normal),
     drafted: (t) => englishTrousersDrafted(hisEnglishTrouserMeasures(2, tuned(HEM_HEIGHT, t) * CM_PER_IN, CPG19_NORMAL_EXAMPLE_MEASURES.knee, CPG19_NORMAL_EXAMPLE_MEASURES.bottom, t)),
+  },
+  'vincent-fly-front-trousers': {
+    family: 'trousers',
+    form: () => 'plain',
+    figures: [...BRACES_FIGURES, CPG_BACK_CREASE],
+    build: vincentBraced,
+    drafted: (t) => englishTrousersDrafted(hisEnglishTrouserMeasures(VINCENT_TOP, tuned(HEM_HEIGHT, t) * CM_PER_IN, VINCENT_EXAMPLE_MEASURES.knee, VINCENT_EXAMPLE_MEASURES.bottom, t)),
   },
   'first-course-plain-top-trousers': {
     family: 'trousers',

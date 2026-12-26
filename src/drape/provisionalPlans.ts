@@ -163,7 +163,6 @@ export function provisionalEntries(
   }
   for (const key of [
     'cpg-corpulent-trousers', 'cpg18-corpulent-trousers', 'cpg19-corpulent-trousers',
-    'vincent-fly-front-trousers',
   ]) {
     const t = trousers.find(entry => entry.key === key)!;
     addEntry(key, 'trousers', () => legs(t, pressedTurnUp));

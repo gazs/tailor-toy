@@ -27,13 +27,13 @@
 import { fitThrough } from '../../geom/fit';
 import { reverseRun, startTangent } from '../../geom/path';
 import type { Path } from '../../geom/types';
-import { dist, scale, sub } from '../../geom/vec';
+import { cross, dist, scale, sub } from '../../geom/vec';
 import { makePiece } from '../../model/scene';
 import { type Measures } from '../measures';
 import { cutLine, TROUSER_ALLOWANCES, type AllowedRing } from '../allowances';
 import { buildRun, fairThrough, type SeamRun } from '../seams';
 import { joinSides, sewnFlat, type JoinEdges } from '../joins';
-import type { SeamFigure, SeamTuning } from '../figures';
+import { tuned, type SeamFigure, type SeamTuning } from '../figures';
 import { placeStick, type StickId } from '../curveStick';
 import { crossingDirections, TOPSIDE_WAIST_GIVE_DEG } from '../waistline';
 import {
@@ -67,7 +67,7 @@ export const VINCENT_STICK_FROM: SeamFigure = {
   label: 'underside leg seam: where on long curve 2 the knee end sits',
   value: 49.75,
   min: 45,
-  max: 53.5,
+  max: 52.5, // Stop before the rounded end of Long Curve 2.
   step: 0.25,
   unit: 'in',
   basis: 'guessed',
@@ -90,8 +90,6 @@ export const VINCENT_LEG_FIGURES: readonly SeamFigure[] = [
   VINCENT_STICK_FROM,
   VINCENT_STICK_TO,
 ];
-
-const fig = (f: SeamFigure, t: SeamTuning): number => t[f.key] ?? f.value;
 
 export function draftVincentPieces(m: Measures = VINCENT_EXAMPLE_MEASURES, tuning: SeamTuning = {}): DraftedPieces {
   const p = draftVincentTrousers(m, tuning).points;
@@ -125,16 +123,13 @@ export function draftVincentPieces(m: Measures = VINCENT_EXAMPLE_MEASURES, tunin
 /**
  * Both side seams, from their corners to P.
  *
- * Topside: M → L ruled (the spring above the waist), L → N over the hip arriving on N→O's
- * direction, N → O ruled, O → P hollowed.
+ * Diagram 7 shows the hollow at L and a plumb underside through 6.
+ * Finish the topside spring at L. Carrying the slope of M–L below the
+ * waist pinches the hip, especially when the seat exceeds the waist by
+ * more than the worked example’s four inches.
  *
- * Underside: sideTop → 6 the same ruled stub as M → L, one fair run 6 → 4 → sideMeet carrying
- * on from the stub and arriving on N→O's direction, then the topside's own N→O line and O→P
- * hollow.
- *
- * The hip carries straight on from the stub, with no turn at the waist point: so it goes on
- * in a little below L before it swings out over the hip, and the innermost point of the
- * seam falls just under the waist line rather than on it.
+ * Both runs join the N–O rule tangentially, the topside at N and the
+ * underside halfway to the knee after passing through 4.
  */
 function sideSeams(p: VincentPoints): SideSeamRuns {
   const kneeward = sub(p['O'], p['N']);
@@ -149,21 +144,17 @@ function sideSeams(p: VincentPoints): SideSeamRuns {
       { kind: 'flat' as const, end: 'end' as const },
     ],
   };
-  // The stub above the waist, M→L on the topside and sideTop→6 on the underside: ruled, and
-  // the same vector on both (`sideTop`'s reading), so the two corners sew — the spring
-  // every English draft here draws straight (CPG Diagram 1's 8→7 and 25→24).
-  const stub = (to: 'L' | '6') => ({ kind: 'line' as const, to });
+  const down = sub(p['J'], p['K']);
   const topside = buildRun(p, 'M', [
-    stub('L'),
+    { kind: 'curve', to: 'L', shape: [{ kind: 'tangent', end: 'start', dir: sub(p.L, p.M) }, { kind: 'tangent', end: 'end', dir: down }], opts: { allowInflection: true } },
     { kind: 'curve', to: 'N', shape: [{ kind: 'smooth', end: 'start' }, { kind: 'tangent', end: 'end', dir: kneeward }], opts: { allowInflection: true } },
     { kind: 'line', to: 'O' },
     hollow,
   ]);
 
-  const undersideLeaves6 = sub(p['6'], p['sideTop']);
   const underside = buildRun(p, 'sideTop', [
-    stub('6'),
-    { kind: 'placed', to: 'sideMeet', segments: fairThrough([p['6'], p['4'], p['sideMeet']], { start: undersideLeaves6, end: kneeward }) },
+    { kind: 'line', to: '6' },
+    { kind: 'placed', to: 'sideMeet', segments: fairThrough([p['6'], p['4'], p['sideMeet']], { start: down, end: kneeward }) },
     { kind: 'line', to: 'O' },
     hollow,
   ]);
@@ -176,7 +167,19 @@ function sideSeams(p: VincentPoints): SideSeamRuns {
  * the direction the stick leaves U with — the knee is one run, not a corner.
  */
 function undersideInseam(p: VincentPoints, tuning: SeamTuning): SeamRun<VincentPointId> {
-  const stick = placeStick(UNDERSIDE_STICK.shaper, fig(VINCENT_STICK_FROM, tuning), fig(VINCENT_STICK_TO, tuning), p['U'], p['T'], UNDERSIDE_STICK.flip).segments;
+  const { V, U, T } = p;
+  const rule = sub(U, V);
+  // A bearing toward the crease above U also reverses the spring below U.
+  // On wider knees try the gentler end of Long Curve 1, then keep the lower
+  // leg straight if even that lay would turn inward.
+  const turnsIn = (segments: Path['segments']) => cross(rule, startTangent(U, segments)) <= 0;
+  const from = Math.min(tuned(VINCENT_STICK_FROM, tuning), VINCENT_STICK_FROM.max);
+  const to = tuned(VINCENT_STICK_TO, tuning);
+  let stick = placeStick(UNDERSIDE_STICK.shaper, from, to, U, T, UNDERSIDE_STICK.flip).segments;
+  if (turnsIn(stick)) {
+    stick = placeStick('long-curve-1', 4, 16, U, T, true).segments;
+    if (turnsIn(stick)) return inseamRun(p, 'V', 'U', 'T');
+  }
   const leavingU = startTangent(p['U'], stick);
   return buildRun(p, 'V', [
     {

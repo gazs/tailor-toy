@@ -1985,6 +1985,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
           .map(s => s.pairs.map(([body]) => body)),
         ...(mess ? [] : scye?.open ?? []),
       ] } : {}),
+      ...(making?.seatLoft && { formEdgeSeeds: making.seatContact, formLoft: making.seatLoft }),
       ...(making && { interliningDensity: making.density, stayedEdges: making.stayedEdges, pocketThreads: making.threads }),
       ...(head && { headStrips: head.strips }),
       ...(head && { rollContacts: head.contacts }),

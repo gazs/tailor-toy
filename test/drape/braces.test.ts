@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import { draftVincentTrousers } from '../../src/draft/vincent/flyFrontTrousers';
+import { hisEnglishTrouserMeasures } from '../../src/drape/body';
+import { lerp } from '../../src/geom/vec';
 import { bracePairs, fitBraces, shirtUnderBraces } from '../../src/drape/braces';
 import { braceSurface } from '../../src/drape/braceSurface';
 import { dress, IN } from '../../src/drape/dress';
@@ -70,7 +73,7 @@ it('transmits front tension around the shoulder to the back button', async () =>
   } finally { d.destroy(); }
 });
 
-it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers'])(
+it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers', 'vincent-fly-front-trousers'])(
   'supports %s on two front pairs and one button per raised back peak', key => {
     const g = drapeGarment(key);
     const m = buildMesh(g.plan, g.creases);
@@ -87,3 +90,19 @@ it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers'])(
     }
   },
 );
+
+it('fits Vincent at J and supports the fishtails along Z–Y', () => {
+  const g = drapeGarment('vincent-fly-front-trousers');
+  const { points: p } = draftVincentTrousers(hisEnglishTrouserMeasures(2, 2.54, 18, 17));
+  expect(g.waist).toBeCloseTo(p.J.y, 9);
+  const ties = g.plan.ties.filter(t => t.join === 'braces');
+  const front = ties.find(t => t.a === 'topside')!;
+  const back = ties.find(t => t.a === 'underside')!;
+  // The plan is y-down. The front buttons run from M towards K.
+  expect(front.at.map(([q]) => p.M.x - q.x)).toEqual([1, 4.5]);
+  const rear = lerp(p.Z, p.Y, 0.625 / 1.5);
+  const [left, right] = back.at[0]!;
+  expect(left.x).toBeCloseTo(rear.x, 9);
+  expect(left.y).toBeCloseTo(-rear.y, 9);
+  expect(right).toEqual({ x: -left.x, y: left.y });
+});

@@ -1,3 +1,5 @@
+import { SEAM_ALLOWANCE } from '../draft/measures';
+import { IN } from './dress';
 import { CATCH, FLY_SETBACK, FLY_WIDTH } from './buttonFly';
 import { unmirrored } from '../draft/sewingPlan';
 import type { DrapeGarment } from './garments';
@@ -70,7 +72,15 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
   // Split surviving runs only. Unpicking a side seam must not put
   // back stitches or carry the pressed seam hinge across the opening.
   const pressed = { kind: 'pressedOpen' } as const;
+  // Vincent's seat can fold into the hollow between the thighs even
+  // with coincident stitches. Press the allowances apart and check form
+  // contact along the edges of the adjacent triangles as well as vertices.
+  const seatContact: number[] = [];
   const seams = live.flatMap(s => {
+    if (s.join === 'seatSeam' && garment.key === 'vincent-fly-front-trousers') {
+      seatContact.push(...s.pairs.flat());
+      return [{ ...s, construction: s.construction ?? pressed }];
+    }
     if (s.join === 'inseam') return [{ ...s, construction: s.construction ?? pressed }];
     if (s.join !== 'sideSeam') return [s];
     const runs: (readonly [number, number])[][] = [[]];
@@ -164,5 +174,13 @@ export function trouserMaking(mesh: DrapeMesh, garment: DrapeGarment, live = mes
   const density = Float32Array.from(bands.waist.coverage, (w, t) =>
     .20*w + .28*bands.fork.coverage[t]! + .22*bands.fly.coverage[t]! + .14*bands.pocket.coverage[t]! + 2*.10*bands.bag.coverage[t]!);
   const plies = Float32Array.from(bands.hem.coverage, (h, t) => h + (panels[panelOf[faces[3*t]!]!] === CATCH ? 0 : bands.fly.coverage[t]!));
-  return { bands, threads, density, plies, stayedEdges, seams, openings };
+  // Reserve the ¼in allowance as a contact margin around the fork,
+  // where the sampled form bridges the narrow hollow between the thighs.
+  // Fade it out up the rise. Mesh heights are inches, solver gaps metres.
+  const seatLoft = seatContact.length ? new Float32Array(panelOf.length) : undefined;
+  if (seatLoft) {
+    const bottom = Math.min(...seatContact.map(y));
+    for (const v of seatContact) seatLoft[v] = SEAM_ALLOWANCE * IN * Math.max(0, 1 - (y(v) - bottom) / 5);
+  }
+  return { bands, threads, density, plies, stayedEdges, seams, openings, seatContact, seatLoft };
 }

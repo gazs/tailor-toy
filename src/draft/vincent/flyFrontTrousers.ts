@@ -31,7 +31,7 @@
  * where the seat seam leaves the F–W line to curve out to T (`VINCENT_SEAT_LEAVES_LINE`, read
  * off the plate). Two placements are guessed as constructions and have no figure: 5, put
  * where it lands the underside's waist level with the topside's, and the side-seam corner,
- * put where the underside's stub above 6 is the topside's stub above L.
+ * swept from M onto the vertical through 6 as drawn on Diagram 7.
  *
  * ---------------------------------------------------------------------------
  * WHAT THE PLATE IS WORTH
@@ -57,7 +57,7 @@
 
 import type { Point } from '../../geom/types';
 import { derive, type Derived, type Measures } from '../measures';
-import { alongBisector, at, dist, down, left, normalTo, onLineAtY, right, sweep, up } from '../bookGeometry';
+import { alongBisector, at, dist, down, left, normalTo, onLineAtY, right, sweep, tapeMeetsLine, up } from '../bookGeometry';
 import { resolvePoints, type DraftCtx as GenericDraftCtx, type DraftPoints as GenericDraftPoints, type PointDef as GenericPointDef } from '../engine';
 import { figureIn, type SeamFigure, type SeamTuning } from '../figures';
 
@@ -322,7 +322,7 @@ export const VINCENT_POINTS: readonly PointDef[] = [
     part: 'topside',
     book: 'Measure from point 1 to 2, which is 9 inches in this case,',
     reading:
-      'The side end of the same tape, on the side line at the same height. 7→2 is ¼ seat. The drafted edges at that height stand a little inside the two lines (the front is curving off the fly line, the hip just past N); `draft:table`\'s open list says by how much.',
+      'The side end of the same tape, on the side line at the same height. 7→2 is ¼ seat. The drafted edges at that height extend a little beyond the two lines (the front is curving off the fly line, the hip just past N); `draft:table`\'s open list says by how much.',
     resolve: (c) => at(c.p('N').x, c.p('7').y),
   },
 
@@ -419,20 +419,11 @@ export const VINCENT_POINTS: readonly PointDef[] = [
     part: 'underside',
     book: 'We have now to fix the height of the sideseam. This is obtained by making a pivot of point O at knee, and sweeping from M, to where we registered size of waist.',
     reading:
-      'The underside\'s side-seam corner: on the arc about O through M, so it stands as far from the knee as the topside\'s corner does. Lesson 5 says it plainly — "making a pivot of knee and sweeping out from the top of topsides, thus fixing the height of the sideseam of the undersides". Where along the arc is **guessed**: on the line from 6 parallel to L→M, so the underside\'s stub above its waist is the topside\'s, the two being sewn to each other. Diagram 7 draws the underside\'s plumb above 6 instead; the two placings differ by ½in at the corner.',
+      'Sweep from M about O to the vertical through 6. Lesson 5 confirms the pivot and radius. Diagram 7 supplies the direction above 6, keeping the underside plumb at the waist.',
     resolve: (c) => {
-      // Up from 6 along L→M until the arc about O through M: |6 + t·u − O| = |M − O|.
       const o = c.p('O');
       const six = c.p('6');
-      const l = c.p('L');
-      const m = c.p('M');
-      const len = dist(l, m);
-      const u = { x: (m.x - l.x) / len, y: (m.y - l.y) / len };
-      const r2 = dist(o, m) ** 2;
-      const w = { x: six.x - o.x, y: six.y - o.y };
-      const bb = w.x * u.x + w.y * u.y;
-      const t = -bb + Math.sqrt(bb * bb - (w.x * w.x + w.y * w.y - r2));
-      return at(six.x + u.x * t, six.y + u.y * t);
+      return tapeMeetsLine(o, dist(o, c.p('M')), six, up(six, 1), c.p('M'));
     },
   },
   {

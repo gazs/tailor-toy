@@ -162,3 +162,18 @@ it.each(['cpg-breeches-trousers', 'cpg-jodhpurs-trousers'])('keeps the calf clos
     expect(seams.find(run => run.join === 'sideSeam' && run.b === s.b)?.pairs).toEqual(s.pairs);
   }
 });
+
+it('supports both lips of Vincent’s sewn seat down to the fork, releasing them when unpicked', () => {
+  const { g, m } = cut('vincent-fly-front-trousers');
+  const seat = m.seams.find(s => s.join === 'seatSeam')!;
+  const made = trouserMaking(m, g)!;
+  expect(made.seams.find(s => s.join === 'seatSeam')?.construction?.kind).toBe('pressedOpen');
+  expect(made.seatContact).toEqual(seat.pairs.flat());
+  const height = (v: number) => m.rest[2*v + 1]!;
+  const ordered = [...seat.pairs].sort(([a], [b]) => height(a) - height(b));
+  for (const v of ordered[0]!) expect(made.seatLoft![v]! / IN).toBeCloseTo(0.25, 6);
+  for (const v of ordered.at(-1)!) expect(made.seatLoft![v]).toBe(0);
+  const open = trouserMaking(m, g, m.seams.filter(s => s !== seat))!;
+  expect(open.seatContact).toHaveLength(0);
+  expect(open.seatLoft).toBeUndefined();
+});

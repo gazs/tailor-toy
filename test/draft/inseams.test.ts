@@ -83,8 +83,9 @@ import { draftVincentPieces } from '../../src/draft/vincent/flyFrontTrouserPiece
 import { draftWestEndTrouserPieces } from '../../src/draft/mtoc/westEndTrouserPieces';
 import { runStart, type SeamRun } from '../../src/draft/seams';
 import { DRAFT_MODULES } from '../../src/draft/modules';
-import { runLength as lengthOf } from '../../src/geom/arclen';
-import { dist } from '../../src/geom/vec';
+import { runLength as lengthOf, runPointAtLength } from '../../src/geom/arclen';
+import { dist, normalize, sub } from '../../src/geom/vec';
+import { startTangent } from '../../src/geom/path';
 import type { Point } from '../../src/geom/types';
 
 const MULLER_KEYS = ['muller-one-pleat-trousers', 'muller-two-pleat-trousers', 'muller-dart-trousers', 'muller-no-dart-trousers'];
@@ -656,6 +657,36 @@ describe('Vincent Fly-Front Trousers inseams', () => {
   const at = (id: string): Point => d.points[id]!;
   const span = (a: string, b: string): number => Math.hypot(at(b).x - at(a).x, at(b).y - at(a).y);
   const m = VINCENT_EXAMPLE_MEASURES;
+
+  it.each([
+    m,
+    // MTOC chart suggestions have wider knees than the worked example.
+    { leg: 28.5, sideseam: 39.5, waist: 28, seat: 33, knee: 20, bottom: 16.5 },
+    { leg: 32.25, sideseam: 47.25, waist: 48, seat: 50, knee: 30.25, bottom: 25 },
+  ])('springs out to V without turning inward above U at seat $seat', (measures) => {
+    const { points: { V, U }, seams } = draftVincentPieces(measures);
+    const [lower, upper] = seams['underside inseam']!.stretches;
+    const ruleX = (y: number) => U.x + (y - U.y) * (U.x - V.x) / (U.y - V.y);
+    const calf = runPointAtLength(V, lower!.segments, lengthOf(V, lower!.segments) / 2);
+    const thigh = runPointAtLength(U, upper!.segments, 1);
+    expect(calf.x).toBeGreaterThan(ruleX(calf.y));
+    expect(thigh.x).toBeLessThan(ruleX(thigh.y));
+  });
+
+  it('continues the straight lower leg smoothly when neither stick clears the knee', () => {
+    const { points: { V, U }, seams } = draftVincentPieces({ ...m, knee: 22 });
+    const [lower, upper] = seams['underside inseam']!.stretches;
+    expect(lengthOf(V, lower!.segments)).toBeCloseTo(dist(V, U), 9);
+    const leaving = normalize(startTangent(U, upper!.segments));
+    expect(dist(leaving, normalize(sub(U, V)))).toBeLessThan(1e-9);
+  });
+
+  it('keeps saved knee settings off the rounded end of Long Curve 2', () => {
+    const leg = (undersideStickFrom: number) =>
+      draftVincentPieces(m, { undersideStickFrom }).seams['underside inseam']!.segments;
+    expect(leg(53.5)).toEqual(leg(52.5));
+    expect(leg(52.5)).not.toEqual(leg(49.75));
+  });
 
   it('has the book’s length-matching sweep set T at the topside inseam’s radius from G', () => {
     expect(span('G', 'T')).toBeCloseTo(span('G', 'F'), 9);
