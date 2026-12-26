@@ -82,6 +82,8 @@ import { sbJacketJoinSet, sewnAlong as cpg18SewnAlong } from './cpg18/sbJacketJo
 import { SB_JACKET_EXAMPLE_MEASURES as CPG18_SB_JACKET_EXAMPLE_MEASURES } from './cpg18/sbJacket';
 import { draftNo1DressPieces } from './mtoc2/no1DressJacketPieces';
 import { no1DressJoinSet, sewnAlong as no1DressSewnAlong } from './mtoc2/no1DressJacketJoins';
+import { draftMagyarosPieces, magyarosJoinSet, magyarosSewnAlong } from './szaboszaklap/magyarosZakoPieces';
+import { MAGYAROS_EXAMPLE_MEASURES } from './szaboszaklap/measures';
 
 /** What every coat's `draft…Pieces` hands back, as much of it as the checks read. */
 export interface BuiltCoat {
@@ -708,6 +710,34 @@ export const ENTRIES: readonly CoatEntry[] = [
     // "4 from 3 = 8″ for seat line"
     hipY: (p) => p['4'].y,
     centres: (p) => ({ back: p['2'].x, front: p['21'].x }),
+  },
+  {
+    name: 'Szabószaklap magyaros zakó',
+    key: 'szaboszaklap-magyaros-zako',
+    unit: 'cm',
+    pieces: 3,
+    example: MAGYAROS_EXAMPLE_MEASURES,
+    sharedMeasures: false,
+    // The page takes no hip.
+    body: (m) => ({ chest: m.chest, waist: m.belly, hip: Number.NaN }),
+    build: draftMagyarosPieces,
+    joinSet: magyarosJoinSet as CoatEntry['joinSet'],
+    sewnAlong: magyarosSewnAlong,
+    armhole: ['back scye', 'sidebody scye', 'front scye'],
+    pairs: [
+      { a: 'back shoulder', b: 'forepart shoulder', allow: 0.32, why: '"a fél cm-rel megkisebbített hátavállszélességet": the forepart is the back less ½ on the straight, and is rounder' },
+      { a: 'back blade seam', b: 'sidebody blade seam', allow: -0.34, why: 'open: the side piece starts ½ lower and runs 0.34 longer' },
+      { a: 'sidebody side seam', b: 'forepart side seam', allow: 0.07, why: 'both run from the same point ½ over r3, to t3 and to t4' },
+    ],
+    breaks: [
+      { join: 'sideSeam', deg: 1.3, why: 'the scye runs from a on to the side piece almost straight' },
+      { join: 'sidePanelSeam', deg: 2.4, why: 'the front scye arrives on the side piece\'s own direction, carried across the seam' },
+    ],
+    lapel: { none: 'a STAND COLLAR closing to the neck, "állógalléros"; it opens 2 cm behind m and nothing turns back' },
+    chestY: (p) => p.R.y,
+    // The waist line slopes and the skirt's top laps over it at the back, so the level is taken just above both.
+    waistY: (p) => p.T2.y + 0.1,
+    centres: (p) => ({ back: p.r.x, front: p.M.x }),
   },
   ...(
     [

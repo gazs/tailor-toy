@@ -109,6 +109,11 @@ BOOKS: dict[str, dict] = {
         'offsets': [(1, 35, 5), (36, 44, 7)],
         'note': "A Beginner's First Course in Cutting, Part I (Vincent & Iley). 1-bit, 600 dpi. Part I only checked; the scan repeats pp. 34-35, so p. 36 on is +7.",
     },
+    'szaboszaklap': {
+        'pdf': 'szaboszaklap-1941.pdf',
+        'offsets': [(2, 3, 2)],
+        'note': 'Szabószaklap, 1941, bound; every number starts again at p. 1. These offsets are January\'s. July\'s pp. 8-10 are PDF pages 104-106.',
+    },
 }
 
 

@@ -45,6 +45,7 @@ export interface Surface {
   /** Each vertex's place on the pattern, x,y inches, y up the draft: where a fabric's stripes fall. */
   readonly flat?: Float32Array;
   readonly backDetails?: Surface | undefined;
+  readonly cords?: Surface | undefined;
   readonly flaps?: Surface | undefined;
   readonly pockets?: { atlas: HTMLCanvasElement; uv: Float32Array } | undefined;
   readonly draftAtlas?: HTMLCanvasElement | undefined;
@@ -60,7 +61,7 @@ export interface Surface {
  */
 export interface Fabric {
   readonly colour: string;
-  readonly button?: 'covered' | 'horn' | 'metal';
+  readonly button?: 'covered' | 'horn' | 'metal' | 'corded';
   readonly finish?: 'tweed' | 'barathea' | 'flannel' | 'linen' | 'velvet' | 'poplin' | 'draft';
   readonly lines?: { readonly colour: string; readonly every: number; readonly width: number; readonly across?: boolean; readonly centre?: { readonly colour: string; readonly width: number } };
 }
@@ -475,6 +476,14 @@ void main() {
     if (button.w < 1.5) {
       vec3 warp = normalize(dFdy(vPosition) * dFdx(vFlat.x) - dFdx(vPosition) * dFdy(vFlat.x));
       face += vec3(0.91, 0.94, 1.0) * (0.045 + 0.35 * satin(n, warp, light));
+    } else if (button.w > 3.5) {
+      // A knot of plaited cord: two sets of strands wound opposite ways, passing over and under.
+      float a = atan(vFlat.y, vFlat.x), wind = 3.6 * r;
+      float p = 2.5 * a + 2.0 * wind, q = 2.5 * a - 2.0 * wind;
+      float over = step(0.0, sin(p) * sin(q));
+      float strand = mix(abs(cos(p)), abs(cos(q)), over);
+      face *= 0.3 + 1.15 * pow(strand, 0.7);
+      face += vec3(0.16) * pow(spec, 9.0) * strand;
     } else {
       float metal = step(2.5, button.w);
       face += mix(vec3(0.36), vec3(1.0, 0.88, 0.56), metal) * pow(spec, 26.0);
@@ -661,6 +670,8 @@ export function pleatLighting(mesh: Pick<DrapeMesh, 'rest' | 'panels' | 'panelOf
     const drop = y(tack) - y(edge.at(-1)!);
     source.forEach((v, i) => {
       const outer = panelOf[v] === panelOf[tack];
+      // On a whole back each vent shades its own half.
+      if (outer && mesh.vents!.length > 1 && x(v) * x(tack) < 0) return;
       if (!outer && panelOf[v] !== panelOf[inner]) return;
       const start = outer ? tack : inner;
       const down = y(start) - y(v);
@@ -1100,7 +1111,7 @@ export function createGlView(canvas: HTMLCanvasElement, redraw: () => void) {
             gl.uniform2fv(uHoles, centres);
             gl.uniform1f(uSlitLength, surface.buttonholes!.slitLength);
           }
-          if (fabric?.button) gl.uniform4f(uButton, ...rgb(fabric.colour), fabric.button === 'covered' ? 1 : fabric.button === 'horn' ? 2 : 3);
+          if (fabric?.button) gl.uniform4f(uButton, ...rgb(fabric.colour), fabric.button === 'covered' ? 1 : fabric.button === 'horn' ? 2 : fabric.button === 'metal' ? 3 : 4);
           else gl.uniform4f(uButton, 0, 0, 0, 0);
           gl.uniform1f(uScale, !reflected && relief && fabric && !fabric.button ? camera.scale * dpr : 0);
           gl.uniform1f(uInner, 0.6);

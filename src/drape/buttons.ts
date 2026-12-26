@@ -14,13 +14,18 @@ export const BUTTONS = {
   brown: { name: 'Brown horn', colour: '#664430', button: 'horn' },
   ivory: { name: 'Ivory', colour: '#ddceaf', button: 'horn' },
   brass: { name: 'Brass', colour: '#bb8940', button: 'metal' },
+  corded: { name: 'Corded knot', colour: '#20222a', button: 'corded' },
 } as const;
 export type ButtonChoice = keyof typeof BUTTONS | 'auto' | 'none';
+
+/** The magyaros zakó fastens with round knots in the cord of its frogs. */
+const ZAKO = 'szaboszaklap-magyaros-zako';
 
 const bodyCoat = (key: string) => /^cpg-(corpulent-)?(morning|dress)-coat$/.test(key) || key === 'mtoc-evening-dress-coat';
 
 export function defaultButtons(key: string, fabric: string): keyof typeof BUTTONS {
   if (key === 'muller-basic-shirt') return 'ivory';
+  if (key === ZAKO) return 'corded';
   if (key === 'mtoc2-no1-dress-jacket' || key === 'cpg-army-no1-jacket' || key === 'cpg-naval-reefer-jacket' || key === 'cpg-army-greatcoat'
     || key === 'cpg-raf-service-jacket' || isRafGreatcoat(key)) return 'brass';
   if (bodyCoat(key) || key === 'cpg-clerical-frock-coat' || key.includes('dinner-jacket') || fabric === 'dinner') return 'covered';
@@ -118,6 +123,11 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     const v = seam?.pairs[0]?.[0];
     if (v !== undefined) backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.25 : -0.25), rest[2*v+1]!]);
   }
+  // The magazine's back view draws one at the head of each vent, where the blade seam ends.
+  if (g.key === ZAKO) for (const suffix of ['', ' mirrored']) {
+    const v = m.seams.find(s => s.a === 'back' && s.b === 'sidebody' + suffix)!.pairs.at(-1)![0];
+    backMarks.push([m.panelOf[v]!, rest[2*v]! + (suffix ? 0.08 : -0.08), rest[2*v+1]!]);
+  }
   const belt = greatcoatBelt(g.key);
   if (belt) {
     for (const hand of [1, -1]) {
@@ -134,8 +144,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     if (strap) pocketMarks.push([strap.panel, side * strap.button.x, strap.button.y]);
   }
   const sleeveMarks: (readonly [number, number, number])[] = [];
-  // The panel jacket and No. 1 Dress both have buttonless cuffs.
-  const cuffButtons = g.key === 'cpg-army-greatcoat' || g.key === 'cpg-raf-service-jacket' || g.key === 'mtoc2-sb-panel-jacket' || g.key === 'mtoc2-no1-dress-jacket' || g.key === 'cpg-army-no1-jacket'
+  // The panel jacket, No. 1 Dress and the magyaros zakó have buttonless cuffs.
+  const cuffButtons = g.key === 'cpg-army-greatcoat' || g.key === 'cpg-raf-service-jacket' || g.key === 'mtoc2-sb-panel-jacket' || g.key === 'mtoc2-no1-dress-jacket' || g.key === 'cpg-army-no1-jacket' || g.key === ZAKO
     ? 0 : g.key === 'cpg-hunt-tail-coat' ? 2 : 4;
   if (g.canvas && cuffButtons && includeSleeves) for (const label of ['topsleeve', 'topsleeve mirrored']) {
     const panel = m.panels.indexOf(label);
@@ -171,7 +181,7 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     }
     return [];
   });
-  const radius = fly ? .25 : g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN
+  const radius = fly ? .25 : g.key === ZAKO ? 0.7 / CM_PER_IN : g.key === 'muller-basic-shirt' ? 0.6 / CM_PER_IN
     : g.key.includes('waistcoat') ? 0.27 : (g.frontButtonDiameter ?? BUTTON_DIAMETER) / 2;
   const slitLength = g.frontButtonDiameter ? g.frontButtonDiameter + 0.125 : 0.82;
   // The solver leaves only a cloth thickness between fronts. Give the
@@ -223,7 +233,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
     // Pattern coordinates stay fixed as the cloth deforms. Exclude the
     // underlap and all other panels sharing this area of the draft.
     buttonholes(source: readonly number[], size: number) {
-      if (!holes.length) return;
+      // A frog's loop does the work of a buttonhole.
+      if (!holes.length || g.key === ZAKO) return;
       const pattern = new Float32Array(3 * size);
       source.forEach((v, i) => {
         if (m.panelOf[v] === front) pattern.set([rest[2 * v]!, rest[2 * v + 1]!, 1], 3 * i);
@@ -270,7 +281,8 @@ export function frontButtons(g: DrapeGarment, m: DrapeMesh, state: boolean | str
         const right = unit(cross(strap ? [0, 0, 1] : [0, 1, 0], n)), up = cross(n, right);
         // Turned rim and a gently domed centre. Flat coordinates are
         // local radii, shared by the satin highlight and the four holes.
-        const profile = [[0.8, -0.04], [1, 0.15], [0.97, 0.33], [0.81, 0.4], [0.65, 0.38], [0, 0.45]] as const;
+        const profile = g.key === ZAKO ? [[0.6, -0.05], [0.88, 0.2], [1, 0.5], [0.9, 0.8], [0.66, 1.02], [0.36, 1.14], [0, 1.18]] as const
+          : [[0.8, -0.04], [1, 0.15], [0.97, 0.33], [0.81, 0.4], [0.65, 0.38], [0, 0.45]] as const;
         const buttonRadius = strap ? 0.35 : m.panels[anchor.panel]!.includes('sleeve') ? 0.27 : radius;
         profile.forEach(([r, h], j) => {
           const first = positions.length / 3;

@@ -1419,10 +1419,12 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
     const [tack, top, bottom, foot] = underlap as [number, number, number, number];
     const centre = unmirrored(mesh.panels[mesh.panelOf[tack]!]!) === 'back';
     const back = mesh.panelOf[edge[0]!]!;
-    const sign = mesh.panels[back]!.endsWith(' mirrored') ? -1 : 1;
+    // A back cut whole carries both vents, so there the skirt says which side this is.
+    const sign = mesh.panels[back]!.endsWith(' mirrored') || mesh.panels[mesh.panelOf[tack]!]!.endsWith(' mirrored') ? -1 : 1;
     const x = (v: number) => mesh.rest[2 * v]!;
     const y = (v: number) => mesh.rest[2 * v + 1]!;
-    const width = x(foot) - x(bottom);
+    // A drafted lap opens from nothing at the tack. One cut on keeps its width.
+    const width = (level: number) => (x(foot) - x(bottom)) * (top === tack ? (y(tack) - level) / (y(tack) - y(foot)) : 1);
     const vertices = (panel: number) => Array.from(mesh.panelOf.keys()).filter(v => mesh.panelOf[v] === panel);
     const nearest = (vs: number[], across: number, level: number) => {
       const error = (i: number) => (x(i) - across) ** 2 + (y(i) - level) ** 2;
@@ -1461,7 +1463,7 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
       while (j !== bottom && y(j) > level) j += step;
       const prev = j - step;
       const dy = y(j) - y(prev);
-      return x(prev) + (x(j) - x(prev)) * (level - y(prev)) / (dy || 1) + width;
+      return x(prev) + (x(j) - x(prev)) * (level - y(prev)) / (dy || 1) + width(level);
     };
     for (const v of inner) {
       const fraction = (y(tack) - y(v)) / (y(tack) - y(foot));
@@ -1470,12 +1472,12 @@ export function torsoSupport(mesh: DrapeMesh, form: Form, start: Float64Array, s
       // Include the triangle above the opening, skipping the diagonal
       // itself because its vertices already have permanent stitches.
       const sewnHead = (v - tack) * step >= 0 && (top - v) * step >= 0;
-      if (!margin && (y(v) >= y(top) || sewnHead || fraction >= 1 || inset / width <= 0 || inset / width >= 1)) continue;
+      if (!margin && (y(v) >= y(top) || sewnHead || fraction >= 1 || inset / width(y(v)) <= 0 || inset / width(y(v)) >= 1)) continue;
       const level = y(edge[0]!) + fraction * (y(edge.at(-1)!) - y(edge[0]!));
       let j = 1;
       while (j < edge.length - 1 && y(edge[j]!) > level) j++;
       const a = edge[j - 1]!, b = edge[j]!;
-      const across = x(a) + (x(b) - x(a)) * (level - y(a)) / (y(b) - y(a) || 1) - (margin ? width : inset);
+      const across = x(a) + (x(b) - x(a)) * (level - y(a)) / (y(b) - y(a) || 1) - (margin ? width(y(v)) : inset);
       const target = nearest(outer, across, level);
       baste(target, v, x(target) - across, y(target) - level);
     }

@@ -97,6 +97,8 @@ export interface Panel {
   readonly ventHook?: readonly [number, number];
   /** Free edge of the covering back, from tack to hem. */
   readonly ventEdge?: readonly [number, number];
+  /** The other side's, on a back cut whole with a vent each side. */
+  readonly ventEdgeMirrored?: readonly [number, number];
   /** Corners of a grown-on vent underlap, in outline order from the tack to the hem. */
   readonly underlap?: readonly [number, number, number, number];
   readonly label: string;

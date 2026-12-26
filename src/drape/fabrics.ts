@@ -12,7 +12,7 @@ export function liningBack(key: string, panel: string): boolean {
 
 // The exposed upright stands use the jacket cloth on both halves.
 export function feltUndercollar(key: string, panel: string): boolean {
-  return key !== 'mtoc2-no1-dress-jacket' && key !== 'cpg-army-no1-jacket' && key !== 'cpg-patrol-jacket' && key !== 'cpg-clerical-frock-coat' && panel.includes('collar');
+  return key !== 'mtoc2-no1-dress-jacket' && key !== 'cpg-army-no1-jacket' && key !== 'cpg-patrol-jacket' && key !== 'szaboszaklap-magyaros-zako' && key !== 'cpg-clerical-frock-coat' && panel.includes('collar');
 }
 
 export const WINDOWPANE_REPEAT = 3;

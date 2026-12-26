@@ -4,6 +4,8 @@ import { CM_PER_IN } from '../units';
 
 /** The same y-up outline as the flat draft, in the book's units. */
 export interface CoatPockets {
+  /** Frogs, in cm: where each crosses the centre front, and how far out its cord runs (`frogging.ts`). */
+  readonly braid?: readonly { readonly at: Point; readonly reach: number }[];
   readonly patrol?: ReturnType<typeof import('../draft/mtoc2/no1DressJacketAnnotations').patrolPockets>;
   readonly style: 'flap' | 'patch' | 'jets' | 'welts';
   readonly hip: readonly (readonly [Point, Point])[];

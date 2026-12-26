@@ -8,6 +8,7 @@ import { skirtExample, skirtPoints, unit } from '../draft/mtoc2/basicSkirt';
 import { BASIC_SKIRT_MODULE, skirtPanels } from '../draft/mtoc2/basicSkirtModule';
 import { dot } from '../geom/vec';
 import { provisionalEntries } from './provisionalPlans';
+import { magyarosPlans } from './magyaros';
 import { cpgWaistcoatPlans } from './cpgWaistcoats';
 import { cpgJacketPlans } from './cpgJackets';
 import { closeBackStep, fitCpgSleeve } from './cpgJacketSleeve';
@@ -24,6 +25,7 @@ import { draftLabFrontSleevePieces } from '../draft/lab/frontSleeve';
  * beside the readout.
  */
 
+import type { Ironwork } from './ironwork';
 import type { CoatPockets } from './pockets';
 import { sewnCrease, stitchCrease } from './sewnCrease';
 import { draftLabJacketPieces } from '../draft/lab/loungeJacketPieces';
@@ -181,6 +183,7 @@ export interface DrapeGarment {
   readonly waistcoatBlock?: WaistcoatBlock;
   /** Visible front buttons in draft coordinates, including unfastened and show buttons. */
   readonly pockets?: CoatPockets;
+  readonly ironwork?: readonly Ironwork[];
   readonly frontButtonDiameter?: number;
   readonly buttonMarks?: readonly ButtonMark[];
   readonly key: string;
@@ -256,7 +259,7 @@ export interface DrapeEntry {
   readonly figures: readonly SeamFigure[];
   readonly pleated?: true;
   readonly defaultVent?: Vent;
-  readonly build: (t: SeamTuning | undefined, lay: PleatLay, vent?: Vent) => { plan: SewingPlan; turnUp?: typeof TURN_UP_FOLDS; draftPrint?: DraftPrint; waistcoatBlock?: WaistcoatBlock; pockets?: CoatPockets; buttonMarks?: readonly ButtonMark[]; creases?: Creases; waist?: number; folds?: Creases; grain?: Creases; canvas?: Canvas; facing?: FacingCut; pleatFolds?: PleatFolds; sleeveMatch?: { piece: string; at: Point }; fine?: readonly string[] };
+  readonly build: (t: SeamTuning | undefined, lay: PleatLay, vent?: Vent) => { plan: SewingPlan; turnUp?: typeof TURN_UP_FOLDS; draftPrint?: DraftPrint; waistcoatBlock?: WaistcoatBlock; pockets?: CoatPockets; ironwork?: readonly Ironwork[]; buttonMarks?: readonly ButtonMark[]; creases?: Creases; waist?: number; folds?: Creases; grain?: Creases; canvas?: Canvas; facing?: FacingCut; pleatFolds?: PleatFolds; sleeveMatch?: { piece: string; at: Point }; fine?: readonly string[] };
   readonly drafted?: (t: SeamTuning | undefined) => string;
   readonly cropBelowTopButton?: number;
   /** Only for a draft cut to the form's own measures: the tapes are his, unstretched. */
@@ -2428,7 +2431,7 @@ function mapPath(path: Path, f: (q: Point) => Point): Path {
 }
 
 function mapRing(ring: AllowedRing, f: (q: Point) => Point): AllowedRing {
-  return { start: f(ring.start), stretches: ring.stretches.map((s) => ({ by: s.by, segments: mapPath({ start: ring.start, segments: [...s.segments] }, f).segments })) };
+  return { start: f(ring.start), stretches: ring.stretches.map((s) => ({ ...s, segments: mapPath({ start: ring.start, segments: [...s.segments] }, f).segments })) };
 }
 
 /**
@@ -2848,6 +2851,7 @@ const ENTRIES: Readonly<Record<string, DrapeEntry>> = {
     drafted: () => 'Basic block · example measures · two-button front (pp. 101–102)',
   },
   ...provisionalEntries(helpers),
+  ...magyarosPlans(helpers),
   ...cpgWaistcoatPlans(helpers),
   ...cpgJacketPlans(helpers),
   ...cpgSportsPlans(helpers),
@@ -3030,6 +3034,7 @@ export function drapeGarment(key: string, t?: SeamTuning, lay: PleatLay = 'forwa
     ...(built.waistcoatBlock && { waistcoatBlock: built.waistcoatBlock }),
     ...(built.turnUp && { turnUp: built.turnUp }),
     ...(built.pockets && { pockets: built.pockets }),
+    ...(built.ironwork && { ironwork: built.ironwork }),
     ...(entry.frontButtonDiameter && { frontButtonDiameter: entry.frontButtonDiameter }),
     ...(built.buttonMarks && { buttonMarks: built.buttonMarks }),
     ...(built.facing && { facing: built.facing }),

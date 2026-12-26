@@ -415,7 +415,7 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
   plan.panels.forEach((panel, pi) => {
     const pts = flatPanels[pi]!;
     if (unmirrored(panel.label) === 'garter') pts.forEach((_, i) => pinned[pi]!.add(i));
-    for (const i of panel.ventEdge ?? []) pinned[pi]!.add(i);
+    for (const i of [...panel.ventEdge ?? [], ...panel.ventEdgeMirrored ?? []]) pinned[pi]!.add(i);
     for (const i of panel.underlap ?? []) pinned[pi]!.add(i);
     // The comparison mesh preserves the stitch plan and roll sampling.
     // Keep detail on narrow pieces and where folded layers overlap.
@@ -853,9 +853,13 @@ export function buildMesh(plan: SewingPlan, creases: Creases = {}, outerSpacing:
     ...(plan.backPleat && { backPleat: plan.backPleat }),
     ...(plan.panels.some(p => p.underlap) && {
       vents: plan.seams.flatMap(s => {
-        const ia = panels.indexOf(s.a), ib = panels.indexOf(s.b);
-        const span = plan.panels[ia]!.ventEdge, lap = plan.panels[ib]!.underlap;
-        if (!span || !lap || s.pairs.at(-1)![0] !== span[0]) return [];
+        const ia = panels.indexOf(s.a);
+        // Under a side piece the lap is on the skirt, which the vent's seam never reaches.
+        const ib = plan.panels[panels.indexOf(s.b)]!.underlap ? panels.indexOf(s.b)
+          : plan.panels.findIndex(q => q.underlap && q.label.endsWith(' mirrored') === s.b.endsWith(' mirrored'));
+        const { ventEdge, ventEdgeMirrored } = plan.panels[ia]!, lap = plan.panels[ib]?.underlap;
+        const span = [ventEdge, ventEdgeMirrored].find(e => e && e[0] === s.pairs.at(-1)![0]);
+        if (!span || !lap) return [];
         const edge: number[] = [];
         const step = Math.sign(span[1] - span[0]);
         for (let i = span[0]; i !== span[1] + step; i += step) {

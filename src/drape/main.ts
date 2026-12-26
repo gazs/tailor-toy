@@ -30,6 +30,8 @@ import { poseKey, loadPose, savePose } from './poseCache';
 import { startViewer } from './startup';
 import { greatcoatBackDetails } from './greatcoatBackDetails';
 import { cutFlaps } from './flaps';
+import { frogging } from './frogging';
+import { ironEdges } from './ironwork';
 import { uniformTexture } from './patrolCuffs';
 import { flyStitching } from './buttonFly';
 import { pocketTexture } from './pockets';
@@ -433,6 +435,7 @@ const blazerKey = 'mtoc-single-breasted-blazer';
 const adjustableShoulder = (key: string) => ['cpg18-sb-jacket', 'cpg-sb-jacket', 'cpg-jacket-sleeve'].includes(key);
 const plusFours = (key: string) => key.endsWith('-plus-fours-trousers');
 function fabricPreference(draft: string) {
+  if (draft === 'szaboszaklap-magyaros-zako') return { storage: 'drape.magyarosFabric', initial: 'navy' };
   if (draft === 'cpg-morning-coat' || draft === 'cpg-corpulent-morning-coat') return { storage: 'drape.morningFabric', initial: 'flannel' };
   if (draft === 'cpg-clerical-frock-coat') return { storage: 'drape.clericalFabric', initial: 'blackWool' };
   if (draft === 'cpg-hunt-frock-coat') return { storage: 'drape.huntFrockFabric', initial: 'scarletWool' };
@@ -1929,6 +1932,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
     if (!blank && inverseTakeUp && topcollar && jacket.collarLayer && controls.collarMM) {
       shapeCollar(mesh, garment.key, jacket.collarLayer, inverseTakeUp);
     }
+    if (garment.ironwork) ironEdges(mesh, garment.ironwork, inverseTakeUp ??= new Float32Array(mesh.faces.length));
     const grainRotation = undercollarGrain(mesh, garment.key);
     const radius = garment.form.levels.nape.girth / (2 * Math.PI);
     const rollSet = !collarUp.checked && grainRotation && jacket.collarLayer && controls.collarMM > 0
@@ -3160,6 +3164,7 @@ function draw(): void {
     if (surface.buckles) layers.push({ surface: surface.buckles, fabric: BUTTONS.brass });
     if (surface.backDetails) layers.push({ surface: surface.backDetails, fabric: material, thickness });
     if (surface.flaps) layers.push({ surface: surface.flaps, fabric: material, thickness });
+    if (surface.cords) layers.push({ surface: surface.cords, fabric: undefined });
     if (buttons && layer.buttons !== 'none') {
       layers.push({ surface: buttons, fabric: buttonFabric(layer.key, layer.fabric, material, layer.buttons) });
     }
@@ -3229,6 +3234,7 @@ let drawingCache: {
   surface: Surface;
   backDetails: ReturnType<typeof greatcoatBackDetails>;
   flaps: ReturnType<typeof cutFlaps>;
+  cords: ReturnType<typeof frogging>;
   attached?: Uint32Array;
   deform: ((positions: Float32Array) => void)[];
 } | undefined;
@@ -3273,7 +3279,7 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
   if (reuse) {
     for (const deform of cached.deform) deform(inches);
     const lip = cached.surface.lip && flat.lighting?.(inches);
-    return { ...cached.surface, positions: inches, belt: belt?.strap, buckles, stirrups, lip, backDetails: cached.backDetails?.(inches), flaps: cached.flaps?.(inches) };
+    return { ...cached.surface, positions: inches, belt: belt?.strap, buckles, stirrups, lip, backDetails: cached.backDetails?.(inches), flaps: cached.flaps?.(inches), cords: cached.cords?.(inches) };
   }
   const lined = mesh.panels.map(label => !!fabric && fabric.finish !== 'draft' && liningBack(garment.key, label));
   const unmarked = mesh.panels.filter((label, i) => !lined[i] && !label.endsWith(' mirrored') && garment.grain[label] === undefined);
@@ -3350,12 +3356,13 @@ function clothSurface(P: Float32Array, fabric: Fabric | undefined, frozen?: Retu
     : garment.pockets ? pocketTexture(garment.pockets, garment.plan.units === 'cm', mesh, source, size, !!flaps) : undefined;
   const backDetails = !hidden.has('back') && !print
     ? greatcoatBackDetails(garment.key, mesh, garment.waist!, clothUV.point, colours) : undefined;
-  const surface = { ...result, belt: belt?.strap, buckles, stirrups, pockets, backDetails: backDetails?.(result.positions), flaps: flaps?.(result.positions), draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
+  const cords = garment.pockets?.braid && !print ? frogging(mesh, garment.pockets.braid, hidden) : undefined;
+  const surface = { ...result, cords: cords?.(result.positions), belt: belt?.strap, buckles, stirrups, pockets, backDetails: backDetails?.(result.positions), flaps: flaps?.(result.positions), draftAtlas: print?.atlas, lip: flat.lighting?.(result.positions), buttonholes: flat.holes };
   if (mesh.fallBelowKnee && surface.lip) bandEdges(garment.plan, mesh, source, surface.lip);
   const deform = [];
   if ('deform' in fronts) deform.push(fronts.deform);
   if (result !== fronts && 'deform' in result) deform.push(result.deform);
-  if (!frozen) drawingCache = { thickness, fabric, show, surface, deform, flaps, backDetails, ...(cuffs && { attached: cuffs.attached }) };
+  if (!frozen) drawingCache = { thickness, fabric, show, surface, deform, flaps, backDetails, cords, ...(cuffs && { attached: cuffs.attached }) };
   return surface;
 }
 

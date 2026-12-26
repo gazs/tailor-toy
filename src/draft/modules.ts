@@ -55,6 +55,8 @@ import { VINCENT_FLY_FRONT_TROUSERS_MODULE } from './vincent/flyFrontTrousersMod
 import { FC_WAISTCOAT_MODULE } from './firstCourse/waistcoatModule';
 import { FC_LOUNGE_JACKET_MODULE } from './firstCourse/loungeJacketModule';
 import { VINCENT_LOUNGE_JACKET_MODULE } from './vincent/loungeJacketModule';
+import { MAGYAROS_ZAKO_MODULE } from './szaboszaklap/magyarosZakoModule';
+import { ZAKO_SLEEVE_MODULE } from './szaboszaklap/zakoSleeveModule';
 import { VINCENT_SLEEVE_MODULE } from './vincent/sleeveModule';
 import { ONE_PLEAT_TROUSERS_MODULE } from './muller/onePleatTrouserPieces';
 import { TWO_PLEAT_TROUSERS_MODULE } from './muller/twoPleatTrouserPieces';
@@ -270,6 +272,11 @@ export const DRAFT_MODULES: readonly DraftModule<any>[] = [
   // Vincent and Iley's beginners' course, CPG's house a generation earlier: a direct-measure
   // vest, its neck and shoulder points swept by the front-shoulder and over-shoulder measures.
   VINCENT_WAISTCOAT_MODULE,
+  // Szabószaklap, the Hungarian trade monthly: a frogged jacket with a stand collar, on the
+  // Müller and Rundschau system.
+  MAGYAROS_ZAKO_MODULE,
+  // ...and the two-piece sleeve of its July number, drafted off that coat's armhole.
+  ZAKO_SLEEVE_MODULE,
 ];
 
 // The one-offs saved from the viewer's ask box — `src/draft/oneOff/saved/<slug>.json`,

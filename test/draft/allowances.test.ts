@@ -157,6 +157,9 @@ const LAID_ON_THE_NOTCH: Readonly<Record<string, { lap: number; corner: number }
   // ruled. The join lays the forepart down along its 2in chord, 2.6° off its tangent at O′,
   // so its offset ring's mitre sits 0.019in from the chord inset. The scye crosses at 0.0°.
   'Single-Breasted Vest (Vincent and Iley):sideSeam': { lap: 5e-10, corner: 0.025 },
+  // The zakóujja: the forearm is curved, and the under head meets it at a sharper corner than
+  // the top one, so the two mitres fall 0.06cm apart along the head's straight end.
+  'Modern Two-Piece Jacket Sleeve (zakóujja):forearmSeam': { lap: 5e-10, corner: 0.065 },
 };
 
 const tolerances = (modName: string, join: JoinName): { lap: number; corner: number } =>

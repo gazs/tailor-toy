@@ -422,5 +422,9 @@
   "vincent-single-breasted-waistcoat": {
     "name": "Single-Breasted Vest (Vincent and Iley)",
     "book": "A Beginner's First Course in Cutting, Part I (W. D. F. Vincent and J. T. Iley)"
+  },
+  "szaboszaklap-magyaros-zako": {
+    "name": "Stand-Collar Hungarian Jacket (magyaros zakó)",
+    "book": "Szabószaklap, 1941"
   }
 }

@@ -24,6 +24,7 @@ The user is a working tailor. Assume the domain knowledge is on their side, not 
 | **First Course** | A First Course in Gentlemen's Garment Cutting (A. A. Whife), Tailor and Cutter, 1968 | **MTOC's house twenty years on**, for beginners. Corresponds to MTOC point for point, and states what the older books leave to the trade |
 | **T&C** | The Tailor & Cutter and Outfitting News, the trade weekly | "Reduced Model" pages: **no prose**, every figure written on the drawing, and **drawn to scale** — so a drawn span is evidence |
 | **Müller** | M. Müller & Sohn, Fundamentals Menswear (2016) | the **German system** — metric, net, calculation-driven, contemporary. A different method, to triangulate what a trouser or a coat is beyond one lineage |
+| **Szabószaklap** | the Hungarian trade monthly, 1941 volume, bound | the **Budapest–Müller system**: centimetres, half chest and half belly. The jacket is **net**; the sleeve has its seams in. The stand-collar *magyaros zakó*, its plate true to scale, and a two-piece sleeve. `docs/sources/szaboszaklap/` |
 | **LAB** | The London Academy of Bespoke, course notes | a **living English school**. One scale where the T&C books run two; scye depth, across-back, waist length and full length are formulas off chest and height. Photographs and a spreadsheet, `docs/sources/lab/` |
 | **SRJM** | Savile Row Jacket Masterclass, Lee Marsh's handout | a **second living school**. Nine measures, no scale, a **⅜in seam in the block** where every other English draft runs ¼in. `docs/sources/srjm/` |
 | **Sytner** | The Art of Fitting Gentlemen’s Garments | [First fitting and back checklist](docs/sources/sytner/README.md), Ch. III, especially p. 17, photo 22. During MTOC mannequin calibration keep the p. 95 lounge cut fixed and check the figure first. |
@@ -169,6 +170,7 @@ list). **Read the draft's own header before its code**; that is where its findin
 | `lab/` | lounge with a sidebody; its sleeve on two sheets (`sleeve`, `frontSleeve`) |
 | `srjm/` | jacket with a sidebody, and its two-piece sleeve |
 | `vincent/` | fly-front trousers (Lessons 2–3), with Lesson 5's cloth version settling two of its silences. S.B. no-collar vest, direct measures ("The S.B. Vest System in Brief", Diagrams 1–2; Lesson 8 the cross-check). S.B. lounge, button two (Lessons 12–14, in the brief's lettering on p. 31's plate): an underarm cut, the neck and shoulder points found by the front-shoulder and over-shoulder sweeps. Its two-piece sleeve, off four measures of the coat's scye |
+| `szaboszaklap/` | stand-collar magyaros zakó: a side piece, and a waist seam that stops at the front dart so the skirt is one with the forepart. Its two-piece sleeve, off the magazine's table armhole in the Viewer and the coat's own on the Drape page |
 | `muller/` | trouser block (`block.ts`) and the trousers over it; waistcoat (with `waistcoatShaping.ts`, cut-and-close); jacket block, its front variations (siblings off the block, not off each other), two-piece sleeve |
 
 Keys are `<book>-<draft>-<garment>` (`cpg19-normal-trousers`, `mtoc-db-overcoat`); the
@@ -187,7 +189,7 @@ Families worth knowing:
 
 ### Measures types
 
-Units are inches except Müller's (cm, `units: 'cm'`, which every readout formats through).
+Units are inches except Müller's and Szabószaklap's (cm, `units: 'cm'`, which every readout formats through).
 
 | file | drafts |
 | --- | --- |
@@ -201,6 +203,7 @@ Units are inches except Müller's (cm, `units: 'cm'`, which every readout format
 | `srjm/srjmMeasures.ts` | SRJM's nine |
 | `vincent/loungeMeasures.ts` | Vincent's lounge: eleven direct measures — depth of scye, across back and chest, front shoulder and over-shoulder among them, no seat |
 | `tailorAndCutter/reeferMeasures.ts`, `…/sleeveMeasures.ts` | T&C: three measures, every width a formula; the sleeve adds its length |
+| `szaboszaklap/measures.ts` | the magyaros zakó and its sleeve: ten, cm, chest and belly girths halved by the draft |
 | `mtoc2/ladiesMeasures.ts`, `mtoc2/sleeveMeasures.ts` | MTOC II's ladies' coats: four; the sleeve adds elbow and cuff lengths |
 | `mtoc2/uniformMeasures.ts` | MTOC II's uniforms: `jacketMeasures.ts`'s eight and the linen-collar neck |
 | `vincent/singleBreastedWaistcoat.ts` | the Vincent vest: eight direct measures, the two shoulder measures as taken over the coat |
