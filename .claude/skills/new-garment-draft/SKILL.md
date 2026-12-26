@@ -72,6 +72,30 @@ Useful starting points under `src/draft/`
 | Trousers | `trouserPieces.ts`, `seatSeam.ts`, `trouserModule.ts` and the book's builders |
 | New two-panel family | `mtoc2/basicSkirt.ts` and `mtoc2/basicSkirtModule.ts` |
 
+## Reuse the drafting mechanisms
+
+Keep the diagram's choices in the draft. Before adding a local helper, check
+the following operations under `src/draft/`.
+
+- Use `positiveMeasureProblems` for standard errors or `invalidMeasureKeys`
+  from `measures.ts` for custom labels and units. Pass the required keys when
+  a missing field should fail. Use `validateCommon` for positive measures
+  and bodyrise, or `bodyriseProblems` when collecting multiple fit errors.
+- Use `normalize` or `unitDirection` from `src/geom/vec.ts`. Check the length
+  first if a coincident landmark makes the construction impossible.
+- In `bookGeometry.ts`, use `tapeMeetsArc` with a point on the arc or
+  `circleCrossingToward` with two radii and a landmark. For a crossing
+  selected by height or side, use `circleChord` and check reachability.
+- Use `asPath(run, start)` from `seams.ts` for a fresh segment array.
+  Use `pathView` only when the original array should be retained.
+- For a pair of crossing edges use `DraftJoin`, `cornerOf` and `sewnAlong`
+  from `joins.ts`. Pass an outgoing path or tangent and both allowances.
+  Use `joinToWorld` from `pieces.ts` for the viewer. Pass `'omit'` only
+  when the draft intentionally withholds the break angle.
+
+Check the contracts in `test/draft/sharedDrafting.test.ts`. If the diagram
+needs a different convention, document the difference and test it.
+
 ## Read the source
 
 Check `sources/` and the project source notes first. If the book is missing,

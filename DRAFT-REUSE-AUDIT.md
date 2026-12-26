@@ -1,5 +1,7 @@
 # Draft reuse audit
 
+The tables and source locations below describe the original revision. See [implementation and follow-up](#implementation-and-follow-up) for the current helpers.
+
 At `50602e8`, **10 of 115 drafts** exercise a single-draft implementation of logic already present in a shared mechanism. They account for 12 local implementations. Counting family implementations too brings the reach to **47 drafts across 19 sites**. These are candidates for reuse, with some API changes needed.
 
 A separate **39 drafts** repeat glue around shared primitives. Twelve overlap the first group, giving **74 distinct drafts** across both groups. Of those 74, **26** reach at least one implementation used by only one draft. The remaining 48 reach only family implementations in this audit.
@@ -131,3 +133,22 @@ Each link points to the implementation. The keys show which registered drafts ex
 - [vincent/loungeJacketSeams.ts:466](src/draft/vincent/loungeJacketSeams.ts#L466) — `vincent-lounge-jacket`, `vincent-sleeve`
 - [vincent/sleeveSeams.ts:182](src/draft/vincent/sleeveSeams.ts#L182) — `vincent-sleeve`
 - [vincent/waistcoatSeams.ts:104](src/draft/vincent/waistcoatSeams.ts#L104) — `vincent-single-breasted-waistcoat`
+
+## Implementation and follow-up
+
+The four refactors cover the seven behaviours above. The evidence links identify files, with line numbers from `50602e8`.
+
+- [Measurement checks](src/draft/measures.ts) return invalid keys so each draft can retain its field labels, units and required inputs. Breeches still report both proportion errors together.
+- [Vector operations](src/geom/vec.ts) use a zero direction below the geometry tolerance. [Sweep helpers](src/draft/bookGeometry.ts) separate landmark selection from the chord calculation used when the diagram specifies a particular side or height.
+- [Seam paths](src/draft/seams.ts) keep the distinction between a copied array and a view. Existing family exports remain available.
+- [Draft joins](src/draft/joins.ts) share the corner and flat alignment. [Viewer conversion](src/draft/pieces.ts) keeps the distinction between a measured zero and an omitted break. The Magyaros jacket had the same conversion under `joinDefs` and now uses this helper too.
+
+### Drape and viewer audit
+
+Static review of the garment builders, key checks and viewer panels found three follow-up opportunities in Drape. These are source locations, so the counts do not add to the draft totals above. No Drape or viewer behaviour was changed.
+
+1. **Edge lookup by landmark** in [CPG riding](src/drape/cpgSports.ts#L217) and [CPG waistcoats](src/drape/cpgWaistcoats.ts#L102) repeats the same lookup and reversal. Both convert a failed start search to index zero by adding one to the result of `findIndex`. A missing start can silently select the first edge. Share the lookup and test missing starts, valid starts at zero, reversed runs and repeated endpoints before changing rejection behaviour.
+2. **Endpoint tolerance** appears in 12 local `on` helpers. Seven use 0.5 and five use 0.35. See [garments](src/drape/garments.ts#L1419), [jackets](src/drape/cpgJackets.ts#L43), [jacket sleeves](src/drape/cpgJacketSleeve.ts#L12), [set-in sleeves](src/drape/cpgSetIn.ts#L37) and [uniforms](src/drape/cpgUniforms.ts#L41). A common constructor for [PieceRun](src/draft/sewingPlan.ts#L231) should take the tolerance explicitly. [Overcoats](src/drape/cpgOvercoats.ts#L32) include seam allowance in that distance.
+3. **Slicing at segment boundaries** differs across [jackets](src/drape/cpgJackets.ts#L44), [uniforms](src/drape/cpgUniforms.ts#L35) and [overcoats](src/drape/cpgOvercoats.ts#L28). Share the forward slice and test negative indices and reversal independently. The jacket helper currently produces an empty slice for a descending range.
+
+The [viewer](src/ui/app.ts#L321) selects registered or patched modules. The [measure panel](src/ui/draftPanel.ts#L356) branches on chart and field availability. I found no duplicated geometry in those paths. The [fabric preferences](src/drape/main.ts#L438) and [button choices](src/drape/buttons.ts#L26) contain garment-specific defaults. Keep those values separate from geometry and preserve saved preference keys in any future catalogue change.
