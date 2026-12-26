@@ -66,7 +66,7 @@ import type {
   DraftPoints as GenericDraftPoints,
   PointDef as GenericPointDef,
 } from '../engine';
-import { SEAM_ALLOWANCE, derive, positiveMeasureProblems, type Derived, type Measures } from '../measures';
+import { SEAM_ALLOWANCE, derive, validateCommon, type Derived, type Measures } from '../measures';
 
 /**
  * The five measures p. 263 states — `Measures` less the knee. "The widths of
@@ -502,12 +502,7 @@ export const WEST_END_TROUSER_POINTS: readonly PointDef[] = [
 
 /** Every measure positive, and the side-seam longer than the leg — no knee to check. */
 export function validateWestEnd(m: WestEndTrouserMeasures): string[] {
-  const problems = positiveMeasureProblems(m);
-  if (problems.length > 0) return problems;
-  if (m.sideseam <= m.leg) {
-    problems.push(`sideseam (${m.sideseam}") must exceed the leg (${m.leg}") — their difference is the bodyrise`);
-  }
-  return problems;
+  return validateCommon(m);
 }
 
 /** Resolve the whole table. */

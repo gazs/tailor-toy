@@ -28,7 +28,7 @@
  * small falls — each draft keeps its own reading.
  */
 
-import { positiveMeasureProblems } from './measures';
+import { bodyriseProblems, positiveMeasureProblems } from './measures';
 
 /** The five measures a breech is drafted from, in inches. */
 export interface BreechesMeasures {
@@ -58,12 +58,9 @@ export interface BreechesMeasures {
  * No knee-against-bottom check, because there is no knee and no bottom.
  */
 export function validateBreeches(m: BreechesMeasures): string[] {
-  const problems = positiveMeasureProblems<'waist' | 'seat' | 'leg' | 'sideseam' | 'small'>(m);
+  const problems = positiveMeasureProblems(m);
   if (problems.length > 0) return problems;
-
-  if (m.sideseam <= m.leg) {
-    problems.push(`sideseam (${m.sideseam}") must exceed the leg (${m.leg}") — their difference is the bodyrise`);
-  }
+  problems.push(...bodyriseProblems(m));
   if (m.seat <= m.waist) {
     problems.push(`seat (${m.seat}") should exceed the waist (${m.waist}") — this draft is cut for a proportional figure`);
   }

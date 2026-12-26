@@ -1,3 +1,4 @@
+import { invalidMeasureKeys } from '../measures';
 import { runPointAtLength } from '../../geom/arclen';
 import { JOIN_ALIGNMENT_CHORD } from '../joins';
 import { forkControl } from './sportsSeams';
@@ -198,7 +199,5 @@ export function fields<M extends object>(m: M) {
   });
 }
 export function positive(m: object) {
-  return Object.entries(m)
-    .filter(([, v]) => !Number.isFinite(v) || v <= 0)
-    .map(([k]) => k + ' must be positive');
+  return invalidMeasureKeys(m).map((k) => k + ' must be positive');
 }

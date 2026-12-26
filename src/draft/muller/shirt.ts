@@ -1,3 +1,4 @@
+import { invalidMeasureKeys } from '../measures';
 /** Fundamentals Menswear, pp. 49–56 and 60. Centimetres, nape at the origin, y up. */
 import type { Path, Point, Segment } from '../../geom/types';
 import { add, dist, lerp, normalize, scale, sub } from '../../geom/vec';
@@ -515,8 +516,8 @@ function collar(sheet: Sheet, neck: number, x: number, y: number) {
 
 export function validateShirt(m: ShirtMeasures): string[] {
   const errors: string[] = [];
-  for (const key of Object.keys(shirtExample) as (keyof ShirtMeasures)[]) {
-    if (!Number.isFinite(m[key]) || m[key] <= 0) errors.push(`${key} must be a positive length in cm.`);
+  for (const key of invalidMeasureKeys(m, Object.keys(shirtExample))) {
+    errors.push(`${key} must be a positive length in cm.`);
   }
   if (m.chest / 10 + 14 >= m.bodyHeight / 4 + 1 || m.bodyHeight / 4 + 1 >= m.bodyHeight / 2 - 19.5)
     errors.push('The waistline must fall between the chest and raised hem.');

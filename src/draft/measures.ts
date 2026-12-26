@@ -85,17 +85,17 @@ export function derive(m: Pick<Measures, 'seat' | 'sideseam' | 'leg'>): Derived 
   return { scale: m.seat / 2, bodyrise: m.sideseam - m.leg };
 }
 
-/**
- * Every measure must be a positive, finite number — true of any garment's
- * measures, so the waistcoat's validator uses it too rather than growing a
- * second copy of the loop.
- */
-export function positiveMeasureProblems<K extends string>(m: Readonly<Record<K, number>>): string[] {
-  const problems: string[] = [];
-  for (const [name, value] of Object.entries<number>(m)) {
-    if (!Number.isFinite(value) || value <= 0) problems.push(`${name} must be a positive measurement`);
-  }
-  return problems;
+export function isPositiveMeasure(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/** Pass the example's keys when a missing required measure must also fail. */
+export function invalidMeasureKeys(m: object, keys = Object.keys(m)): string[] {
+  return keys.filter(key => !isPositiveMeasure((m as Record<string, unknown>)[key]));
+}
+
+export function positiveMeasureProblems(m: object): string[] {
+  return invalidMeasureKeys(m).map(name => `${name} must be a positive measurement`);
 }
 
 /**
@@ -113,10 +113,13 @@ export function positiveMeasureProblems<K extends string>(m: Readonly<Record<K, 
  * Split out from `validate` because the seat-against-waist check below is *not*
  * shared: a corpulent draft exists precisely for the figures it rejects.
  */
-export function validateCommon(m: Measures): string[] {
+export function validateCommon(m: Pick<Measures, 'sideseam' | 'leg'>): string[] {
   const problems = positiveMeasureProblems(m);
-  if (problems.length > 0) return problems;
+  return problems.length ? problems : bodyriseProblems(m);
+}
 
+export function bodyriseProblems(m: Pick<Measures, 'sideseam' | 'leg'>): string[] {
+  const problems: string[] = [];
   if (m.sideseam <= m.leg) {
     problems.push(`sideseam (${m.sideseam}") must exceed the leg (${m.leg}") — their difference is the bodyrise`);
   }

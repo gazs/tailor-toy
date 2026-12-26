@@ -1,3 +1,4 @@
+import { isPositiveMeasure } from '../../measures';
 import { sewingLinesOf } from '../../allowances';
 import { component } from './components';
 import type { DraftModule, DraftField } from '../../registry';
@@ -110,7 +111,7 @@ function jacket(
     ...(corpulent || direct || n === 26 ? { chartSuggestions: false } : {}),
     validate(m) {
       const errors = input
-        .filter(({ key }) => !Number.isFinite(m[key]) || !(m[key]! > 0))
+        .filter(({ key }) => !isPositiveMeasure(m[key]))
         .map(({ label }) => label + ' must be positive.');
       if (n !== 26 && m.fullLength <= m.naturalWaist + 9) errors.push('The hem must fall below seat level.');
       if (direct)

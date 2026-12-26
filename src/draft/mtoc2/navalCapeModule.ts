@@ -1,3 +1,4 @@
+import { invalidMeasureKeys } from '../measures';
 import type { Path, Point, Segment } from '../../geom/types';
 import { add, scale, normalize, lerp, sub } from '../../geom/vec';
 import { evalCubic, splitCubic } from '../../geom/bezier';
@@ -269,9 +270,7 @@ export const NAVAL_CAPE_MODULE: DraftModule<CapeMeasures> = {
   ],
   validate(m) {
     if (
-      Object.keys(capeExample).some(
-        (a) => !(m[a as keyof CapeMeasures] > 0 && Number.isFinite(m[a as keyof CapeMeasures])),
-      ) ||
+      invalidMeasureKeys(m, Object.keys(capeExample)).length ||
       m.waistLength <= m.chest / 6 + 10 ||
       m.fullLength < m.waistLength + 7
     )

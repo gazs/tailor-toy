@@ -1,3 +1,4 @@
+import { invalidMeasureKeys } from '../measures';
 /**
  * What the Szabószaklap jacket and its sleeve are cut to, in centimetres.
  *
@@ -31,7 +32,7 @@ export const waistSurplus = (m: MagyarosMeasures): number =>
   (m.chest / 8 + 2) + 1.5 + m.belly / 4 + m.acrossBack - (m.belly / 2 + 7);
 
 export function validateMagyaros(m: MagyarosMeasures): string[] {
-  const bad = Object.entries(m).filter(([, v]) => !Number.isFinite(v) || v <= 0).map(([k]) => k);
+  const bad = invalidMeasureKeys(m);
   if (bad.length) return [`Enter a positive length in centimetres: ${bad.join(', ')}.`];
   const out: string[] = [];
   if (m.waistLength <= m.backHeight + 5) out.push('The waist length must run at least 5 cm below the back height.');

@@ -1,3 +1,4 @@
+import { invalidMeasureKeys } from '../measures';
 /** Dellafera, Diagram 24. As printed, the waist is at the right and the front below. */
 import type { Point } from '../../geom/types';
 import { add, dist, lerp, normalize, scale, sub } from '../../geom/vec';
@@ -57,7 +58,7 @@ export function skirtPoints(m: SkirtMeasures) {
 }
 
 export function validateSkirt(m: SkirtMeasures) {
-  if (Object.keys(skirtExample).some(k => !Number.isFinite(m[k as keyof SkirtMeasures]) || m[k as keyof SkirtMeasures] <= 0))
+  if (invalidMeasureKeys(m, Object.keys(skirtExample)).length)
     return ['Enter positive lengths in inches for all four measures.'];
   if (Math.min(m.frontLength, m.backLength) <= 8) return ['Both hems must fall below the 8″ hip line.'];
   if (m.waist >= m.hip || m.hip <= 4) return ['The foundation requires a waist smaller than the hip.'];

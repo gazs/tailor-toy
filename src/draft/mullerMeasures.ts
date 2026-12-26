@@ -121,7 +121,7 @@ export function waistcoatDepths(m: MullerWaistcoatMeasures) {
  */
 export function validateMullerWaistcoat(m: MullerWaistcoatMeasures): string[] {
   const { backWaistLength, ...taken } = m;
-  const problems = positiveMeasureProblems<string>(backWaistLength === undefined ? taken : { ...taken, backWaistLength });
+  const problems = positiveMeasureProblems(backWaistLength === undefined ? taken : { ...taken, backWaistLength });
   if (problems.length > 0) return problems;
 
   const depths = waistcoatDepths(m);
