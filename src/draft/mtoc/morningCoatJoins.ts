@@ -43,6 +43,8 @@ import {
   breakAcross,
   insetCorner,
   squareAcross,
+  joinSideAtTangent,
+  joinSide,
   joinSides,
   type JoinSide,
   type Joins,
@@ -74,6 +76,7 @@ const NET = { by: 0, ontoAllowance: 0 };
 export function morningCoatJoinSet(
   p: MorningPoints,
   edges: Readonly<Record<string, Path>>,
+  shoulderAlignment: 'chord' | 'tangent' = 'chord',
 ): Record<MorningJoinName, MorningJoin> {
   const edge = (name: string): Path => {
     const found = edges[name];
@@ -97,10 +100,13 @@ export function morningCoatJoinSet(
   // crosses and the scye is what this file exists to check. The two seams are not the
   // same length by design — "24 from 23 is the same as from 8 to 15 on the back, less ¼″"
   // — and the difference is eased on to the forepart.
-  const shoulder = joinSides({
-    onto: reverseRun(edge('back shoulder')),
-    moving: reverseRun(edge('forepart shoulder')),
-  });
+  // The two-inch chord measures how the shoulders lie together over a run.
+  // The mitres at 15 and 25 are cut against the local tangents of the curves.
+  const shoulderSide = shoulderAlignment === 'tangent' ? joinSideAtTangent : joinSide;
+  const shoulder = {
+    onto: shoulderSide(reverseRun(edge('back shoulder'))),
+    moving: shoulderSide(reverseRun(edge('forepart shoulder'))),
+  };
   const blade = joinSides({ onto: edge('blade seam'), moving: edge('sidebody rear') });
   const side = joinSides({ onto: edge('sidebody front'), moving: edge('forepart back') });
   const spine = mirrorJoinSides(reverseRun(edge('centre back seam')));
@@ -243,7 +249,7 @@ export function morningCoatJoins(m: JacketMeasures = MORNING_COAT_EXAMPLE_MEASUR
 }
 
 export function morningCoatJoinsOf(points: MorningPoints, edges: Readonly<Record<string, Path>>): Joins {
-  const set = morningCoatJoinSet(points, edges);
+  const set = morningCoatJoinSet(points, edges, 'tangent');
   return {
     shoulderSeam: joinToWorld(set.shoulderSeam),
     centreBackSeam: joinToWorld(set.centreBackSeam),

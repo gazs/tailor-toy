@@ -30,7 +30,7 @@ import {
   morningEase,
   waistSeamLengths,
 } from '../../src/draft/mtoc/morningCoatPieces';
-import { morningCoatBreaks } from '../../src/draft/mtoc/morningCoatJoins';
+import { morningCoatBreaks, morningCoatJoinsOf } from '../../src/draft/mtoc/morningCoatJoins';
 import { SIZE_CHARTS, suggestFromChart } from '../../src/draft/sizeCharts';
 import { sample } from '../../src/draft/plateTrace';
 import { startTangent, endTangent } from '../../src/geom/path';
@@ -267,6 +267,9 @@ it('keeps the half-inch hollow in one continuous turn across the MTOC chart', ()
   for (const chest of chart.rows.chest!) {
     const values = suggestFromChart(chart, 'chest', chest, 'in', Object.keys(m))!.values;
     const { points, edges } = draftMorningCoatPieces({ ...m, ...values, chest });
+    // The viewer must align the same tangents that the draft trues at the stitch.
+    const shoulder = morningCoatJoinsOf(points, edges).shoulderSeam!;
+    expect(shoulder.breakDeg, String(chest)).toBeCloseTo(0, 7);
     // At the actual corner the two interior angles must sum to 180°.
     const corner = (shoulder: string, armhole: string) => {
       const a = edges[shoulder]!, b = edges[armhole]!;

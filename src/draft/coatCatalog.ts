@@ -266,7 +266,7 @@ const morningCoat: CoatEntry = {
     { a: 'sidebody front', b: 'forepart back', allow: 0.06, why: 'both straight; the sidebody\'s and forepart\'s bottom corners land at one height (morningCoat.test.ts)' },
   ],
   breaks: [
-    { join: 'shoulderSeam', deg: 5.5, why: 'within about the break the plate draws (morningCoat.test.ts); the shaper\'s own bearing at 15 against the forepart\'s arrival. Was 8.0 while the forepart shoulder was ruled straight — the round put on it swings the arrival by the arc\'s own end angle' },
+    { join: 'shoulderSeam', deg: 4.1, why: 'The trued shoulder carries the scye through 15 and 25 with no local break. The two-inch alignment chord includes the forepart round and back hollow.' },
     { join: 'bladeSeam', deg: 4.2, why: 'the difference between two placed portions of the shaper — its bearing at N and at NX. Was 7.6° with both drafted plumb' },
     { join: 'sidebodySeam', deg: 165.6, why: 'open: two ¼in steps facing each other leave ½in of armhole at this seam, and the crossing is measured across that gap — suspect the measuring before the seam (mistakes.md §19)' },
   ],
