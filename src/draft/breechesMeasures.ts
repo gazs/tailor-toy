@@ -58,7 +58,7 @@ export interface BreechesMeasures {
  * No knee-against-bottom check, because there is no knee and no bottom.
  */
 export function validateBreeches(m: BreechesMeasures): string[] {
-  const problems = positiveMeasureProblems(m);
+  const problems = positiveMeasureProblems<'waist' | 'seat' | 'leg' | 'sideseam' | 'small'>(m);
   if (problems.length > 0) return problems;
   problems.push(...bodyriseProblems(m));
   if (m.seat <= m.waist) {

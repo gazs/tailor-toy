@@ -787,8 +787,7 @@ export type PlusFoursPoints = GenericDraftPoints<PlusFoursPointId>;
 /**
  * The measures check.
  *
- * `validateCommon` cannot serve: it takes a `Measures`, whose knee and bottom this
- * draft does not have. What would actually break the geometry is the
+ * The breeches validator reports both proportional checks together. They cover the
  * bodyrise — a side-seam at or under the leg folds the pattern over itself — and
  * the seat against the waist, which the book's own norm (Ch XII, *"6″ is the normal
  * discrepancy between the waist and seat measures"*) makes the proportional case.

@@ -94,7 +94,7 @@ export function invalidMeasureKeys(m: object, keys = Object.keys(m)): string[] {
   return keys.filter(key => !isPositiveMeasure((m as Record<string, unknown>)[key]));
 }
 
-export function positiveMeasureProblems(m: object): string[] {
+export function positiveMeasureProblems<K extends string>(m: Readonly<Record<K, number>>): string[] {
   return invalidMeasureKeys(m).map(name => `${name} must be a positive measurement`);
 }
 
