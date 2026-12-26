@@ -151,6 +151,37 @@ it('draws the back outward by hand', () => {
   expect(run(2.8)).toBeGreaterThan(.0005);
 });
 
+it.each(['typescript', 'wasm'] as const)('smooths dressed cloth under the hand and nowhere else (%s)', factorBackend => {
+  // Two loose scraps lying on a shelf, a foot apart, clear of the back. The shelf grips each until a hand draws the first along it.
+  const at = (x: number) => [x, 0, .3, x + .02, 0, .3, x, 0, .28];
+  const drape = createNewtonDrape({
+    rest: Float64Array.of(0, 0, .02, 0, 0, .02, 0, 0, .02, 0, 0, .02), start: Float32Array.from([...at(0), ...at(.3)]),
+    faces: Uint32Array.of(0, 1, 2, 3, 4, 5), panelOf: Uint16Array.of(0, 0, 0, 1, 1, 1), stitches: [], pins: [], creaseEdges: [],
+    support: { depth: new Float32Array(6).fill(NaN) }, distance: (_x, y) => y, factorBackend,
+  }, cloth, TORSO_SCHEDULE);
+  expect(() => drape.smooth([{ vertex: 0, pull: [1, 0, 0] }])).toThrow('dressed');
+  while (drape.time < 5) drape.step();
+  const before = drape.snapshot();
+  drape.smooth([{ vertex: 0, pull: [.0015, -.0015, 0] }]);
+  drape.step();
+  const drawn = drape.snapshot();
+  expect(drawn[0]! - before[0]!).toBeGreaterThan(.01);
+  // Drawn along the shelf, not into it.
+  expect(drawn[1]!).toBeCloseTo(before[1]!, 4);
+  expect(drawn[9]!).toBeCloseTo(before[9]!, 5);
+  // The hand moves off: what it stroked is still drawn until it lets go.
+  drape.smooth([]);
+  drape.step();
+  expect(drape.snapshot()[0]! - drawn[0]!).toBeGreaterThan(.01);
+  // Let go, the shelf grips it again and it comes to rest.
+  drape.smooth();
+  while (drape.time < 12) drape.step();
+  const rest = drape.snapshot();
+  drape.step();
+  expect(Math.abs(drape.snapshot()[0]! - rest[0]!)).toBeLessThan(1e-5);
+  expect(rest[9]!).toBeCloseTo(before[9]!, 5);
+});
+
 it.each(['typescript', 'wasm'] as const)('lifts a collar turned under the coat back onto it (%s)', factorBackend => {
   // A scrap of coat behind the figure, and a scrap of the fall swung just inside it.
   const scrap = (z: number, s: number) => [-s, -s, z, s, -s, z, 0, s, z];

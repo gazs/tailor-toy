@@ -126,6 +126,15 @@ const HANDS = 2;
 const DRAW = 3;
 /** How far the hands reach each side of the centre back, metres. */
 const REACH = 5 * 0.0254;
+/** How far the viewer's Smooth tool reaches round the pointer, metres: a flat hand. A guess. */
+const PALM = 3 * 0.0254;
+/**
+ * The Smooth tool's draw, × the cloth's weight. A guess: at 10 a quick stroke hardly shows on the
+ * lounge's sleeve, and at 50 it clears the creases it passes over.
+ */
+const STROKE = 40;
+/** A hand on the dressed cloth: the vertex under it, and the way it draws, a unit vector or less. */
+export interface Hand { readonly vertex: number; readonly pull: readonly [number, number, number] }
 /**
  * How closely a step is solved: Newton iterations at most while sewing and after, the scale on
  * `STEP_DROP`, and the membrane Hessian's least eigenvalue, × shear. At zero that Hessian and the
@@ -276,6 +285,11 @@ export interface AdjustableDrape extends Drape {
 }
 
 export interface WorkerDrape extends AdjustableDrape {
+  /**
+   * Smooth the dressed cloth by hand, as `HANDS` does the back. All it has passed over is drawn
+   * until it lets go: with no places given, what it touched is moulded.
+   */
+  smooth(hands?: readonly Hand[]): void;
   adjustFigure(input: import('./customFigure').FigureInput): void;
   readonly fitting: PatternFitting;
   /** Queue one step and return its result in a single round trip. */
@@ -285,6 +299,7 @@ export interface WorkerDrape extends AdjustableDrape {
 interface NewtonDrape extends AdjustableDrape {
   step(interactive?: boolean): void;
   adjustForm(distance: NewtonSetup['distance']): void;
+  smooth(hands?: readonly Hand[]): void;
   /** Absolute flat x,y in metres in the original vertex order. Seams and figure stay fixed. */
   adjustPattern(rest: Float64Array): void;
   snapshot(): Float32Array;
@@ -717,11 +732,24 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
     assembly.dinv.set(dinv);
     assembly.weight.set(weight);
   }
-  /** Moulds the garment as it stands: its faces rest at their present stretch and skew, within the limits. */
-  function mould() {
+  /**
+   * Moulds the garment as it stands: its faces rest at their present stretch and skew, within the
+   * limits. With `only`, the faces on those vertices; the rest keep the moulding they have.
+   */
+  function mould(only?: Float64Array) {
     const limit = (x: number, most: number) => Math.max(-most, Math.min(most, x));
+    const before = moulded;
+    if (before) {
+      // Measure against the cut, not the last moulding.
+      moulded = undefined;
+      updateFaces();
+    }
     moulded = new Float64Array(3 * F);
     for (let f = 0; f < F; f++) {
+      if (only && !faces.subarray(3*f, 3*f + 3).some(v => only[v])) {
+        moulded.set(before?.subarray(3*f, 3*f + 3) ?? [1, 0, 1], 3*f);
+        continue;
+      }
       const [a, b, c] = [3 * faces[3*f]!, 3 * faces[3*f+1]!, 3 * faces[3*f+2]!];
       if (faces.subarray(3*f, 3*f + 3).some(turnedOver)) {
         moulded.set([1, 0, 1], 3*f);
@@ -797,6 +825,42 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       inertial[3 * v]! += k * (out - into * g[0]!);
       inertial[3 * v + 1]! += k * (-1 - into * g[1]!);
       inertial[3 * v + 2]! -= k * into * g[2]!;
+    }
+  }
+
+  /** How firmly the hand lies on each vertex, 0 to 1, and the way it draws it. Both last until it lets go. */
+  const palm = new Float64Array(n), way = new Float64Array(N);
+  let handOn = false;
+  /** Lay the Smooth tool's hand on the cloth round a vertex. */
+  function layHand({ vertex, pull }: Hand): void {
+    const at = 3 * vertex, here = new Float64Array(3), g = new Float64Array(3);
+    formGradient(0, X[at]!, X[at + 1]!, X[at + 2]!, here);
+    for (let v = 0; v < n; v += 1) {
+      const i = 3 * v;
+      const away = Math.hypot(X[i]! - X[at]!, X[i + 1]! - X[at + 1]!, X[i + 2]! - X[at + 2]!);
+      if (away >= PALM || turnedOver(v)) continue;
+      const w = 1 - smooth(PALM / 2, PALM, away);
+      if (w < palm[v]!) continue;
+      formGradient(0, X[i]!, X[i + 1]!, X[i + 2]!, g);
+      // A hand on the sleeve does not reach the side of the body facing it.
+      if (g[0]! * here[0]! + g[1]! * here[1]! + g[2]! * here[2]! <= 0) continue;
+      palm[v] = w;
+      way.set(pull, i);
+    }
+  }
+  /** Draw all the cloth the hand has passed over, along the figure as in `drawBack`. */
+  function drawHand(h: number): void {
+    if (!handOn) return;
+    const g = new Float64Array(3);
+    for (let v = 0; v < n; v += 1) {
+      if (!palm[v]) continue;
+      const i = 3 * v, k = h * h * GRAVITY * STROKE * palm[v]!;
+      const [px, py, pz] = [way[i]!, way[i + 1]!, way[i + 2]!];
+      formGradient(0, X[i]!, X[i + 1]!, X[i + 2]!, g);
+      const into = (px * g[0]! + py * g[1]! + pz * g[2]!) / (g[0]! ** 2 + g[1]! ** 2 + g[2]! ** 2 || 1);
+      inertial[i]! += k * (px - into * g[0]!);
+      inertial[i + 1]! += k * (py - into * g[1]!);
+      inertial[i + 2]! += k * (pz - into * g[2]!);
     }
   }
 
@@ -991,7 +1055,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
         uz -= un * nz;
         const y = Math.hypot(ux, uy, uz);
         const eps = FRICTION_SPEED * ph.h;
-        const c = ph.hands && !turnedOver(v) ? 0 : ph.friction * lam;
+        const c = ph.hands && !turnedOver(v) ? 0 : ph.friction * lam * (1 - palm[v]!);
         E += c * (y < eps ? -(y * y * y) / (3 * eps * eps) + (y * y) / eps + eps / 3 : y);
         if (derivatives) {
           const f1y = y < eps ? -y / (eps * eps) + 2 / eps : 1 / y;
@@ -1686,6 +1750,7 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       inertial[i] = X[i]! + h * V[i]!;
     }
     if (smoothing) drawBack(h);
+    drawHand(h);
     laid = steps * h >= schedule.sew + LAY - 1e-6;
     laying = turned && !laid;
     // Replay only the initial weightless steps. Reconstruct velocity from
@@ -1870,6 +1935,18 @@ export function createNewtonDrape(setup: NewtonSetup, cloth: Cloth, schedule: Sc
       samplesAtX = 'none';
       resume();
     },
+    smooth(hands) {
+      if (released || steps * timestep < schedule.sew + schedule.release)
+        throw new Error('Smoothing requires a dressed garment');
+      if (!hands && !handOn) return;
+      handOn = !!hands;
+      stationary = false;
+      factorPhase = undefined; // The grip under the palm has changed.
+      hands?.forEach(layHand);
+      if (handOn) return;
+      if (moulding && moulded) mould(palm);
+      palm.fill(0);
+    },
     adjustPattern(next) {
       if (released) throw new Error('Drape has been destroyed');
       checkPattern(setup, steps * timestep, schedule, next);
@@ -1974,6 +2051,7 @@ export type ToWorker =
   | { type: 'adjustFigure'; input: import('./customFigure').FigureInput }
   | { type: 'adjustPattern'; rest: Float64Array }
   | { type: 'adjustCloth'; material: Material }
+  | { type: 'smooth'; hands?: readonly Hand[] }
   | { type: 'step' }
   | { type: 'pin'; vertices: readonly number[]; targets: Float32Array; stiffness: number; slackLengths?: Float32Array }
   | { type: 'turn'; positions: Float32Array; sides?: Int8Array }
@@ -2057,6 +2135,7 @@ export function newtonInWorker(girthScale: number, key: string, setup: Omit<Newt
       });
     },
     adjustFigure: (input) => post({ type: 'adjustFigure', input }),
+    smooth: (hands) => post({ type: 'smooth', ...(hands && { hands }) }),
     adjustCloth: (material) => post({ type: 'adjustCloth', material }),
     pin: (vertices, targets, stiffness, slackLengths) => post({ type: 'pin', vertices, targets, stiffness, ...(slackLengths && { slackLengths }) }),
     turn: (positions, sides) => post({ type: 'turn', positions, ...(sides === undefined ? {} : { sides }) }),

@@ -56,3 +56,18 @@ export function gripPreview(p: Float32Array, held: readonly number[], goal: Floa
   });
   return { centres, deltas };
 }
+
+/** Pixels the trail keeps behind the pointer: long enough that a shaky hand still draws one way. */
+const TRAIL = 16;
+
+/** Which way a stroke draws, a unit vector in the solver's axes across the view; nothing until the pointer has gone `TRAIL`. */
+export function strokePull(trail: readonly [number, number], x: number, y: number, cam: Camera) {
+  const dx = x - trail[0], dy = y - trail[1], far = Math.hypot(dx, dy);
+  if (far < TRAIL) return;
+  const { distance: _, ...flat } = cam;
+  const [px, py, pz] = moveGrip(new Float32Array(3), dx / far * cam.scale / IN, dy / far * cam.scale / IN, flat);
+  return {
+    trail: [x - dx * TRAIL / far, y - dy * TRAIL / far] as [number, number],
+    pull: [px!, py!, pz!] as [number, number, number],
+  };
+}

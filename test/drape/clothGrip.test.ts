@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { moveGrip, pinchGrip, gripStep, gripPreview } from '../../src/drape/clothGrip';
+import { moveGrip, pinchGrip, gripStep, gripPreview, strokePull } from '../../src/drape/clothGrip';
 import { IN } from '../../src/drape/dress';
 import { onScreen } from '../../src/drape/glView';
 
@@ -53,4 +53,14 @@ it('lets a single dragged point move farther while keeping the preview and sprin
   expect(preview.deltas[0]).toBeCloseTo(.9, 6);
   expect(preview.deltas[1]).toBeCloseTo(1.2, 6);
   expect(Math.hypot(...gripStep(p, [0], goal))).toBeCloseTo(IN / 2, 6);
+});
+
+it('draws a stroke across the view the way the pointer goes, once it has gone far enough', () => {
+  const cam = { azimuth: Math.PI, elevation: 0, scale: 51, midY: 45, panX: 39, panY: 30, distance: 120 };
+  expect(strokePull([100, 100], 104, 100, cam)).toBeUndefined();
+  // Seen from behind, a stroke to the right runs towards negative x.
+  const right = strokePull([100, 100], 140, 100, cam)!;
+  expect(right.pull[0]).toBeCloseTo(-1, 5);
+  expect(right.trail).toEqual([124, 100]);
+  expect(strokePull([100, 100], 100, 140, cam)!.pull[1]).toBeCloseTo(-1, 5);
 });

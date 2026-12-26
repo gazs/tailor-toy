@@ -64,7 +64,7 @@ import { cutFacings, cutTopcollar, shawlFacing, withFacing, type Facing } from '
 import { clothLayout, insideOut, outseamDistance } from './onTheCloth';
 import { measureTool } from './measureTool';
 import { createGlView, onScreen, pleatLighting, rgb, splitPresses, type Camera, type Fabric, type Surface } from './glView';
-import { NEWTON_SCHEDULE, TORSO_SCHEDULE, newtonInWorker, type WorkerDrape } from './newton';
+import { NEWTON_SCHEDULE, TORSO_SCHEDULE, newtonInWorker, type Hand, type WorkerDrape } from './newton';
 import { precomputedForm, preloadForm } from './precomputedForm';
 import { sampleForm } from './formGeometry';
 import { sportsBelt } from './sportsBelt';
@@ -76,7 +76,7 @@ import { garmentMesh, restoreGarments } from './garmentCache';
 import { backWedge } from './backWedge';
 import { nearestStitch, releaseRange, separatePieces, unpick, type Stitch } from './unpick';
 import { cutCloth, traceCut, type ClothPose } from './clothCut';
-import { moveGrip, pinchGrip, gripStep, gripPreview } from './clothGrip';
+import { moveGrip, pinchGrip, gripStep, gripPreview, strokePull } from './clothGrip';
 import { markFit } from './fitMarks';
 import { RopeFits } from './ropeFits';
 import { fittingMesh } from './crownEase';
@@ -186,7 +186,8 @@ function toolIcon(path: string) {
 
 const clothTools = [
   ['orbit', 'Orbit', 'O', 'M8 7a6 9 0 1 1 0 10 M18 7c3 1 4 3 4 5 0 3-5 5-10 5S2 15 2 12c0-2 2-4 6-5 M5 5l3 2-2 3'],
-  ['drag', 'Drag', 'D', 'M7 13V5a1.7 1.7 0 0 1 3.4 0v6-8a1.7 1.7 0 0 1 3.4 0v8-6.5a1.7 1.7 0 0 1 3.4 0V12 8a1.7 1.7 0 0 1 3.4 0v6a8 8 0 0 1-8 8c-3.5 0-5.3-1.7-7-4l-3.3-5.5a1.8 1.8 0 0 1 2.9-2.1L7 13Z'],
+  ['drag', 'Drag', 'D', 'M6 12V9.5a1.7 1.7 0 0 1 3.4 0V11 8.5a1.7 1.7 0 0 1 3.4 0V11 8.8a1.7 1.7 0 0 1 3.4 0V11 10a1.7 1.7 0 0 1 3.4 0v4a7 7 0 0 1-7 7h-1.6a6 6 0 0 1-5-2.7l-1.7-2.6a2 2 0 0 1 .5-2.8L6 12v2.5'],
+  ['smooth', 'Smooth', 'S', 'M7 13V5a1.7 1.7 0 0 1 3.4 0v6-8a1.7 1.7 0 0 1 3.4 0v8-6.5a1.7 1.7 0 0 1 3.4 0V12 8a1.7 1.7 0 0 1 3.4 0v6a8 8 0 0 1-8 8c-3.5 0-5.3-1.7-7-4l-3.3-5.5a1.8 1.8 0 0 1 2.9-2.1L7 13Z'],
   ['pinch', 'Pinch', 'P', 'M2 8h6l-3-3 M8 8l-3 3 M22 8h-6l3-3 M16 8l3 3 M2 19h5c4 0 2-12 5-12s1 12 5 12h5'],
   ['pin', 'Pin', 'I', 'M14 3l7 7 M15 4l-6 5-4 1 9 9 1-4 5-6 M9.5 14.5 3 21'],
   ['cut', 'Cut', 'C', 'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8 8l13 12 M8 16 21 4'],
@@ -1570,6 +1571,9 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   const mine = ++generation;
   baseline = restoreSaved = undefined;
   fitOrigin = 'Full fit';
+  stroke = undefined;
+  hands = [];
+  handOn = 0;
   if (!resume) {
     cuts.length = 0;
     dropGrip(true);
@@ -1747,6 +1751,7 @@ function reset(reference?: ReturnType<typeof solveState>, drawNow = true, keepFi
   const faceLayers = canvasLayers(garment, mesh);
   const jacket = jacketLayers(mesh, garment.key === 'mtoc-lounge-jacket', collarUp.checked, !!garment.canvas && controls.collarMM > 0);
   freeRoll = jacket.freeRoll;
+  turnedCloth = jacket.faced?.map((f, v) => f || jacket.collarLayer?.[v] ? 1 : 0);
   const stack = garment.canvas && canvasStack(mesh, faceLayers, controls);
   const hasCollar = !!stack && mesh.panels.some(collarCanvas);
   bodyCanvas.row.style.display = chestCanvas.row.style.display = canvasRow.style.display;
@@ -2480,7 +2485,7 @@ async function loop(mine: number): Promise<void> {
   let still = 0;
   let adjustmentSteps = 0;
   while (running && mine === generation && drape !== null) {
-    const interactive = !!(pendingFigure || pendingFit || pendingSleeve || adjustmentPending || (drag && !drag.grip.pending));
+    const interactive = !!(pendingFigure || pendingFit || pendingSleeve || adjustmentPending || (drag && !drag.grip.pending) || stroke);
     if (pendingSleeve && dressed) {
       const change = pendingSleeve; pendingSleeve = undefined;
       try {
@@ -2520,6 +2525,14 @@ async function loop(mine: number): Promise<void> {
       if (positions) {
         for (const pin of grips) {
           if (!pin.pending) drape.pin(pin.vertices, gripStep(positions, pin.vertices, pin.target, pin === drag?.grip), 300);
+        }
+        if (hands.length) {
+          drape.smooth(hands);
+          hands = [];
+          handOn = HAND_STEPS;
+        } else if (handOn && !stroke && --handOn === 0) {
+          drape.smooth();
+          still = 0;
         }
       }
       p = await drape.stepAndPositions(interactive);
@@ -2644,7 +2657,7 @@ async function loop(mine: number): Promise<void> {
     }
     // A stationary pointer can leave the solver apparently settled while the
     // user is still holding the cloth. Keep it ready for the next movement.
-    if (still >= SETTLED_STEPS && !pendingFit && !pendingFigure && (!drag || drag.grip.pending)) {
+    if (still >= SETTLED_STEPS && !pendingFit && !pendingFigure && (!drag || drag.grip.pending) && !stroke && !hands.length && !handOn) {
       const finished = finishCollar?.(p) ?? p;
       positions = finished;
       const save = fitOrigin === 'Adjusted fit' ? undefined : baseline;
@@ -3017,6 +3030,8 @@ let facing: Facing | undefined;
 let topcollar: ReturnType<typeof cutTopcollar>;
 let clothUV: ReturnType<typeof clothLayout>;
 let freeRoll: Uint8Array | undefined;
+/** Lapel and collar, which the Smooth tool leaves to their roll. */
+let turnedCloth: Uint8Array | undefined;
 let flat: { checked?: Float32Array; holes?: Surface['buttonholes']; of: DrapeMesh; drawing: ReturnType<typeof splitPresses>; lighting: ReturnType<typeof pleatLighting>; at: Float32Array; insideOut: Uint8Array; outseam: Float32Array | undefined } | null = null;
 const fabricNote = document.getElementById('fabric-note')!;
 
@@ -3626,6 +3641,17 @@ canvas.addEventListener('pointerleave', () => {
   if (cutPreview.length) { cutPreview = []; gripUI(); drawRuler(); }
 });
 let drag: { id: number; x: number; y: number; start: Float32Array; grip: Grip; created: boolean; temporary: boolean } | undefined;
+/** The Smooth tool's stroke: the vertex under it, and a point trailing the pointer. */
+let stroke: { id: number; vertex: number; trail: [number, number] } | undefined;
+/** Where the stroke has passed since the solver's last step. */
+let hands: Hand[] = [];
+/**
+ * Solver steps the hand goes on drawing what it stroked once lifted, solved in full where the stroke's own are not.
+ * More drags a loose waistcoat into new folds.
+ */
+const HAND_STEPS = 4;
+/** Steps left before the solver is told the hand let go. */
+let handOn = 0;
 let gripChanged = false;
 let gripOverlayFrame: number | undefined;
 
@@ -3657,7 +3683,7 @@ function gripUI() {
   pinTools.hidden = !placing && !count;
   applyPins.disabled = !queued;
   undoPin.disabled = releaseGrip.disabled = !count && firstPick === undefined;
-  canvas.style.cursor = drag ? 'grabbing' : placing || mode === 'cut' || mode === 'unpick' || rulerBox.checked ? 'crosshair' : '';
+  canvas.style.cursor = drag ? 'grabbing' : mode === 'smooth' && !rulerBox.checked ? 'grab' : placing || mode === 'cut' || mode === 'unpick' || rulerBox.checked ? 'crosshair' : '';
   pinCount.textContent = count ? count + (count === 1 ? ' pin' : ' pins') : '';
   gripHint.textContent = '';
   lastOverlay = undefined;
@@ -3680,7 +3706,15 @@ function removeGrip(grip: Grip) {
   drawRuler();
 }
 
+/** Lift the hand. The solver finishes drawing what it stroked, then moulds it. */
+function endStroke() {
+  if (!stroke) return;
+  stroke = undefined;
+  if (handOn || hands.length) wakeGrip();
+}
+
 function cancelPick() {
+  endStroke();
   firstPick = undefined;
   const wasDragging = !!drag;
   if (drag?.temporary) removeGrip(drag.grip);
@@ -3782,7 +3816,7 @@ window.addEventListener('keydown', e => {
 
 function gripDown(ev: PointerEvent, moving: boolean) {
   if (mode === 'orbit' || ev.button !== 0) return false;
-  if (drag) return true;
+  if (drag || stroke) return true;
   const box = canvas.getBoundingClientRect();
   const hit = glView.pick(camera(), ev.clientX - box.left, ev.clientY - box.top);
   if (!hit || hit.on !== 'cloth') return false;
@@ -3848,6 +3882,19 @@ function gripDown(ev: PointerEvent, moving: boolean) {
     resumeFitting(next);
     return true;
   }
+  if (mode === 'smooth') {
+    if (turnedCloth?.[v]) {
+      gripHint.textContent = 'Smooth the main cloth. The lapel and collar keep their roll.';
+      return true;
+    }
+    gripHint.textContent = '';
+    baseline = undefined;
+    cancelRefinement();
+    refineFit = undefined;
+    refineBox.disabled = true;
+    stroke = { id: ev.pointerId, vertex: v, trail: [ev.clientX, ev.clientY] };
+    return true;
+  }
   let grip = grips.find(g => g.vertices.includes(v));
   const newGrip = !grip;
   const temporary = mode === 'drag';
@@ -3889,6 +3936,7 @@ function gripDown(ev: PointerEvent, moving: boolean) {
 }
 
 function endGrip(ev: PointerEvent) {
+  if (stroke?.id === ev.pointerId) endStroke();
   if (drag?.id !== ev.pointerId) return;
   const { grip, temporary } = drag;
   drag = undefined;
@@ -3929,6 +3977,7 @@ let gesture: 'pending' | 'tool' | 'orbit' | 'camera' = 'orbit';
 // A second finger owns the view until every finger lifts. Revert a tool
 // preview if the first finger had already started dragging.
 function cancelToolDrag() {
+  endStroke();
   if (measure.pointer !== undefined) {
     cancelAnimationFrame(tapeFrame);
     measure.end(true);
@@ -3992,6 +4041,19 @@ canvas.addEventListener('pointermove', ev => {
     if (!drag.grip.pending) wakeGrip();
     if (drag.grip.pending) scheduleGripOverlay();
     else scheduleDraw();
+    return;
+  }
+  if (stroke?.id === ev.pointerId) {
+    const next = strokePull(stroke.trail, ev.clientX, ev.clientY, camera());
+    if (!next) return;
+    stroke.trail = next.trail;
+    // Off the garment's edge the hand stays where it last lay.
+    const box = canvas.getBoundingClientRect();
+    const hit = glView.pick(camera(), ev.clientX - box.left, ev.clientY - box.top);
+    const v = hit?.on === 'cloth' && hit.surface === liveSurface ? (drawingCache?.attached ?? flat?.drawing.source)?.[hit.vertex] : undefined;
+    if (v !== undefined) stroke.vertex = v;
+    hands.push({ vertex: stroke.vertex, pull: next.pull });
+    wakeGrip();
     return;
   }
   if (gesture === 'tool') return;
