@@ -20,6 +20,7 @@
  * Inches, y up, z forward, x to the figure's left, as `body.ts`; the solver gets metres.
  */
 
+import { relaxWrap } from './relaxWrap';
 import { backSection } from './backPleat';
 import { ROLL_END } from './lapelRoll';
 import type { DrapeFamily } from './garments';
@@ -107,6 +108,7 @@ export function dress(family: DrapeFamily, mesh: DrapeMesh, form: Form, waist?: 
     : family === 'skirt' ? dressSkirt(mesh, form, waist ?? 0)
     : family === 'trousers' ? dressTrousers(mesh, form, waist) : dressTorso(mesh, form, waist ?? 0, localLap);
   clearOf(form, out.start);
+  if (family === 'trousers') relaxWrap(mesh, out.start, v => clearVertex(form, out.start, v));
   if (mesh.backPleat) {
     settleBackFolds(mesh, out.start);
     clearOf(form, out.start);
@@ -1373,14 +1375,17 @@ function interpolate(knots: readonly { x: number; at: readonly number[] }[], x: 
  * times over: in a corner (the crotch) one step along the normal falls short.
  */
 function clearOf(form: Form, start: Float64Array): void {
-  for (let v = 0; v < start.length / 3; v += 1) {
-    for (let pass = 0; pass < 20; pass += 1) {
-      const p = { x: start[3 * v]!, y: start[3 * v + 1]!, z: start[3 * v + 2]! };
-      const { distance, normal } = form.closest(p);
-      if (distance >= CLEARANCE) break;
-      const by = CLEARANCE - distance;
-      start.set([p.x + by * normal.x, p.y + by * normal.y, p.z + by * normal.z], 3 * v);
-    }
+  for (let v = 0; v < start.length / 3; v += 1) clearVertex(form, start, v);
+}
+
+function clearVertex(form: Form, start: Float64Array, v: number): void {
+  for (let pass = 0; pass < 20; pass += 1) {
+    const p = { x: start[3 * v]!, y: start[3 * v + 1]!, z: start[3 * v + 2]! };
+    if (form.distance(p) >= CLEARANCE) break;
+    const { distance, normal } = form.closest(p);
+    if (distance >= CLEARANCE) break;
+    const by = CLEARANCE - distance;
+    start.set([p.x + by * normal.x, p.y + by * normal.y, p.z + by * normal.z], 3 * v);
   }
 }
 
