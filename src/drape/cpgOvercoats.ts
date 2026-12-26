@@ -1,3 +1,4 @@
+import { pieceRunWithin } from './pieceRuns';
 import { openPeakTip } from './peakCollar';
 import { cpgPeakEnd, FREE_TIP } from '../draft/peakMouth';
 import { draftLandmarks } from './customFigure';
@@ -29,10 +30,8 @@ function edge(p: Path, from: number, to = p.segments.length): Path {
   if (to < from) return reverse(edge(p, to, from));
   return { start: vertex(p, from), segments: p.segments.slice(from, to) };
 }
-function span(piece: string, run: Path): PieceRun {
-  // The runs follow the cut edge, one seam outside the stitching line.
-  return { piece, run, within: 0.3 + ENGLISH_SEAM };
-}
+// The runs follow the cut edge, one seam outside the stitching line.
+const span = pieceRunWithin(0.3 + ENGLISH_SEAM);
 
 function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   const m = example(id);

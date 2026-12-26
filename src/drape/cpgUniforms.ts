@@ -1,3 +1,4 @@
+import { pieceRunWithin } from './pieceRuns';
 import { uniformRings } from '../draft/cpg/bodySeams';
 import type { AllowedRing } from '../draft/allowances';
 import { readSeams } from './cpgJackets';
@@ -38,7 +39,7 @@ function slice(run: Path, first: number, last: number = run.segments.length): Pa
   if (start > end) return reverseRun(slice(run, end, start));
   return { start: point(run, start), segments: run.segments.slice(start, end) };
 }
-const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 });
+const on = pieceRunWithin(0.35);
 
 // Walk the cut pattern directly for this basting pass. Each original vertex
 // remains a possible balance mark even where neighbouring edges are tangent.

@@ -1,3 +1,4 @@
+import { pieceRunWithin } from './pieceRuns';
 import { panelOf } from '../draft/sewingPlan';
 import { sleeveForScye } from '../draft/cpg/jackets/components';
 import { sewingStretches, type AllowedRing } from '../draft/allowances';
@@ -9,7 +10,7 @@ import type { Path, Point } from '../geom/types';
 import type { SewingHelpers } from './garments';
 
 type Helpers = Pick<SewingHelpers, 'head' | 'tail' | 'mapPath' | 'sewRound'>;
-const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 });
+const on = pieceRunWithin(0.35);
 
 // On the back the armhole and side seam can both be plumb. Fold the
 // intervening flat into the last armhole stitch even when they never cross.

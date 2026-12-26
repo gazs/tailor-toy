@@ -7,6 +7,7 @@
  * and the front beyond it, so every ring and run is turned over about the centre back.
  */
 
+import { pieceRunWithin } from './pieceRuns';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { flatten, lineRun, reverseRun as rev } from '../geom/path';
 import type { Path, Point } from '../geom/types';
@@ -94,7 +95,7 @@ export function magyarosPlans({ lengthTo, mapPath, mapRing, sewRound, head, tail
     };
 
     const seams: GarmentJoins['seams'][number][] = [];
-    const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.8 });
+    const on = pieceRunWithin(0.8);
     const sew = (join: SewnJoin, a: string, x: Path, b: string, y: Path) => seams.push({ join, onto: on(a, x), moving: on(b, y) });
     const chain = (join: SewnJoin, a: { piece: string; run: Path }[], b: { piece: string; run: Path }[]) => {
       for (const { onto, moving } of sewRound(a, b)) sew(join, onto.piece, onto.run, moving.piece, moving.run);

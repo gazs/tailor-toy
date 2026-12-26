@@ -1,3 +1,4 @@
+import { pieceRunWithin } from './pieceRuns';
 import { sbCollar } from '../draft/cpg/jackets/sbCollar';
 import { capeExample } from '../draft/mtoc2/navalCape';
 import { capeCut, capeRoll, NAVAL_CAPE_MODULE } from '../draft/mtoc2/navalCapeModule';
@@ -1416,7 +1417,7 @@ function labLounge(t?: SeamTuning, alternate = false): ReturnType<DrapeEntry['bu
   const up = (q: Point) => ({ x: 35 - q.y, y: q.x });
   const se = (name: string) => mapPath(named(sleeve.edges, name, 'labLounge'), up);
   const turn = (ring: AllowedRing) => flipRing(mapRing(flipRing(ring), up));
-  const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+  const on = pieceRunWithin(0.5);
   const pitch = labPitches(m);
   const front = edge('front scye'), back = edge('back scye');
   const f = lengthTo(front, pitch.front), b = lengthTo(back, pitch.back);
@@ -1554,7 +1555,7 @@ function cpgCollarPlan(edges: Readonly<Record<string, Path>>, lapel: Lapel,
   const back = edges['back neck']!, gorge = edges.gorge!;
   const { inner, outer, free } = sbGorgeRuns(edges);
   const one = crossing(inner, ...lapel.crease);
-  const on = (piece: string, run: Path) => ({ piece, run, within: 0.35 });
+  const on = pieceRunWithin(0.35);
   function make(b: number, front: number, end: number): FittingCollar {
     const { stand, fall, ridge, five, six } = sbCollar(gorge.start, lapel.crease[0], one,
       free.start, outer.start, b, front, end);
@@ -1630,7 +1631,7 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
     const peak = row.lapel === 'peaked';
     const gorge = c.gorge?.(p);
     const rings = { ...coat, forepart: forepartWithDartList(forepart.stretches[c.hem]!.by > 0 ? taperedHem(forepart, c.hem) : forepart, darts, ref, c.hem), ...sleeve?.rings };
-    const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+    const on = pieceRunWithin(0.5);
     if (c.diagram58A) {
       const { inner, outer, free } = sbGorgeRuns(edges);
       const fore = flipRing(rings.forepart);
@@ -1833,7 +1834,7 @@ const cpgBody = (edition: 17 | 18): DrapeEntry['build'] => coatBodyOf({
     // Both editions sew the actual quarter-inch lines. The 17th uses
     // the same Diagram 15 draft as its standalone sleeve and other jackets.
     const sewnFront = edges['sewn front scye']!, sewnBack = edges['sewn back scye']!;
-    const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+    const on = pieceRunWithin(0.5);
     if (edition === 17) {
       const fitted = fitCpgSleeve({ head, tail, mapPath, sewRound }, {
         front: on('forepart', sewnFront), back: on('back', sewnBack),
@@ -1927,7 +1928,7 @@ const tcReefer = coatBodyOf({
     const up = (q: Point) => ({ x: 35 - q.y, y: q.x });
     const turn = (ring: AllowedRing) => flipRing(mapRing(flipRing(ring), up));
     const se = (name: string) => mapPath(named(sleeve.edges, name, 'tcReefer'), up);
-    const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+    const on = pieceRunWithin(0.5);
     const front = edges['front scye']!, back = edges['back scye']!;
     const f = lengthTo(front, p.FP), b = lengthTo(back, p.SN);
     const cap = reverseRun(se('top sleeve cap'));
@@ -2011,7 +2012,7 @@ function d24Sleeve(m: JacketMeasures, coat: SleeveCoat, edges: Readonly<Record<s
   const rings = { 'topsleeve': turned(sleeve.rings['topsleeve']!), 'undersleeve': turned(sleeve.rings['undersleeve']!) };
   const sp = (id: keyof typeof sleeve.points): Point => apply(SLEEVE_UP, sleeve.points[id]);
   const se = (name: string): Path => up(sleeve.edges[name as keyof typeof sleeve.edges]!);
-  const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+  const on = pieceRunWithin(0.5);
 
   // The scye: the back's runs 16 → B → 17, the forepart's 26 → A → SE.
   const back = edge('back scye');
@@ -2108,7 +2109,7 @@ function mtocCollar(edges: Readonly<Record<string, Path>>, lapel: Lapel, section
   const frontStand = tail(stand, atShoulder);
   const split = neck && dart ? neck.toDart : len(frontStand) * len(runs[0]!) / frontLength;
   const spans = dart ? [head(frontStand, split), tail(frontStand, split)] : [frontStand];
-  const on = (piece: string, r: Path) => ({ piece, run: r, within: 0.5 });
+  const on = pieceRunWithin(0.5);
   return {
     points: collar.points,
     rings: { collar: flipRing(collar.ring) },
@@ -2155,7 +2156,7 @@ function mtocCoat(
   const under = reachesScye ? dartAtScye(coat.forepart!, darts.under) : darts.under;
   const fore = forepartWithDartList(taperedHem(coat.forepart!, hem), darts.front ? [under, darts.front] : [under], p.F, hem);
   const rings = { ...coat, forepart: darts.gorge ? cutGorgeDart(fore, edges.gorge!, darts.gorge) : fore, ...sleeve.rings };
-  const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
+  const on = pieceRunWithin(0.5);
 
   const sew = (collar: ReturnType<typeof mtocCollar>) => garmentSewingPlan(
     { ...rings, ...collar.rings },

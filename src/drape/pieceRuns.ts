@@ -24,3 +24,8 @@ export function landmarkEdges(paths: Readonly<Record<string, Path>>, draft: stri
     return { piece, run: reverse ? reverseRun(run) : run };
   };
 }
+
+/** Maximum distance from a run endpoint to its sampled outline vertex, in inches. */
+export function pieceRunWithin(within: number) {
+  return (piece: string, run: Path): PieceRun => ({ piece, run, within });
+}

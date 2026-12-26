@@ -1,3 +1,4 @@
+import { pieceRunWithin } from './pieceRuns';
 import type { SewingHelpers } from './garments';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
 import { flipPoint } from '../draft/pieces';
@@ -34,7 +35,7 @@ export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline' | '
   fit: Record<'upperFront' | 'lowerFront' | 'upperBack' | 'lowerBack', Path>,
   seams: GarmentJoins['seams'][number][]) {
   const rings: Record<string, AllowedRing> = {};
-  const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 });
+  const on = pieceRunWithin(0.35);
   const pair = (join: 'armhole', onto: PieceRun, moving: PieceRun) => seams.push({ join, onto, moving });
   const half = (name: string) => {
     const path = coat.outline(name);
