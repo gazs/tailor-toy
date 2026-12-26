@@ -1,7 +1,8 @@
 import type { SewingHelpers } from './garments';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
 import { flipPoint } from '../draft/pieces';
-import { type measureSetIn, setInRing } from '../draft/cpg/overcoats/setIn';
+import type { AllowedRing } from '../draft/allowances';
+import type { measureSetIn } from '../draft/cpg/overcoats/setIn';
 import type { Drawing } from '../draft/cpg/overcoats/drawing';
 import { insetStretches } from '../geom/offset';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
@@ -29,15 +30,15 @@ export function sewnFit(fit: ReturnType<typeof measureSetIn>, front: Path, back:
     scye: edgeLength(upperFront) + edgeLength(upperBack) + under };
 }
 
-export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline'>,
+export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline' | 'rings'>,
   fit: Record<'upperFront' | 'lowerFront' | 'upperBack' | 'lowerBack', Path>,
   seams: GarmentJoins['seams'][number][]) {
-  const rings: Record<string, ReturnType<typeof setInRing>> = {};
+  const rings: Record<string, AllowedRing> = {};
   const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 });
   const pair = (join: 'armhole', onto: PieceRun, moving: PieceRun) => seams.push({ join, onto, moving });
   const half = (name: string) => {
     const path = coat.outline(name);
-    rings[name] = setInRing(path);
+    rings[name] = coat.rings[name]!;
     return { name, fore: { start: path.start, segments: path.segments.slice(0, 2) },
       hind: reverseRun({ start: path.segments[2]!.to, segments: path.segments.slice(3, 5) }) };
   };
@@ -63,7 +64,7 @@ export function setInSleeves(h: SewingHelpers, coat: Pick<Drawing, 'outline'>,
       const a = h.head(cut, length), b = h.tail(cut, length);
       const split = { ...rim, stretches: [
         ...rim.stretches.slice(0, 5),
-        ...[...a.segments, ...b.segments].map(seg => ({ by: 0.25, segments: [seg] })),
+        ...[...a.segments, ...b.segments].map(seg => ({ by: rim.stretches[5]!.by, segments: [seg] })),
       ] };
       return { a, b, split };
     };

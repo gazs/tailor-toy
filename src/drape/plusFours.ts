@@ -1,17 +1,17 @@
 import { BAND_EXTENSION } from '../draft/firstCourse/plusFoursTrousers';
 import { mirroredLabel, type Panel, type SewingPlan, type SewnSeam } from '../draft/sewingPlan';
-import { SEAM_ALLOWANCE } from '../draft/measures';
+import type { AllowedRing } from '../draft/allowances';
 import { edgeLength, runPointAtLength } from '../geom/arclen';
 import { insetStretches } from '../geom/offset';
 import { reverseRun } from '../geom/path';
 import type { Path, Point } from '../geom/types';
 import { dist } from '../geom/vec';
 
-// Inset the original Section A and B cut lines, retaining each edge as a
-// run. The quarter-inch turnings are included in both books' strip depths.
-function netRuns(outline: Path, ends: number[]): Path[] {
+// Inset the original Section A and B cut lines by what the draft says each
+// edge carries, retaining each edge as a run.
+function netRuns(outline: Path, drafted: AllowedRing, ends: number[]): Path[] {
   const stretches = ends.map((end, i) => ({
-    segments: outline.segments.slice(ends[i - 1] ?? 0, end), by: SEAM_ALLOWANCE,
+    segments: outline.segments.slice(ends[i - 1] ?? 0, end), by: drafted.stretches[ends[i - 1] ?? 0]!.by,
   }));
   const net = insetStretches(outline.start, stretches);
   let start = net.start;
@@ -30,11 +30,11 @@ const reflect = ({ x, y }: Point) => ({ x: -x, y });
 
 /** Retain the waist stitch stations and pleat intake. Walk them by
  * arc length along the drafted edge, with the sprung end at centre back. */
-function waistband(plan: SewingPlan, outline: Path, firstCourse: boolean): SewingPlan {
+function waistband(plan: SewingPlan, outline: Path, drafted: AllowedRing, firstCourse: boolean): SewingPlan {
   const base = plan.panels.find(p => p.label === 'waistband')!;
   const n = outline.segments.length;
   // MTOC walks from the front, First Course from the back.
-  const runs = netRuns(outline, firstCourse ? [1, 3, 4, n] : [1, n - 3, n - 2, n]);
+  const runs = netRuns(outline, drafted, firstCourse ? [1, 3, 4, n] : [1, n - 3, n - 2, n]);
   const lower = firstCourse ? runs[3]! : reverseRun(runs[3]!);
   const upper = firstCourse ? reverseRun(runs[1]!) : runs[1]!;
   const extension = firstCourse ? BAND_EXTENSION : 0;
@@ -106,10 +106,10 @@ function hemRuns(plan: SewingPlan, panel: Panel) {
   });
 }
 
-export function plusFourBands(legs: SewingPlan, waist: Path, garter: Path, firstCourse: boolean, small: number): SewingPlan {
-  const plan = waistband(legs, waist, firstCourse);
+export function plusFourBands(legs: SewingPlan, waist: Path, garter: Path, rings: Readonly<Record<string, AllowedRing>>, firstCourse: boolean, small: number): SewingPlan {
+  const plan = waistband(legs, waist, rings.waistband!, firstCourse);
   const n = garter.segments.length;
-  const runs = netRuns(garter, firstCourse ? [1, 2, n-1, n] : [n-3, n-2, n-1, n]);
+  const runs = netRuns(garter, rings.garter!, firstCourse ? [1, 2, n-1, n] : [n-3, n-2, n-1, n]);
   const rawTab = runs[firstCourse ? 2 : 0]!;
   const tab = { ...rawTab, segments: [...rawTab.segments] };
   if (firstCourse) {
@@ -118,7 +118,7 @@ export function plusFourBands(legs: SewingPlan, waist: Path, garter: Path, first
     const cut = garter.segments.slice(3, -2);
     const shoulder = garter.segments[2]!.to;
     const h = (cut.at(-1)!.to.y + shoulder.y) / 2;
-    const ratio = 1 - SEAM_ALLOWANCE / (shoulder.y - h);
+    const ratio = 1 - rings.garter!.stretches[0]!.by / (shoulder.y - h);
     const shrink = (p: Point) => ({ x: shoulder.x + (p.x - shoulder.x) * ratio, y: h + (p.y - h) * ratio });
     tab.segments.splice(0, tab.segments.length - 1, { kind: 'line', to: shrink(shoulder) },
       ...cut.map(s => s.kind === 'line' ? s : ({ kind: 'cubic' as const, c1: shrink(s.c1), c2: shrink(s.c2), to: shrink(s.to) })));

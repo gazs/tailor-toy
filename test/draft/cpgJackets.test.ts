@@ -162,7 +162,7 @@ it.each([30, 38, 50])('sets the Diagram 25 neck, stand and patch at chest %i', (
 it.each([2, 3])('sets the Diagram 18 back and both cuts with 12–13 at %i inches', (scyeExtension) => {
   const mod = draft(18);
   expect(mod.exampleMeasures.scyeExtension).toBe(3);
-  const { table, darts, gorgeDart, weltPockets, waistY, chestY } =
+  const { table, darts, gorgeDart, optionalDart, weltPockets, waistY, chestY } =
     construct(18, { ...mod.exampleMeasures, scyeExtension });
   const p = (id: string | number) => table.find(t => t.id === String(id))!.at;
   expect(dist(p('A'), p(21))).toBeCloseTo(5.25 + scyeExtension);
@@ -172,8 +172,8 @@ it.each([2, 3])('sets the Diagram 18 back and both cuts with 12–13 at %i inche
   expect(p(39).x).toBeCloseTo(p(13).x + 2.625);
   expect(darts.find(d => !d.underarm)).toMatchObject({ belly: p(39), width: 0.25 });
   expect(dist(p(41), p(47))).toBeCloseTo(1, 2);
-  expect(dist(gorgeDart!.mouthA, gorgeDart!.mouthB)).toBeCloseTo(0.25);
-  expect(gorgeDart!.tip.y).toBeLessThan(p(47).y - 2.5);
+  expect(gorgeDart).toBeUndefined();
+  expect(optionalDart!.tip.y).toBeLessThan(p(47).y - 2.5);
   const [back, fore] = weltPockets!.breast;
   expect(back!.y).toBe(chestY);
   expect(fore!.x - back!.x).toBeCloseTo(4);
@@ -181,7 +181,7 @@ it.each([2, 3])('sets the Diagram 18 back and both cuts with 12–13 at %i inche
 });
 
 it('walks Diagram 19 from 41 to the gorge cut and turns the quarter inside 18', () => {
-  const { table, paths, gorgeDart, weltPockets } = construct(19, draft(19).exampleMeasures);
+  const { table, paths, gorgeDart, optionalDart, weltPockets } = construct(19, draft(19).exampleMeasures);
   const p = (id: number) => table.find(t => t.id === String(id))!.at;
   expect(p(34).x - p(32).x).toBeCloseTo(2 * (p(15).x - p(31).x) / 3, 8);
   expect(p(43).x - p(15).x).toBeCloseTo(0.5);
@@ -193,8 +193,8 @@ it('walks Diagram 19 from 41 to the gorge cut and turns the quarter inside 18', 
   expect(quarter.to).toEqual(p(43));
   expect(quarter.c2.x).toBe(p(43).x);
   expect(runPointAtLength(p(41), [front.at(-1)!], 2)).toEqual(p(45));
-  expect(dist(gorgeDart!.mouthA, gorgeDart!.mouthB)).toBeCloseTo(0.25);
-  expect(gorgeDart!.tip.y).toBeLessThan(p(45).y - 2);
+  expect(gorgeDart).toBeUndefined();
+  expect(optionalDart!.tip.y).toBeLessThan(p(45).y - 2);
   const [back, fore] = weltPockets!.breast;
   expect(fore!.x - back!.x).toBeCloseTo(4);
   expect(fore!.y).toBeLessThan(back!.y);
@@ -207,7 +207,7 @@ it.each([30, 36, 50])('shapes the Diagram 20 gorge, jets and hem at chest %i', (
   const p = (id: number) => table.find(t => t.id === String(id))!.at;
   const front = paths.forepart!.segments;
   expect(runPointAtLength(p(43), [front.at(-1)!], 1.5)).toEqual(p(47));
-  expect(dist(gorgeDart!.mouthA, gorgeDart!.mouthB)).toBeCloseTo(0.25);
+  expect(gorgeDart).toBeUndefined();
   const peak = front.at(-3)!;
   expect(peak.kind).toBe('cubic');
   expect(dist(front.at(-4)!.to, peak.to)).toBeLessThan(0.25);
@@ -224,7 +224,7 @@ it.each([30, 36, 50])('shapes the Diagram 20 gorge, jets and hem at chest %i', (
 });
 
 it('walks Diagram 21 back to the gorge cut and carries the roll to the fastening', () => {
-  const { table, paths, gorgeDart, darts, buttons, weltPockets } = construct(21, draft(21).exampleMeasures);
+  const { table, paths, gorgeDart, optionalDart, darts, buttons, weltPockets } = construct(21, draft(21).exampleMeasures);
   const p = (id: number) => table.find(q => q.id === String(id))!.at;
   const neck = paths.forepart!.segments.at(-1)!;
   expect(dist(runPointAtLength(p(42), [neck], 1.5), p(48))).toBeLessThan(1e-6);
@@ -234,15 +234,15 @@ it('walks Diagram 21 back to the gorge cut and carries the roll to the fastening
   expect(darts[0]!.width).toBeCloseTo(dist(p(32), p(15)) / 3);
   expect(darts[1]!.width).toBeCloseTo(0.25);
   expect(darts[1]!.belly).toEqual(p(40));
-  expect(dist(gorgeDart!.mouthA, gorgeDart!.mouthB)).toBeCloseTo(0.25);
-  const tip = gorgeDart!.tip;
+  expect(gorgeDart).toBeUndefined();
+  const tip = optionalDart!.tip;
   expect(dist(p(48), tip)).toBeCloseTo(1.5);
   expect(buttons.map(q => q.y)).toEqual([p(43).y, p(43).y]);
   expect(dist(...weltPockets!.hip.at(-1)!)).toBeCloseTo(6.5);
 });
 
 it.each([42, 46])('takes the Diagram 17 hem wedge from 31–33 at chest %i', chest => {
-  const { table, paths, hemWedge, gorgeDart, armEnd } = construct(17, {
+  const { table, paths, hemWedge, optionalDart, armEnd } = construct(17, {
     ...draft(17).exampleMeasures, chest, waist: chest + 2, seat: chest + 2,
   });
   const p = (id: number | string) => table.find(t => t.id === String(id))!.at;
@@ -260,7 +260,7 @@ it.each([42, 46])('takes the Diagram 17 hem wedge from 31–33 at chest %i', che
   for (const point of [p(43), hemWedge!.mouthB, { x: p('C').x, y: p('C').y - 10 }])
     expect(dist(point, runPointAtLength(hem.start, hem.segments, lengthTo(hem, point)))).toBeLessThan(1e-5);
   const neck = { start: p(47), segments: [paths.forepart!.segments.at(-1)!] };
-  expect(lengthTo(neck, gorgeDart!.mouthA) - lengthTo(neck, p(45))).toBeCloseTo(1, 5);
+  expect(lengthTo(neck, optionalDart!.mouth) - lengthTo(neck, p(45))).toBeCloseTo(1, 5);
 });
 
 it('keeps the printed instructions separate from the readings on Diagrams 18, 21, 26 and 27', () => {

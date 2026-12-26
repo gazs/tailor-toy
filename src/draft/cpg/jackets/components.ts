@@ -6,11 +6,13 @@ import { reverseRun } from '../../../geom/path';
 import { edgeLength, lengthTo } from '../../../geom/arclen';
 import { at, down, up, left, right, rayMeetsLine } from '../../bookGeometry';
 import { buildAnnotations } from '../../annotations';
-import { sewingStretches } from '../../allowances';
+import { sewingLinesOf, sewingStretches } from '../../allowances';
+import { englishSeams } from '../../englishSeams';
 import { flipOutline, flipRing } from '../../pieces';
 import { frontButtons } from '../../cpg18/sbJacket';
 import { draftSbJacketPieces } from '../../cpg18/sbJacketPieces';
 import type { DraftModule, DraftedPoint } from '../../registry';
+import { sbGorgeMark } from './sbCollar';
 import type { Measures } from './construction';
 
 function diagonal(length: number, span: number) {
@@ -187,19 +189,25 @@ export function sleeveForScye(
       ['5', '7'],
     ],
   });
+  const pieces = [
+    half('topsleeve', four, topHead, thirteen, eleven),
+    half('undersleeve', fourteen, underHead, fifteen, sixteen),
+  ];
   return {
     paths,
-    pieces: [
-      half('topsleeve', four, topHead, thirteen, eleven),
-      half('undersleeve', fourteen, underHead, fifteen, sixteen),
-    ],
+    pieces,
+    // The wrist carries a seam as well.
+    rings: {
+      topsleeve: flipRing(englishSeams(paths.topsleeve!, 'scye:4 hindarm:2 seam forearm:2')),
+      undersleeve: flipRing(englishSeams(paths.undersleeve!, 'step scye:2 step hindarm:2 seam forearm:2')),
+    },
     annotations,
     table,
   };
 }
 
 export function fullChest(m: Measures, base: DraftModule<Measures>) {
-  const { points: p, pieces, edges } = draftSbJacketPieces(m);
+  const { points: p, pieces, edges, rings } = draftSbJacketPieces(m);
   const A = p['20'];
   const B = rayMeetsLine(A, { x: p['39'].x - A.x, y: p['39'].y - A.y }, p['36'], p.FH);
   const rotation = fromRotateAbout(A, 2 * Math.asin(m.wedge! / (2 * dist(A, B))));
@@ -227,6 +235,7 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
   };
   const side = makePiece(flipOutline(paths['side forepart']!), { label: 'side forepart' });
   const main = makePiece(flipOutline(paths['centre forepart']!), { label: 'centre forepart' });
+  const gorgeMark = sbGorgeMark(p);
   const points = { A, B, C, '1': one, '2': two, '3': three, '4': four, '5': five, '6': six };
   const table = Object.entries(points).map(([id, q]) => ({
     id,
@@ -238,8 +247,15 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
     reading:
       'Split from the neck point through the waist dart. Pivot the centre front at A and add a quarter inch each side below the dart.',
   }));
+  const count = (k: string) => edges[k]!.segments.length;
   return {
     paths,
+    // The text adds seams to the cut "up to where the dart commences at 3".
+    rings: {
+      back: rings.back!,
+      'side forepart': flipRing(englishSeams(paths['side forepart']!, `shoulder:${count('forepart shoulder')} scye:${count('front scye')} step side:${count('forepart side seam')} hem seam fold*`)),
+      'centre forepart': flipRing(englishSeams(paths['centre forepart']!, 'fold:3 seam hem front*')),
+    },
     edges,
     basePoints: p,
     rotate,
@@ -258,7 +274,7 @@ export function fullChest(m: Measures, base: DraftModule<Measures>) {
         ['A', 'C'],
         ['B', 'C'],
       ],
-      markings: [[rotate(p['43']), rotate(p['44'])]],
+      markings: [[rotate(p['43']), rotate(p['44'])], [rotate(gorgeMark[0]), rotate(gorgeMark[1])]],
       buttons: frontButtons(p).map(rotate),
     }),
   };
@@ -308,7 +324,10 @@ export function component(base: DraftModule<Measures>, n: 15 | 27): DraftModule<
         errors.push('Use an opening of at least one inch and less than the coat length.');
       return errors;
     },
-    draft: (m) => build(m),
+    draft: (m) => {
+      const cut = build(m);
+      return { ...cut, sewingLines: sewingLinesOf(cut.rings) };
+    },
     points: (m) => build(m).table,
     skeleton: (m) => build(m).annotations,
   };

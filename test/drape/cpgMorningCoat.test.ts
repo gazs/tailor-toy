@@ -38,16 +38,16 @@ it('carries the cutaway from 46 to 50 and shapes through 49', () => {
   expect(lengthTo(waist, mouthB) - lengthTo(waist, mouthA)).toBeCloseTo(0.25, 4);
 });
 
-it('closes the two front darts and sews the collar up the peak', () => {
+it('closes the waist dart, leaves the gorge uncut and sews the collar up the peak', () => {
   const { plan, pockets, buttonMarks } = drapeGarment(key);
   expect(buttonMarks).toHaveLength(1);
   expect(buttonMarks![0]!.x).toBeCloseTo(p[15]!.x);
   expect(pockets!.breast).toHaveLength(4);
   expect(pockets!.hip).toHaveLength(0);
-  expect(plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(2);
+  expect(plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(1);
   expect(plan.panels.find(q => q.label === 'skirt')!.darts).toHaveLength(0);
   const seams = plan.seams.filter(s => s.a === 'collar' && s.b === 'forepart');
-  expect(seams.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge', 'gorge']);
+  expect(seams.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge']);
   for (const seam of seams) expect(seam.lengthA).toBeCloseTo(seam.lengthB, 5);
 });
 

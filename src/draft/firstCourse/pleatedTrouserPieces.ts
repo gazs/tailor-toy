@@ -29,6 +29,7 @@
  * across both pieces so it stays continuous when they are sewn.
  */
 
+import { englishSeams } from '../englishSeams';
 import { bbox, reverseRun } from '../../geom/path';
 import { fitThrough } from '../../geom/fit';
 import { applyToPath, fromTranslate } from '../../geom/mat';
@@ -116,7 +117,11 @@ export function draftFcPleatedPieces(m: Measures = FC_PLEATED_EXAMPLE_MEASURES):
       makePiece(flipOutline(cutLine(undersideRing)), { label: 'underside' }),
       makePiece(waistband, { label: 'waistband' }),
     ],
-    rings: { topside: flipRing(topsideRing), underside: flipRing(undersideRing) },
+    rings: {
+      topside: flipRing(topsideRing), underside: flipRing(undersideRing),
+      // The band's depth and length both include two seams.
+      waistband: englishSeams(waistband, 'seam*'),
+    },
     annotations: draftFcPleatedAnnotations(p),
     points: p,
     seams,

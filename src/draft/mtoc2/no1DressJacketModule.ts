@@ -2,6 +2,7 @@
  * The No. 1 Dress Jacket, behind the `DraftModule` interface. Pure composition.
  */
 
+import { englishSeams } from '../englishSeams';
 import type { DraftModule } from '../registry';
 import { describePoints } from '../engine';
 import { sewingLinesOf } from '../allowances';
@@ -89,7 +90,8 @@ export const MTOC2_NO1_DRESS_JACKET_MODULE: DraftModule<UniformJacketMeasures> =
     return {
       pieces: [...pieces, collar.piece],
       annotations: [...annotations, ...collar.annotations],
-      sewingLines: sewingLinesOf(rings),
+      // Section A drafts the stand net.
+      sewingLines: sewingLinesOf({ ...rings, collar: englishSeams(collar.piece.path, 'finished*') }),
     };
   },
   skeleton: (m) => [...draftNo1DressPieces(m).annotations, ...standCollarPaper(m.neck, m.standHeight).annotations],

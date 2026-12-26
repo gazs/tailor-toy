@@ -124,15 +124,19 @@ slightly below the engraved hem on the example.
 The model uses an estimated 1″ stand and a peak collar sewn up the
 rising lapel edge, leaving the last ⅛″ of the collar free.
 
-The integral lapel extends past 40. Centre the ½″ gorge cut at 42.
-Its break runs from 43 to 44, about 1½″ above the waist and ½″ beyond centre
+The integral lapel extends past 40. Centre the ½″ gorge cut at 42. Diagram 48 draws both
+legs and prints the ½″, but the cut is marked as optional and not taken at this chest.
+Diagrams 46 and 50 draw theirs as one stroke, optional and not taken either.
+The lapel break runs from 43 to 44, about 1½″ above the waist and ½″ beyond centre
 front. End the front ¾″ inside 13 at 45. The lapel peak, the short flats at
 26 and the slant of the three show buttons are estimated from p. 107.
 
 Keep the printed distances for 34 and 35 even where the engraving exaggerates
 the lean. Shape the seam into 35, then turn it back to 37. Transfer the
 remaining C–12 intake at waist level at 38. The dart tapers towards the hem.
-In the simulation the show buttons are independent of the concealed closure.
+The front edge crosses centre front 11–13 near the waist, so the fronts only meet.
+The simulation links them once on that line, ¾″ above the waist. The page gives no closure, so
+the link is a guess. The show buttons do not fasten.
 
 ### Diagram 56, RAF greatcoat
 
@@ -168,7 +172,7 @@ third of 31–15 at the waist crossing 37. The 6¼″ welt drops an estimated
 Keep 40–43 at 3″ and bow the lapel out to the break at 44. Estimate
 the break 3¼″ below the breast line, with four rows 2¾″ apart and
 6″ across. Work the inside button with the third row. Use a 1″ stand,
-walk the fall over the closed gorge dart and sew to Marsh’s mark 1.526″ back from the peak,
+walk the fall along the uncut gorge and sew to Marsh’s mark 1.526″ back from the peak,
 leaving ⅛″ of collar free. The peak angle and collar are fitting estimates.
 
 ### Diagram 51, Naval greatcoat

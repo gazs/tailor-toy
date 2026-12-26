@@ -277,9 +277,9 @@ export function provisionalEntries(
             const frontWaist = tail(waist, lengthTo(waist, cutR));
             const skirt = flipRing(rings.skirt!);
             rings.skirt = flipRing({ ...skirt, stretches: [
-              { by: JACKET_SEAM_ALLOWANCE, segments: rear.segments },
+              { by: skirt.stretches[0]!.by, segments: rear.segments },
               { by: 0, dart: 'wedge', segments: lineRun([rear.segments.at(-1)!.to, tip, frontWaist.start]) },
-              { by: JACKET_SEAM_ALLOWANCE, segments: frontWaist.segments },
+              { by: skirt.stretches[0]!.by, segments: frontWaist.segments },
               ...skirt.stretches.slice(1),
             ] });
             pair('sidebody', 'sidebody bottom', 'skirt', rear, 'waistSeam');
@@ -366,7 +366,7 @@ export function provisionalEntries(
           rings.forepart = flipRing({ ...paper, stretches: [
             ...paper.stretches.slice(0, -3),
             { by: 0, segments: lineRun([p.LP, p.D]) },
-            { by: JACKET_SEAM_ALLOWANCE, segments: lineRun([p.D, p.LC]) },
+            { by: paper.stretches.at(-1)!.by, segments: lineRun([p.D, p.LC]) },
             { by: 0, dart: 'wedge', segments: e['chest dart']!.segments },
             paper.stretches.at(-1)!,
           ] });
@@ -527,7 +527,7 @@ export function provisionalEntries(
             ...flipRing({ ...fore, stretches: [
               ...fore.stretches.slice(0, -1),
               { by: 0, segments: rev(tail(gorge, notch)).segments },
-              { by: JACKET_SEAM_ALLOWANCE, segments: rev(head(gorge, notch)).segments },
+              { by: fore.stretches.at(-1)!.by, segments: rev(head(gorge, notch)).segments },
             ] }),
             // Vincent's scye and side seam meet without a step at SS.
             ...(key === 'vincent-lounge-jacket' && { trueCorners: [2] }),

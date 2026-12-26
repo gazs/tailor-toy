@@ -1,6 +1,7 @@
 import { defaultStandHeight } from '../../mtoc2/standCollar';
 import { positiveMeasureProblems } from '../../measures';
 import type { DraftModule, DraftField } from '../../registry';
+import { sewingLinesOf } from '../../allowances';
 import { uniform, type Measures } from './uniform';
 
 type Specification = readonly [number, string, string, number, number, number, number, number, number, string];
@@ -220,7 +221,10 @@ function moduleFor([
       if (upright && m.collar! <= 0.75) issues.push('Half the linen collar must exceed the ⅜ inch setback.');
       return issues;
     },
-    draft: (m) => uniform(n, m),
+    draft(m) {
+      const cut = uniform(n, m);
+      return { ...cut, sewingLines: sewingLinesOf(cut.rings) };
+    },
     skeleton: (m) => uniform(n, m).annotations,
     points: (m) => uniform(n, m).table,
   };

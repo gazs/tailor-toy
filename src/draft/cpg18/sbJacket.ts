@@ -45,6 +45,7 @@
  * chest").
  */
 
+import { OPTIONAL_DART } from '../cpg/jackets/sbCollar';
 import { BREAST_WELT_HEIGHT } from '../pockets';
 import { frontScye, hemDir, jacketPitch } from './sbJacketSeams';
 export { hemDir } from './sbJacketSeams';
@@ -657,7 +658,7 @@ export const SB_JACKET_POINTS: readonly PointDef[] = [
     id: '45',
     part: 'forepart',
     book: '45 is ¾in. back for the gorge cut, shape gorge and complete shape of lapel.',
-    reading: '¾in back from 41 along the gorge line toward 42: where the collar ends and the gorge is cut in.',
+    reading: '¾in back from 41 along the gorge line toward 42: where the collar ends. ' + OPTIONAL_DART,
     resolve: (c) => along(c.p('41'), c.p('42'), 0.75),
   },
   {

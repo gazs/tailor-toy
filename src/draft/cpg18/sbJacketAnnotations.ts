@@ -7,6 +7,7 @@ import { buildAnnotations, type FoldSpec } from '../annotations';
 import type { Annotation } from '../../model/types';
 import type { Path, Point } from '../../geom/types';
 import { at } from '../bookGeometry';
+import { sbGorgeMark } from '../cpg/jackets/sbCollar';
 import {
   BUTTON_DIAMETER,
   FRONT_CUT_WIDTH,
@@ -72,7 +73,7 @@ function folds(p: SbJacketPoints): FoldSpec<SbJacketPointId>[] {
 function markings(p: SbJacketPoints): readonly (readonly [Point, Point])[] {
   const mouth = pocketMouth(p);
   const welt = breastWelt(p);
-  const out: (readonly [Point, Point])[] = [[mouth.back, mouth.front]];
+  const out: (readonly [Point, Point])[] = [[mouth.back, mouth.front], sbGorgeMark(p)];
   for (let i = 1; i < welt.length; i++) out.push([welt[i - 1]!, welt[i]!]);
   return out;
 }
@@ -84,9 +85,6 @@ export function draftSbJacketAnnotations(points: SbJacketPoints, _edges?: Readon
     sweeps: SWEEPS,
     folds: folds(points),
     markings: markings(points),
-    // "45 is ¾in. back for the gorge cut": ticked into the gorge line.
-    notches: [['45', '42']],
-    notchLength: 0.25,
     buttons: frontButtons(points),
     buttonDiameter: BUTTON_DIAMETER,
   });

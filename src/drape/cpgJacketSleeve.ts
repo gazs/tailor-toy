@@ -1,6 +1,5 @@
 import { panelOf } from '../draft/sewingPlan';
 import { sleeveForScye } from '../draft/cpg/jackets/components';
-import { JACKET_SEAM_ALLOWANCE as allowance } from '../draft/jacketMeasures';
 import { sewingStretches, type AllowedRing } from '../draft/allowances';
 import { flipPoint, flipRing } from '../draft/pieces';
 import type { GarmentJoins, PieceRun } from '../draft/sewingPlan';
@@ -18,12 +17,9 @@ export function closeBackStep(ring: AllowedRing, step: number): AllowedRing {
   return { ...ring, stretches: ring.stretches.map((s, i) => i === step ? { ...s, foldStep: true } : s) };
 }
 
-// Take the seam off the armhole and walk it between its true corners,
-// where the stitching lines meet those of the neighbouring seams.
+// Walk the armhole's stitching line between its true corners, where it
+// meets the stitching lines of the neighbouring seams.
 export function sewnScye(rings: Record<string, AllowedRing>, piece: string, first: number, end: number, reverse = false) {
-  const ring = rings[piece]!;
-  rings[piece] = { ...ring, stretches: ring.stretches.map((s, i) =>
-    i >= first && i < end ? { ...s, by: allowance } : s) };
   const { points, drafted } = panelOf(piece, rings[piece]!);
   const last = drafted![end]!.index;
   let i = drafted![first]!.index;
@@ -50,30 +46,29 @@ interface Armhole {
   backTo22: number;
 }
 
-export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: Record<string, Path>) {
+export function fitCpgSleeve(h: Helpers, arm: Armhole, pivot?: { paths: Record<string, Path>; rings: Record<string, AllowedRing> }) {
   const { front, back, side, pitch, rear, depth, rise, frontTo29, backTo22 } = arm;
   const total = edgeLength(front.run) + edgeLength(back.run) + (side ? edgeLength(side.run) : 0);
   const toPitch = lengthTo(front.run, pitch);
   const toRear = side ? edgeLength(back.run) : lengthTo(back.run, rear);
   const under = total - toPitch - toRear;
-  const paths = pivot ?? sleeveForScye({ forearm: 18, cuff: 12, elbow: 16 },
-    total, depth, rise, frontTo29, backTo22, under).paths;
+  const { paths, rings: drafted }: NonNullable<typeof pivot> = pivot ?? sleeveForScye({ forearm: 18, cuff: 12, elbow: 16 },
+    total, depth, rise, frontTo29, backTo22, under);
   const rings: Record<string, AllowedRing> = {};
   const seams: GarmentJoins['seams'][number][] = [];
   function half(piece: string) {
     const path = h.mapPath(paths[piece]!, q => ({ x: 35 - q.y, y: q.x }));
     const end = path.segments.length - 5;
-    // The little diagonals at 14 and 21 are turnings, not extra sleeve head.
-    // Diagram 26 instead has a continuous pivot underarm and a gathered wrist.
-    const clips = piece === 'undersleeve' && !pivot;
-    const by = (i: number) => clips && (i === 0 || i === end - 1) ? 0 : allowance;
-    const ring = { start: path.start, stretches: path.segments.map((seg, i) => ({ segments: [seg], by: by(i) })) };
+    const edges = drafted[piece]!.stretches;
+    const ring = { start: path.start, stretches: path.segments.map((seg, i) => ({ segments: [seg], by: edges[i]!.by })) };
     rings[piece] = flipRing(ring);
     const runs = sewingStretches(ring);
     const span = (from: number, to: number): Path => ({
       start: path.segments[from - 1]!.to, segments: path.segments.slice(from, to),
     });
-    const head = runs.slice(clips ? 1 : 0, clips ? end - 1 : end);
+    // The little diagonals at 14 and 21 cross the ends of the long seams.
+    // They are net, and not sleeve head.
+    const head = runs.slice(0, end).filter((_, i) => edges[i]!.by);
     const cap: Path = { start: head[0]!.start, segments: head.flatMap(r => r.segments) };
     return {
       cap,

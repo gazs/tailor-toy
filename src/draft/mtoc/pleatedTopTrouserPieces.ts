@@ -23,6 +23,7 @@
  * across both pieces so it stays continuous when they are sewn.
  */
 
+import { englishSeams } from '../englishSeams';
 import { bbox, reverseRun } from '../../geom/path';
 import { BAND_BEND_HANDLES } from '../waistband';
 import { fitThrough } from '../../geom/fit';
@@ -244,7 +245,11 @@ export function draftPleatedTopTrouserPieces(m: Measures = PLEATED_TOP_EXAMPLE_M
       makePiece(flipOutline(cutLine(undersideRing)), { label: 'underside' }),
       makePiece(waistband, { label: 'waistband' }),
     ],
-    rings: { topside: flipRing(topsideRing), underside: flipRing(undersideRing) },
+    rings: {
+      topside: flipRing(topsideRing), underside: flipRing(undersideRing),
+      // The band's depth and length both include two seams.
+      waistband: englishSeams(waistband, 'seam*'),
+    },
     annotations: draftPleatedTopTrouserAnnotations(p, [...turnUps.topside.creases, ...turnUps.underside.creases]),
     points: p,
     seams,

@@ -12,6 +12,8 @@ import type { DraftedPoint } from '../../registry';
 import type { JacketMeasures } from '../../jacketMeasures';
 import { buildAnnotations } from '../../annotations';
 import { flipOutline } from '../../pieces';
+import { OPTIONAL_DART } from './sbCollar';
+import { jacketRings } from '../bodySeams';
 import { spline } from '../../plateTrace';
 
 export interface Measures extends JacketMeasures {
@@ -57,6 +59,8 @@ export function construct(n: number, m: Measures) {
   type EdgeDart = { mouthA: Point; mouthB: Point; tip: Point };
   let hemWedge: EdgeDart | undefined;
   let gorgeDart: EdgeDart | undefined;
+  // A gorge dart the plate draws as one stroke. Marked, not cut.
+  let optionalDart: { mouth: Point; tip: Point } | undefined;
   let waistCuts: { forepart: EdgeDart; skirt?: EdgeDart; second?: EdgeDart } | undefined;
   let showButton: Point | undefined;
   const buttons: Point[] = [];
@@ -72,6 +76,10 @@ export function construct(n: number, m: Measures) {
   function piece(label: string, start: Point, ...segments: Segment[]) {
     paths[label] = { start, segments };
     pieces.push(makePiece(flipOutline({ start, segments }), { label }));
+  }
+  function markOptional(mouth: Point, tip: Point) {
+    mark(mouth, tip);
+    optionalDart = { mouth, tip };
   }
   function mark(...ps: Point[]) {
     for (let i = 1; i < ps.length; i++) marks.push([ps[i - 1]!, ps[i]!]);
@@ -724,33 +732,24 @@ export function construct(n: number, m: Measures) {
     const roll = front(dress ? 59 : 56, right(high, 1), (dress ? 59 : 56) + ' from 18 equals 1in.', 'Top of the roll guide.');
     if (dress) front(58, fullBreak, 'Add ½in. for front edge at 58.', 'Estimate the break 1¾″ above 33.');
     const cut = lengthTo({ start: notch, segments: [neckReturn] }, frontNeck) + 1.5;
-    const mouthA = front(dress ? 61 : 58, runPointAtLength(notch, [neckReturn], cut),
-      dress ? '61 from 56 equals 1½ins.' : '58 from 54 equals 1½ins.', 'Walk back along the gorge. Estimate a ¼″ mouth.');
-    const mouthB = runPointAtLength(notch, [neckReturn], cut - STEP);
-    const tip = down(left(mouthA, dress ? 0.75 : 1), dress ? 2.5 : 3);
-    gorgeDart = { mouthA, mouthB, tip };
-    mark(mouthA, tip, mouthB);
+    const mouth = front(dress ? 61 : 58, runPointAtLength(notch, [neckReturn], cut),
+      dress ? '61 from 56 equals 1½ins.' : '58 from 54 equals 1½ins.', 'Walk back along the gorge. ' + OPTIONAL_DART);
+    markOptional(mouth, down(left(mouth, dress ? 0.75 : 1), dress ? 2.5 : 3));
     mark(roll, fullBreak);
   } else if (morning) {
     const roll = front(56, right(high, 1), '56 from 18 equals 1in.', 'Draw the roll from 56 to the break at 44.');
     front(44, morningBreak, 'Add 1¼ins. for the front edge at 44.', 'Estimate the break 2″ above 15 from p. 71.');
     const cut = lengthTo({ start: notch, segments: [neckReturn] }, frontNeck) + 1;
-    const mouthA = front(57, runPointAtLength(notch, [neckReturn], cut),
-      '57 from 53 equals 1in. for position of gorge dart.', 'Walk back on the gorge. Estimate a ¼″ mouth and 2¾″ depth.');
-    const mouthB = runPointAtLength(notch, [neckReturn], cut - STEP);
-    const tip = lerp(roll, morningBreak, (roll.y - mouthA.y + 2.75) / (roll.y - morningBreak.y));
-    gorgeDart = { mouthA, mouthB, tip };
-    mark(mouthA, tip, mouthB);
+    const mouth = front(57, runPointAtLength(notch, [neckReturn], cut),
+      '57 from 53 equals 1in. for position of gorge dart.', 'Walk back on the gorge. Estimate a 2¾″ depth. ' + OPTIONAL_DART);
+    markOptional(mouth, lerp(roll, morningBreak, (roll.y - mouth.y + 2.75) / (roll.y - morningBreak.y)));
     mark(roll, morningBreak);
   } else if (n === 17) {
     front(49, right(high, 1), '49 from 17 equals 1in.', 'Upper roll guide to 48.');
     const cut = lengthTo({ start: notch, segments: [neckReturn] }, frontNeck) + 1;
-    const mouthA = front(50, runPointAtLength(notch, [neckReturn], cut),
-      'Mark the gorge cut at 50, 1in. from 45.', 'Walk back on the neckline. Estimate a ¼″ mouth and 3″ depth.');
-    const mouthB = runPointAtLength(notch, [neckReturn], cut - STEP);
-    const tip = left(down(mouthA, 2.875), 0.75);
-    gorgeDart = { mouthA, mouthB, tip };
-    mark(mouthA, tip, mouthB);
+    const mouth = front(50, runPointAtLength(notch, [neckReturn], cut),
+      'Mark the gorge cut at 50, 1in. from 45.', 'Walk back on the neckline. Estimate a 3″ depth. ' + OPTIONAL_DART);
+    markOptional(mouth, left(down(mouth, 2.875), 0.75));
   } else if (n === 28) {
     const roll = front(51, right(high, 1), '51 from 19 equals 1in.', 'Upper guide for the roll to 53.');
     const opening = front(53, dressBreak, '53 is 2ins. above 15 and ½in. out.', 'Break at the front edge.');
@@ -765,43 +764,37 @@ export function construct(n: number, m: Measures) {
     front(41, right(high, 1), '41 from 18 equals 1in.', 'Top of the roll line to 44.');
     const onGorge = (d: number) => runPointAtLength(notch, [neckReturn], d);
     const mouth = front(43, onGorge(2), '43 from 40 equals 2ins.',
-      'Walk back along the gorge. Estimate a ¼″ mouth and 2″ depth from p. 131.');
+      'Walk back along the gorge. Estimate a 2″ depth from p. 131. ' + OPTIONAL_DART);
     const mouthA = onGorge(2.125), mouthB = onGorge(1.875);
     const inward = normalTo(mouthA, mouthB, mouth, scye);
-    const tip = at(mouth.x + 2 * inward.x, mouth.y + 2 * inward.y);
-    gorgeDart = { mouthA, mouthB, tip };
-    mark(mouthA, tip, mouthB);
+    markOptional(mouth, at(mouth.x + 2 * inward.x, mouth.y + 2 * inward.y));
   } else if (n === 16) {
     front(41, right(high, 1), '41 from 25 equals 1in.', 'Roll guide above the neckline.');
     const walk = lengthTo({ start: notch, segments: [neckReturn] }, frontNeck) + 1;
-    const mouthA = front(42, runPointAtLength(notch, [neckReturn], walk),
-      '42 from 37 equals 1in., shape the gorge and cut.', 'Walk back on the gorge. Estimate a ¼″ opening towards 37.');
-    const mouthB = runPointAtLength(notch, [neckReturn], walk - 0.25);
-    const inward = normalTo(mouthA, mouthB, mouthA, scye);
-    const tip = at(mouthA.x + 2.75 * inward.x, mouthA.y + 2.75 * inward.y);
-    gorgeDart = { mouthA, mouthB, tip };
-    mark(mouthA, tip, mouthB);
+    const mouth = front(42, runPointAtLength(notch, [neckReturn], walk),
+      '42 from 37 equals 1in., shape the gorge and cut.', 'Walk back on the gorge. ' + OPTIONAL_DART);
+    const inward = normalTo(mouth, runPointAtLength(notch, [neckReturn], walk - 0.25), mouth, scye);
+    markOptional(mouth, at(mouth.x + 2.75 * inward.x, mouth.y + 2.75 * inward.y));
   } else if (db || n === 19 || n === 22 || hacking || sideSlits) {
     // Walk back from the notch on the actual neckline.
     const onNeck = (d: number) => runPointAtLength(notch, [neckReturn], d);
     const distance = hacking || sideSlits ? 1 : n === 19 ? 2 : n === 18 ? 1.75 : 1.5;
     const mouth = sideSlits
-      ? front(45, onNeck(distance), '45 from 41 equals 1in.', 'Walk back along the gorge. Estimate a ¼″ mouth and 3″ length from p. 59.')
+      ? front(45, onNeck(distance), '45 from 41 equals 1in.', 'Walk back along the gorge. Estimate a 3″ length from p. 59. ' + OPTIONAL_DART)
       : hacking
-      ? front(44, onNeck(distance), '44 from 40 equals 1in.', 'Walk back along the gorge. Estimate a ¼″ mouth and 3¼″ length.')
+      ? front(44, onNeck(distance), '44 from 40 equals 1in.', 'Walk back along the gorge. Estimate a 3¼″ length. ' + OPTIONAL_DART)
       : n === 22
-      ? front(44, onNeck(distance), '44 from 40 equals 1½ins.', 'Walk back along the gorge. Estimate a ¼″ mouth and 2½″ depth from p. 55.')
+      ? front(44, onNeck(distance), '44 from 40 equals 1½ins.', 'Walk back along the gorge. Estimate a 2½″ depth from p. 55. ' + OPTIONAL_DART)
       : n === 19
-      ? front(45, onNeck(distance), '45 from 41 equals 2ins.', 'Walk back along the gorge. Estimate a ¼″ mouth and 2¾″ depth from p. 49.')
+      ? front(45, onNeck(distance), '45 from 41 equals 2ins.', 'Walk back along the gorge. Estimate a 2¾″ depth from p. 49. ' + OPTIONAL_DART)
       : n === 21
-        ? front(48, onNeck(distance), '48 from 42 equals 1½ins.', 'Walk back along the gorge. Estimate a ¼″ mouth and 1½″ depth on p. 53.')
+        ? front(48, onNeck(distance), '48 from 42 equals 1½ins.', 'Walk back along the gorge. Estimate a 1½″ depth on p. 53. ' + OPTIONAL_DART)
         : front(47, onNeck(distance), n === 20 ? '47 from 41 equals ¾in.' : '47 from 41 equals 1in. for the gorge cut.',
-          'Back along the gorge. Estimate a ¼″ mouth and 3¼″ length from the plate.');
+          'Back along the gorge. Estimate a 3¼″ length from the plate. ' + OPTIONAL_DART);
     const a = onNeck(distance + 0.125), b = onNeck(distance - 0.125);
     const inward = normalTo(a, b, mouth, scye);
     const length = sideSlits ? 3 : n === 22 ? 2.5 : n === 19 ? 2.75 : n === 21 ? 1.5 : 3.25;
-    gorgeDart = { mouthA: a, mouthB: b, tip: at(mouth.x + length * inward.x, mouth.y + length * inward.y) };
-    mark(a, gorgeDart.tip, b);
+    markOptional(mouth, at(mouth.x + length * inward.x, mouth.y + length * inward.y));
   }
   const peaked = (db && n !== 21) || n === 19 || tail || n === 16 || n === 17;
   const lapel = n === 17 ? up(right(notch, 2), 2.125) : tail && corp ? up(right(notch, dress ? 1.625 : 1.5), 2) : morning ? up(right(notch, 2), 1.875) : n === 28 ? up(right(notch, 1.875), 1.625) :
@@ -1999,11 +1992,13 @@ export function construct(n: number, m: Measures) {
     table,
     annotations,
     paths,
+    rings: jacketRings(n, paths, waistCuts?.forepart.mouthA),
     buttons,
     showButton,
     waistCuts,
     hemWedge,
     gorgeDart,
+    optionalDart,
     darts,
     frontX: fromWaist,
     collarRoll,

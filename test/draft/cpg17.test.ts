@@ -28,9 +28,7 @@ it.each(cpg)('$key has closed pieces with finite area at the printed measures', 
   const m = mod.exampleMeasures;
   expect(mod.validate(m)).toEqual([]);
   for (const { path, label } of mod.draft(m).pieces) {
-    // The existing straightBand strip closes implicitly across its 2¼in end.
-    const gap = mod.key === 'cpg-pleated-trousers' && label === 'waistband' ? 2.25 : 0;
-    expect(dist(path.start, path.segments.at(-1)!.to), label).toBeCloseTo(gap, 7);
+    expect(dist(path.start, path.segments.at(-1)!.to), label).toBeCloseTo(0, 7);
     expect(Number.isFinite(signedArea(path)) && signedArea(path) > 0, label).toBe(true);
   }
 });

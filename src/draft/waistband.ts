@@ -97,6 +97,7 @@ export function straightBand(
       { kind: 'line', to: p(end, width - r) },
       { kind: 'cubic', c1: p(end, width - r + k), c2: p(end - r + k, width), to: p(end - r, width) },
       { kind: 'line', to: p(0, width) },
+      { kind: 'line', to: p(0, 0) },
     ],
   };
   const across = (x: number): Annotation => ({ kind: 'guide', a: p(x, 0), b: p(x, width), role: 'marking' });

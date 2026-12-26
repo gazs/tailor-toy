@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { getDraftModule } from '../../src/draft/modules';
-import { coatRings } from '../../src/draft/cpg/bodySeams';
 import { construct } from '../../src/draft/cpg/jackets/construction';
 import { body, example } from '../../src/draft/cpg/overcoats/body';
 import { drapeGarment } from '../../src/drape/garments';
@@ -39,7 +38,7 @@ it.each([
 it.each([17, 29, 31] as const)('keeps the neck and free edges net on Diagram %i', n => {
   const slug = n === 17 ? 'sb-jacket' : n === 29 ? 'dress-coat' : 'morning-coat';
   const cut = construct(n, getDraftModule('cpg-corpulent-' + slug).exampleMeasures);
-  const rings = coatRings(n, cut.paths, cut.armEnd);
+  const { rings } = cut;
   const back = rings.back!.stretches, front = rings.forepart!.stretches;
   expect(back[0]!.by).toBe(0);
   expect(back[1]!.by).toBe(0.25);

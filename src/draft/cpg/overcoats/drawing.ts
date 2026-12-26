@@ -3,7 +3,9 @@ import { lerp } from '../../../geom/vec';
 import type { Piece } from '../../../model/types';
 import { makePiece } from '../../../model/scene';
 import { buildAnnotations } from '../../annotations';
-import { flipOutline } from '../../pieces';
+import type { AllowedRing } from '../../allowances';
+import { englishSeams } from '../../englishSeams';
+import { flipOutline, flipRing } from '../../pieces';
 import type { DraftedPoint } from '../../registry';
 
 // Front buttons in inches, 40 ligne. Cuff buttons are sized separately.
@@ -30,6 +32,11 @@ export class Drawing {
   }
   get pieces(): Piece[] {
     return this.outlines.map(({ path, label }) => makePiece(flipOutline(path), { label }));
+  }
+  /** Each piece with the seams its named edges carry (`englishSeams.ts`). */
+  readonly rings: Record<string, AllowedRing> = {};
+  edges(label: string, names: string) {
+    this.rings[label] = flipRing(englishSeams(this.outline(label), names));
   }
   readonly guides: [string, string][] = [];
   readonly markings: [Point, Point][] = [];

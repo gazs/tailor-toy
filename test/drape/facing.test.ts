@@ -153,7 +153,7 @@ it.each([
   ['mtoc-shawl-dinner-jacket', 'comparison'],
   ['cpg-db-roll-collar-tuxedo', 0.5],
   ['cpg-db-roll-collar-tuxedo', 0.75],
-] as const)('cuts an uninterrupted %s shawl facing over the closed dart at %s spacing', (key, spacing) => {
+] as const)('cuts an uninterrupted %s shawl facing over any closed dart at %s spacing', (key, spacing) => {
   const g = drapeGarment(key);
   expect(g.plan.shawlFacing).toBe(true);
   const m = buildMesh(g.plan, g.creases, spacing, g.folds, g.pleatFolds, g.fine);
@@ -177,8 +177,12 @@ it.each([
   expect(cloth.flat.every(Number.isFinite)).toBe(true);
   for (const label of ['forepart', 'forepart mirrored']) {
     const seams = m.seams.filter(s => s.join === 'collar' && s.b === label);
-    expect(seams).toHaveLength(2);
-    const gorge = seams[1]!.pairs;
+    // Diagram 21 leaves its gorge dart untaken, so one seam runs to the rim.
+    const darted = key === 'mtoc-shawl-dinner-jacket';
+    expect(seams).toHaveLength(darted ? 2 : 1);
+    // Its first stitches lie on the stand, behind the roll and clear of the facing.
+    const gorge = seams.at(-1)!.pairs.filter(([, b]) => darted || lapel.source.includes(b));
+    expect(gorge.length).toBeGreaterThan(3);
     // The shared check stays within one stitch of the facing even
     // where the dart or ease maps two samples onto one.
     for (const [a,b] of gorge) {
@@ -186,11 +190,13 @@ it.each([
       expect(Math.hypot(cloth.flat[2*i]! - lapel.flat[2*j]!,
         cloth.flat[2*i+1]! - lapel.flat[2*j+1]!)).toBeLessThan(0.25);
     }
-    for (const [a,b] of gorge.slice(0,-1)) {
+    // The roll stitch ends the facing's own edge.
+    for (const [a,b] of gorge.slice(darted ? 0 : 1,-1)) {
       expect(rim.has(a) || rim.has(b)).toBe(false);
     }
     expect(rim.has(gorge.at(-1)![0])).toBe(true);
-    const dart = gorgeDarts(m).find(s => s.a === label)!;
-    expect(dart.pairs.some(([a,b]) => cloth.source.includes(a) && cloth.source.includes(b))).toBe(false);
+    const dart = gorgeDarts(m).find(s => s.a === label);
+    expect(!!dart).toBe(darted);
+    if (dart) expect(dart.pairs.some(([a,b]) => cloth.source.includes(a) && cloth.source.includes(b))).toBe(false);
   }
 });

@@ -1,5 +1,4 @@
-import { coatLines } from '../bodySeams';
-import { setInLines } from './setIn';
+import { sewingLinesOf } from '../../allowances';
 import type { DraftField, DraftModule } from '../../registry';
 import { positiveMeasureProblems } from '../../measures';
 import type { Drawing } from './drawing';
@@ -58,8 +57,7 @@ function pattern<M extends object>(
     },
     draft(m) {
       const d = draw(m);
-      return { pieces: d.pieces, annotations: d.annotations(), ...(id === 34 && { sewingLines: setInLines(d) }),
-        ...(id === 44 && { sewingLines: coatLines(44, { back: d.outline('back'), forepart: d.outline('forepart') }) }) };
+      return { pieces: d.pieces, annotations: d.annotations(), sewingLines: sewingLinesOf(d.rings) };
     },
     points: (m) => draw(m).points,
     skeleton: (m) => draw(m).annotations(),

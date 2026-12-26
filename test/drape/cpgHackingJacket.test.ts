@@ -49,7 +49,7 @@ it('continues both seat tangents into the skirt and slopes the vent head', () =>
 it('sews the notched collar around 44 and closes the upper of two buttons', () => {
   const { plan, buttonMarks, pockets } = drapeGarment(key);
   const seams = plan.seams.filter(s => s.a === 'collar' && s.b === 'forepart');
-  expect(seams.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge']);
+  expect(seams.map(s => s.join)).toEqual(['collar', 'gorge']);
   for (const seam of seams) expect(seam.lengthA).toBeCloseTo(seam.lengthB, 6);
   const collar = plan.panels.find(q => q.label === 'collar')!;
   const corners = collar.drafted!;
@@ -58,8 +58,8 @@ it('sews the notched collar around 44 and closes the upper of two buttons', () =
   expect(tip.cut.x - notch.cut.x).toBeCloseTo(0.25);
   const edge = collar.points.slice(tip.index, corners.at(-2)!.index + 1);
   const fall = edge.slice(1).reduce((length, q, i) => length + dist(edge[i]!, q), 0);
-  expect(fall).toBeCloseTo(9.47, 1);
-  expect(plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(3);
+  expect(fall).toBeCloseTo(9.29, 1);
+  expect(plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(2);
   expect(buttonMarks!.map(q => q.mirrored)).toEqual([false, true]);
   expect(pockets?.style).toBe('flap');
   expect(pockets?.breast).toHaveLength(4);

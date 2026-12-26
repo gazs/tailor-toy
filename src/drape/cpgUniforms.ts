@@ -1,5 +1,6 @@
-import { takeBodySeams } from '../draft/cpg/bodySeams';
-import { JACKET_SEAM_ALLOWANCE } from '../draft/jacketMeasures';
+import { uniformRings } from '../draft/cpg/bodySeams';
+import type { AllowedRing } from '../draft/allowances';
+import { readSeams } from './cpgJackets';
 import { peakReach, FREE_TIP } from '../draft/peakMouth';
 import { wholeBack } from './wholeBack';
 import { tuned, type SeamFigure } from '../draft/figures';
@@ -40,8 +41,8 @@ const on = (piece: string, run: Path): PieceRun => ({ piece, run, within: 0.35 }
 
 // Walk the cut pattern directly for this basting pass. Each original vertex
 // remains a possible balance mark even where neighbouring edges are tangent.
-function ring(path: Path, by = 0) {
-  return flipRing({ start: path.start, stretches: path.segments.map((seg) => ({ by, segments: [seg] })) });
+function ring(path: Path): AllowedRing {
+  return flipRing({ start: path.start, stretches: path.segments.map((seg) => ({ by: 0, segments: [seg] })) });
 }
 
 // Fig. 7.18, turned through 90 degrees into the coat's drafting axes.
@@ -97,7 +98,7 @@ export function turnedCoatCollar(
   });
   if (gorgeLength) roll[18] = end;
   // Estimate the angle for each style. Walk the seam from the turned
-  // front, excluding the dart mouth on the mess jacket.
+  // front, excluding any dart mouth.
   const raf = style === 'raf';
   const shortPoint = style === 'hacking' || style === 'semiHacking' || style === 'lounge';
   const gorgeAngle = typeof style === 'object' ? 47 : raf ? 40 : style === 'morning' ? 28 : style === 'dinner' || shortPoint ? 20 : 35;
@@ -216,6 +217,8 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   // absolute x to lay the two halves, then rotates about the skirt seam.
   const rawSkirt = paths.get(K);
   let skirt = rawSkirt && h.mapPath(rawSkirt, (q) => ({ x: q.x + 8, y: q.y }));
+  const drafted = uniformRings(number, pieces.map(q => q.label === K ? { ...q, path: h.mapPath(q.path, p => ({ x: p.x + 8, y: p.y })) } : q));
+  const skirtSeam = drafted.skirt?.stretches[6]?.by ?? 0;
   // Diagram 46 shows a second, rounded hem in broken line below 50.
   // Use that option here so the squared corners do not interpenetrate
   // when the two fronts swing in. The freehand rounding is estimated.
@@ -243,7 +246,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   }
   if (skirt && clerical) {
     // One seam in: the pleat's head, catch and fold move together, so it keeps its width.
-    const inward = (i: number) => ({ x: point(skirt!, i).x + JACKET_SEAM_ALLOWANCE, y: point(skirt!, i).y });
+    const inward = (i: number) => ({ x: point(skirt!, i).x + skirtSeam, y: point(skirt!, i).y });
     skirt = { start: inward(0), segments: [...skirt.segments.slice(0, 7), line(inward(8)), line(inward(9)), line(inward(0))] };
   }
   let back = paths.get(B)!,
@@ -453,7 +456,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
   const backScye = slice(back, 2, backEndIndex);
 
   const frontScye = slice(front, armEnd, 0);
-  takeBodySeams(rings, seams);
+  readSeams(rings, drafted);
   const sewnFront = sewnScye(rings, F, 0, armEnd, true);
   // A fish dart enters and leaves the hem at the same point. Begin
   // its loop on the side encountered first walking the hem, right to left.
@@ -600,10 +603,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
       return on(label, reverseRun(joined));
     };
     const corner = collar.segments.findIndex(s => s.to === turned.peakEnd!.start) + 1;
-    // Cutting the mess or reefer gorge dart replaces one stretch with two legs
-    // of the gorge and the wedge between them.
-    const peakIndex = peakStart + (mess || reefer ? 2 : 0);
-    pair('gorge', split('collar', corner, turned.peakEnd), split(F, peakIndex, peak));
+    pair('gorge', split('collar', corner, turned.peakEnd), split(F, peakStart, peak));
   }
   if (lapelRuns.length && turned) {
     // Traverse the gorge from notch to roll, in the same order on both pieces.
@@ -637,7 +637,7 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
                 : '14',
   ).x;
   const spacing = 2.5;
-  const buttons = army || service || patrol || clerical || number === 46 ? showButtons : mess ? [{ x: centreX - 0.625, y: waist + 0.75 }, { x: centreX - 0.875, y: waist - 1.5 }] : [
+  const buttons = army || service || patrol || clerical || number === 46 ? showButtons : mess ? [{ x: centreX, y: waist + 0.75 }] : [
     { x: centreX, y: waist + spacing },
     { x: centreX, y: waist },
   ];
@@ -646,15 +646,15 @@ function build(mod: (typeof CPG_UNIFORMS)[number], h: SewingHelpers, height: num
     seams, mirrors, ties: double ? [] : [{ piece: F, at: buttons }],
     ...(raf && { skipNotchDarts: [B] }),
   });
-  const drafted = underarm ? h.joinDartToScye(sewn, underarm.tipUp) : sewn;
-  const shell = army && side ? openVent(wholeBack(drafted), 'side', 0, 1, {
+  const joined = underarm ? h.joinDartToScye(sewn, underarm.tipUp) : sewn;
+  const shell = army && side ? openVent(wholeBack(joined), 'side', 0, 1, {
     coverPiece: S, back: point(side, sideHead + panelSideCount), front: point(front, frontHead - panelSideCount), rise: 0.25,
-  }) : reefer ? openVent(drafted, 'side', 0, 1.25, { back: at('back hem'), front: at('front hem'), rise: 0.25 })
-    : service ? openVent(drafted, 'centre', 0, 1.5, { back: at('7'), front: at('7'), rise: 0.25 })
-    : skirt ? openVent(drafted, 'centre', m.fullLength! - m.naturalWaist - 1, 1.25, hunt ? { hook: 1 } : undefined) : drafted;
+  }) : reefer ? openVent(joined, 'side', 0, 1.25, { back: at('back hem'), front: at('front hem'), rise: 0.25 })
+    : service ? openVent(joined, 'centre', 0, 1.5, { back: at('7'), front: at('7'), rise: 0.25 })
+    : skirt ? openVent(joined, 'centre', m.fullLength! - m.naturalWaist - 1, 1.25, hunt ? { hook: 1 } : undefined) : joined;
   const creases = clerical && skirt ? {
-    ...h.pressed(B, [at('34'), at('4')].map(q => ({ x: at('34').x - JACKET_SEAM_ALLOWANCE, y: q.y }))),
-    ...h.pressed(K, flatten(slice(skirt, 7, 5), 0.005).map(q => ({ x: q.x + skirtInlay - pleatDepth + JACKET_SEAM_ALLOWANCE, y: q.y }))),
+    ...h.pressed(B, [at('34'), at('4')].map(q => ({ x: at('34').x - skirtSeam, y: q.y }))),
+    ...h.pressed(K, flatten(slice(skirt, 7, 5), 0.005).map(q => ({ x: q.x + skirtInlay - pleatDepth + skirtSeam, y: q.y }))),
   } : {};
   const inner = centreX - 2.5,
     outer = centreX + 2.5;

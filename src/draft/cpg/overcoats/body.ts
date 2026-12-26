@@ -1,3 +1,4 @@
+import { OPTIONAL_DART } from '../jackets/sbCollar';
 import { guardsBelt } from '../uniforms/backPleat';
 import { overcoatFront } from './scye';
 import { jacketBackHead, jacketPitch } from '../../cpg18/sbJacketSeams';
@@ -622,6 +623,7 @@ export function body(id: Body, m: Measures) {
         at(front + 1, waist - 1.25), at(front - 1, waist - 1.25)];
       d.mark(...buckle, buckle[0]!);
       d.piece('belt', at(edgeX + 2, 0), at(edgeX + 4, 0), at(edgeX + 4, -front * 2), at(edgeX + 2, -front * 2));
+      d.edges('belt', 'finished*');
     }
   } else {
     const w = at(centreX, waist);
@@ -764,6 +766,7 @@ export function body(id: Body, m: Measures) {
     ...(coat ? [backWaist] : ulster ? [backWaist] : []),
     bow(coat || ulster ? backWaist : vent, O, -0.15, 0),
   );
+  d.edges('back', `neck ${rag ? '' : 'shoulder '}scye:2 ${step.length ? 'step ' : ''}side:${bs ? 3 : 2} hem vent* back`);
   d.mark(cb, vent);
   const end = at(stout ? frontHem.x + 2.25 : edgeX, drop);
   if (j) {
@@ -860,7 +863,7 @@ export function body(id: Body, m: Measures) {
       );
     }
     const cut = along(throat, dropMark, db ? 1 : 0.5);
-    if (db) gorgeCut = p(51, cut, '51 from 47 equals 1in.', 'Back along the gorge for the cut.');
+    if (db) gorgeCut = p(51, cut, '51 from 47 equals 1in.', 'Back along the gorge. ' + OPTIONAL_DART);
     if (ulster)
       p(40, cut, '40 from 39 equals ½in. from the cut, mark down to 41.', 'Take the half inch back on the gorge.');
     if (db) {
@@ -945,6 +948,7 @@ export function body(id: Body, m: Measures) {
     bow(step[0] ?? actualFront, fw, 0.1, 0),
     ...(fs ? [fs] : []),
   );
+  d.edges('forepart', `hem:2 front* neck ${rag ? '' : 'shoulder '}scye:${1 + arm.length} ${step.length ? 'step ' : ''}side:${fs ? 3 : 2}`);
   if (!rag) {
     d.mark(rollMark, frontBreak);
   }

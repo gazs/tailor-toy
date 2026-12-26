@@ -1,7 +1,8 @@
 import { applyToPath } from '../../../geom/mat';
 import { reverseRun } from '../../../geom/path';
 import { FLIP } from '../../pieces';
-import { measureSetIn, setInLines } from '../overcoats/setIn';
+import { sewingLinesOf } from '../../allowances';
+import { measureSetIn } from '../overcoats/setIn';
 import type { DraftModule } from '../../registry';
 import { sleeve } from '../overcoats/sleeves';
 import { CPG_UNIFORMS } from './index';
@@ -50,7 +51,7 @@ export const RAF_SLEEVE: DraftModule<SleeveMeasures> = {
   },
   draft(m) {
     const d = draw(m);
-    return { pieces: d.pieces, annotations: d.annotations(), sewingLines: setInLines(d) };
+    return { pieces: d.pieces, annotations: d.annotations(), sewingLines: sewingLinesOf(d.rings) };
   },
   points: m => draw(m).points,
   skeleton: m => draw(m).annotations(),

@@ -58,10 +58,7 @@ export interface DraftedPieces<Id extends string> {
    * checked against the book without unpicking it from a finished ring, exactly as
    * `seams` exists for the shaped runs.
    *
-   * A piece may be absent, and that is a different and more honest state than a
-   * ring of zeroes: it means the draft does not know what that piece's edges carry.
-   * Diagram 3's waistband is the case in point — a cut strip rather than a pointwise
-   * draft, with nothing in the book saying what its four edges take.
+   * Every piece is here. A ring of zeroes says the piece is drafted net.
    */
   readonly rings: Readonly<Record<string, AllowedRing>>;
 }

@@ -1,6 +1,6 @@
 import { openPeakTip } from './peakCollar';
 import { peakReach, FREE_TIP } from '../draft/peakMouth';
-import { coatRings, takeBodySeams } from '../draft/cpg/bodySeams';
+import { carrySeams } from '../draft/englishSeams';
 import { turnedCoatCollar } from './cpgUniforms';
 import { wholeBack } from './wholeBack';
 import { openVent } from './vents';
@@ -23,8 +23,8 @@ import { construct, type Measures } from '../draft/cpg/jackets/construction';
 import { fullChest } from '../draft/cpg/jackets/components';
 import { frontButtons } from '../draft/cpg18/sbJacket';
 
-/** Draft space to sewing space, on the drawn outline. `takeBodySeams` takes
- * the seams off. Keep every seam endpoint. */
+/** Draft space to sewing space, on the drawn outline, keeping every seam
+ * endpoint. `readSeams` then gives each edge what the draft says it carries. */
 export function paperRings(paths: Record<string, Path>): Record<string, AllowedRing> {
   return Object.fromEntries(
     Object.entries(paths).map(([piece, path]) => [
@@ -32,6 +32,11 @@ export function paperRings(paths: Record<string, Path>): Record<string, AllowedR
       flipRing({ start: path.start, stretches: path.segments.map((seg) => ({ segments: [seg], by: 0 })) }),
     ]),
   );
+}
+
+export function readSeams(rings: Record<string, AllowedRing>, drafted: Readonly<Record<string, AllowedRing>>, pieces = Object.keys(drafted)) {
+  for (const piece of pieces) if (rings[piece] && drafted[piece]) rings[piece] = carrySeams(rings[piece], drafted[piece]);
+  return rings;
 }
 
 type Seams = GarmentJoins['seams'][number][];
@@ -93,7 +98,7 @@ function blouseBands(h: SewingHelpers, paths: Record<string, Path>, seams: Seams
 // edge and swings the centre portion, including the fastenings, about A.
 function splitFront(h: SewingHelpers, m: Measures) {
   const base = CPG_JACKETS.find((mod) => mod.key === 'cpg-sb-jacket')!;
-  const { paths, edges: e, basePoints: p, rotate } = fullChest(m, base);
+  const { paths, rings: drafted, edges: e, basePoints: p, rotate } = fullChest(m, base);
   const side = 'side forepart',
     centre = 'centre forepart';
   const back = [
@@ -112,9 +117,7 @@ function splitFront(h: SewingHelpers, m: Measures) {
   seam(seams, 'sideSeam', on(side, reverse(span(paths[side]!, -4))), on(centre, span(paths[centre]!, 0, 4)));
   const front = e['front scye']!,
     rear = e['back scye']!;
-  const rings = paperRings(paths);
-  // The cut between the two fronts is part of the alteration and carries no seam.
-  takeBodySeams(rings, seams.slice(0, 2));
+  const rings = readSeams(paperRings(paths), drafted);
   const firstBack = e['back neck']!.segments.length + e['back shoulder']!.segments.length;
   const firstFront = e['forepart shoulder']!.segments.length;
   rings.back = closeBackStep(rings.back!, firstBack + rear.segments.length);
@@ -137,10 +140,10 @@ function splitFront(h: SewingHelpers, m: Measures) {
   const shoulder = len(e['back neck']!);
   const collar = turnedCoatCollar(shoulder, shoulder + len(neck), 2.625, len(fall), 'lounge');
   const main = paths[centre]!;
-  rings[centre] = paperRings({ [centre]: {
+  Object.assign(rings, readSeams(paperRings({ [centre]: {
     start: main.start, segments: [...main.segments.slice(0, -gorge.segments.length),
       ...reverse(fall).segments, ...reverse(neck).segments],
-  } })[centre]!;
+  } }), drafted));
   rings.collar = paperRings({ collar: collar.path }).collar!;
   seam(seams, 'collar', on('collar', collar.back), on('back', e['back neck']!));
   seam(seams, 'collar', on('collar', collar.front), on(centre, neck));
@@ -176,14 +179,13 @@ export function stitchRuns(rings: Record<string, AllowedRing>) {
   return run;
 }
 
-// Keep both neck curves and the hem net. Short armhole steps have no inset.
-// Diagram 60 (p. 130) instead includes ⅜″ seams and has a finished hem.
-function stitchedBody(n: 16 | 17 | 28 | 29 | 30 | 31 | 60, h: SewingHelpers, back: Path, forepart: Path, armEnd: number,
-  dart: NonNullable<ReturnType<typeof construct>['gorgeDart']>) {
+// Walk the body on its stitching lines.
+function stitchedBody(n: number, h: SewingHelpers, back: Path, forepart: Path, armEnd: number,
+  { gorgeDart: dart, rings: drafted }: ReturnType<typeof construct>) {
   const tail = n >= 28 && n <= 31;
-  const rings = coatRings(n, { back, forepart }, armEnd);
+  const rings = readSeams(paperRings({ back, forepart }), drafted);
   if (!tail) rings.back = closeBackStep(rings.back!, 4);
-  rings.forepart = h.cutGorgeDart(rings.forepart!, reverse(span(forepart, -1)), dart);
+  if (dart) rings.forepart = h.cutGorgeDart(rings.forepart!, reverse(span(forepart, -1)), dart);
   const run = stitchRuns(rings);
   return {
     rings,
@@ -192,12 +194,13 @@ function stitchedBody(n: 16 | 17 | 28 | 29 | 30 | 31 | 60, h: SewingHelpers, bac
     frontArm: on('forepart', run('forepart', 1, armEnd)),
     backNeck: run('back', 0, 1),
     neck: reverse(run('forepart', -2, -1)),
-    gorge: run('forepart', -4, -3),
+    gorge: dart && run('forepart', -4, -3),
   };
 }
 
 function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry['build']> {
   if (n === 27) return splitFront(h, m);
+  const draft = construct(n, m);
   const {
     paths,
     buttons,
@@ -217,7 +220,8 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     peaked,
     patch,
     weltPockets,
-  } = construct(n, m);
+    rings: drafted,
+  } = draft;
   const back = paths.back!,
     front = paths.forepart!;
   const tail = !!paths.sidebody,
@@ -239,7 +243,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       ],
     };
   }
-  const stitched = n === 16 || n === 17 || n === 28 || n === 29 || n === 30 || n === 31 || n === 60 ? stitchedBody(n, h, paths.back!, front, armEnd, gorgeDart!) : undefined;
+  const stitched = blouse ? undefined : stitchedBody(n, h, paths.back!, front, armEnd, draft);
   const wholesale = n === 60 ? stitched : undefined;
   const hacking = n === 23 || n === 24;
   const notched = n === 22 || hacking || n === 60;
@@ -247,7 +251,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   const mirrors: GarmentJoins['mirrors'][number][] = [];
   const b = (i: number, j?: number) => on('back', span(back, i, j));
   const f = (i: number, j?: number) => on('forepart', span(front, i, j));
-  if (stitched && n !== 60) {
+  if (stitched) {
     seam(seams, 'shoulderSeam', on('back', stitched.run('back', 1, 2)), on('forepart', stitched.run('forepart', 0, 1)));
   } else seam(seams, 'shoulderSeam', b(1, 2), f(0, 1));
   const sideScye = 7;
@@ -287,9 +291,8 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     );
   } else {
     // Leave the hacking vents open between their tacks and the hem.
-    if (stitched && n !== 60)
-      seam(seams, 'sideSeam', on('back', stitched.run('back', 5, 8)), on('forepart', stitched.run('forepart', armEnd + 1, armEnd + 4)));
-    else seam(seams, 'sideSeam', b(5, n === 24 ? 7 : 8), f(armEnd + 1, armEnd + (n === 24 ? 3 : 4)));
+    const sides = n === 24 ? 2 : 3;
+    seam(seams, 'sideSeam', on('back', stitched!.run('back', 5, 5 + sides)), on('forepart', stitched!.run('forepart', armEnd + 1, armEnd + 1 + sides)));
     mirrors.push({
       join: n === 22 ? 'centreFold' : 'centreBackSeam',
       edge: n === 23 ? on('back', reverse(b(12).run)) : b(n === 24 ? 11 : 9),
@@ -302,23 +305,20 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   let crease: readonly [Point, Point] | undefined;
   if (collarRoll) Object.assign(folds, h.pressed('collar', collarRoll));
   if (n === 21) {
-    // The shawl continues across 42–47. Walk from the roll to the rim,
-    // closing the cut at 48 before measuring the fall.
+    // The shawl continues across 42–47. Walk from the roll to the rim.
     const gorge = reverse(f(-1).run);
     const opening = front.segments.at(-4)!.to;
     const roll = h.crossing(gorge, opening, { x: front.start.x + 1, y: front.start.y });
     const neck = h.head(gorge, h.lengthTo(gorge, roll));
-    const inner = h.head(gorge, h.lengthTo(gorge, gorgeDart!.mouthA));
-    const outer = h.tail(gorge, h.lengthTo(gorge, gorgeDart!.mouthB));
     const extension = reverse(f(-2, -1).run);
-    const fall = len(inner) - len(neck) + len(outer) + len(extension);
+    const fall = len(gorge) - len(neck) + len(extension);
     const shoulder = len(b(0, 1).run);
     const collar = turnedCoatCollar(shoulder, shoulder + len(neck), 3.25, fall, 'shawl');
     paths.collar = collar.path;
     seam(seams, 'collar', on('collar', collar.back), b(0, 1));
     const edge = { start: collar.front.start, segments: [...collar.front.segments, ...collar.gorge.segments] };
     walk(h, seams, 'collar', [on('collar', edge)], [
-      on('forepart', inner), on('forepart', { start: outer.start, segments: [...outer.segments, ...extension.segments] }),
+      on('forepart', { start: gorge.start, segments: [...gorge.segments, ...extension.segments] }),
     ]);
     mirrors.push({ join: 'centreBackSeam', edge: on('collar', reverse(span(collar.path, -1))) });
     crease = [opening, roll];
@@ -329,30 +329,17 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     const gorge = reverse(f(-1).run);
     // The tuxedo carries a short rounded segment between the two peak edges.
     const opening = front.segments.at(n === 20 ? -5 : -4)!.to;
-    // On D60 the roll crosses the gorge beside the dart. Use its inner
-    // lip as the stand endpoint so no sub-stitch sliver is sewn twice.
-    const roll = n === 60 ? gorgeDart!.mouthA : h.crossing(gorge, opening, { x: front.start.x + 1, y: front.start.y });
-    const at = h.lengthTo(gorge, roll);
-    const neck = h.head(gorge, at), lapel = h.tail(gorge, at);
-    const backNeck = stitched?.backNeck ?? b(0, 1).run;
+    const roll = h.crossing(gorge, opening, { x: front.start.x + 1, y: front.start.y });
+    const { backNeck, neck: inner, gorge: outer } = stitched!;
     const shoulder = len(backNeck);
-    // On 16 and 17 the roll meets the sewn neckline between shoulder and dart.
+    // The roll meets the sewn neckline between two stitches.
     // Split at a real stitch so the stand and fall share a single vertex.
-    let stand = wholesale?.neck ?? neck;
-    let rise: [Path, Path] | undefined;
-    if (stitched && n !== 60) {
-      const inner = stitched.neck;
-      const cross = h.crossing(inner, opening, { x: front.start.x + 1, y: front.start.y });
-      const gap = (q: Point) => Math.hypot(q.x - cross.x, q.y - cross.y);
-      const split = inner.segments.reduce((best, s, i) => gap(s.to) < gap(inner.segments[best]!.to) ? i : best, 0) + 1;
-      stand = span(inner, 0, split);
-      rise = [stitched.gorge, reverse(span(inner, split))];
-    }
-    // Walk the collar from the notch to the roll, skipping the dart mouth.
-    const runs = rise ?? (wholesale ? [wholesale.gorge] : gorgeDart
-      ? [reverse(h.tail(lapel, h.lengthTo(lapel, gorgeDart.mouthB))),
-         reverse(h.head(lapel, h.lengthTo(lapel, gorgeDart.mouthA)))]
-      : [reverse(lapel)]);
+    const cross = h.crossing(inner, opening, { x: front.start.x + 1, y: front.start.y });
+    const gap = (q: Point) => Math.hypot(q.x - cross.x, q.y - cross.y);
+    const split = inner.segments.reduce((best, s, i) => gap(s.to) < gap(inner.segments[best]!.to) ? i : best, 0) + 1;
+    const stand = span(inner, 0, split);
+    // Walk the collar from the notch to the roll, skipping any dart mouth.
+    const runs = [...(outer ? [outer] : []), reverse(span(inner, split))];
     const gorgeLength = runs.reduce((sum, run) => sum + len(run), 0);
     // Diagram 60 gives no collar dimensions. Use the Section A lounge
     // proportions (1″ stand, 1⅝″ fall) on the measured neckline.
@@ -382,18 +369,15 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       ] };
       seam(seams, 'gorge', on('collar', reverse(collarJoin)), on('forepart', reverse(peakJoin)));
     }
-    if (rise) {
+    if (runs[1]) {
       // Give the collar a vertex opposite the closed dart. Otherwise the
       // nearest sample transfers length from one side of the cut to the other.
       const i = collar.back.segments.length + collar.front.segments.length;
-      const to = runPointAtLength(collar.gorge.start, collar.gorge.segments, len(rise[1]));
+      const to = runPointAtLength(collar.gorge.start, collar.gorge.segments, len(runs[1]));
       paths.collar = { ...paths.collar!, segments: [
         ...paths.collar!.segments.slice(0, i), { kind: 'line', to }, ...paths.collar!.segments.slice(i),
       ] };
     }
-    if (!gorgeDart) paths.forepart = { start: front.start, segments: [
-      ...front.segments.slice(0, -1), ...reverse(lapel).segments, ...reverse(neck).segments,
-    ] };
     const edge = on('collar', reverse(collar.gorge));
     if (gorgeDart) walk(h, seams, 'gorge', [edge], runs.map(run => on('forepart', run)));
     else seam(seams, 'gorge', edge, on('forepart', runs[0]!));
@@ -453,7 +437,6 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   const ties: { piece: string; at: readonly Point[] }[] = at.length ? [{ piece: 'forepart', at }] : [];
   const rings = paperRings(paths);
   if (n === 28 || n === 29 || n === 30 || n === 31) {
-    Object.assign(rings, coatRings(n, { sidebody: paths.sidebody!, skirt: paths.skirt! }));
     // Preserve the peak match inserted above when replacing the gorge with its dart.
     if (paths.forepart !== front) {
       const rim = stitched!.rings.forepart!;
@@ -462,24 +445,23 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       ] };
     }
   }
+  readSeams(rings, drafted);
   if (stitched) Object.assign(rings, stitched.rings);
   if (waistCuts) {
     // Fold the diagonal and flat into the same stitch at the sidebody head.
     rings.sidebody = closeBackStep(closeBackStep(rings.sidebody!, sideScye + 1), sideScye + 2);
   }
-  if (!tail && !blouse && !stitched) rings.back = closeBackStep(rings.back!, 4);
-  takeBodySeams(rings, seams);
   const armFront = stitched?.frontArm ?? sewnScye(rings, 'forepart', 1, armEnd);
   const paper = f(1, armEnd).run;
   const frontTo29 = h.lengthTo(paper, pitch);
   const sleeve = fitCpgSleeve(h, {
     front: armFront,
-    back: stitched?.backArm ?? sewnScye(rings, 'back', 2, tail ? 3 : 4),
+    back: stitched?.backArm ?? sewnScye(rings, 'back', 2, 4),
     ...(tail && { side: sewnScye(rings, 'sidebody', sideScye, sideScye + 1, true) }),
     pitch: pitchMark ?? runPointAtLength(paper.start, paper.segments, frontTo29 + len(f(2, 3).run) * 0.29),
     rear: backArm, frontTo29, backTo22: len(b(2, 3).run),
     depth: backArm.y - chestY, rise: pitch.y - chestY,
-  }, blouse ? paths : undefined);
+  }, blouse ? { paths, rings: drafted } : undefined);
   Object.assign(rings, sleeve.rings);
   seams.push(...sleeve.seams);
   const sleeveMatch = { piece: 'topsleeve', at: sleeve.match };
@@ -489,7 +471,6 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
     mirrors.push({ join: 'centreFold', edge: on('waistband', span(paths.waistband!, 3)) });
     ties.push({ piece: 'waistband', at: [button] });
   }
-  if (gorgeDart && !stitched) rings.forepart = h.cutGorgeDart(rings.forepart!, reverse(f(-1).run), gorgeDart);
   // The marked underarm cut terminates where its axis meets the sewn
   // scye. Keep the dart tip and sleeve pitch joined at the same vertex.
   const under = darts.find((d) => d.underarm);
@@ -500,16 +481,16 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
   }
   for (const { piece, index, before, after, tip } of wedges) {
     const ring = rings[piece]!;
-    const by = ring.stretches[index]!.by;
     rings[piece] = { ...ring, stretches: [
       ...ring.stretches.slice(0, index),
-      { by, segments: h.mapPath(before, flipPoint).segments },
+      { by: 0, segments: h.mapPath(before, flipPoint).segments },
       { by: 0, dart: 'wedge', segments: [
         { kind: 'line', to: flipPoint(tip) }, { kind: 'line', to: flipPoint(after.start) },
       ] },
-      { by: (n === 28 || n === 29) && piece === 'forepart' ? 0 : by, segments: h.mapPath(after, flipPoint).segments },
+      { by: 0, segments: h.mapPath(after, flipPoint).segments },
       ...ring.stretches.slice(index + 1),
     ] };
+    readSeams(rings, drafted, [piece]);
   }
   if (waistCuts) {
     const run = stitchRuns({ back: rings.back!, forepart: rings.forepart!, sidebody: rings.sidebody!, skirt: rings.skirt! });
@@ -546,7 +527,7 @@ function jacket(h: SewingHelpers, n: number, m: Measures): ReturnType<DrapeEntry
       ? h.buttonDoubleBreasted(body, [buttons[1]!], [buttons[0]!])
       : body;
   // The wholesale front carries a turning at the peak. Use its finished corner.
-  const tip = wholesale?.run('forepart', -5, -4).start ?? front.segments.at(-3)!.to;
+  const tip = wholesale?.run('forepart', -3, -2).start ?? front.segments.at(-3)!.to;
   return {
     plan: {
       ...plan,
@@ -612,7 +593,7 @@ export function cpgJacketPlans(h: SewingHelpers): Record<string, DrapeEntry> {
       drafted: () =>
         'Pocket CPG 17th ed., Diagram ' +
         n +
-        (n === 60 ? ' · example measures, ⅜″ body seams · ' : n !== 27 ? ' · example measures, ¼″ body seams · ' : ' · example measures, provisional cut-line basting · ') +
+        (n === 60 ? ' · example measures, ⅜″ body seams · ' : ' · example measures, ¼″ body seams · ') +
         (n === 26
           ? 'pivot sleeves and collar, gathered waistband and cuffs, estimated wrist girth'
           : 'Diagram 15 sleeves with estimated pitch, cuff and elbow' +

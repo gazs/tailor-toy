@@ -63,15 +63,15 @@ it('squares the collar point to the notch and shortens the fall', () => {
   expect(notch.cut.y - tip.cut.y).toBeCloseTo(1.5);
   const edge = collar.points.slice(tip.index, corners.at(-2)!.index + 1);
   const fall = edge.slice(1).reduce((length, q, i) => length + dist(edge[i]!, q), 0);
-  expect(fall).toBeCloseTo(8.92, 1);
+  expect(fall).toBeCloseTo(8.67, 1);
 });
 
-it('sews the notched collar around the dart and tacks each underlap to the back', () => {
+it('sews the notched collar along the uncut gorge and tacks each underlap to the back', () => {
   const g = drapeGarment(key);
   const collar = g.plan.seams.filter(s => s.a === 'collar' && s.b === 'forepart');
-  expect(collar.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge']);
+  expect(collar.map(s => s.join)).toEqual(['collar', 'gorge']);
   for (const seam of collar) expect(seam.lengthA).toBeCloseTo(seam.lengthB, 6);
-  expect(g.plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(3);
+  expect(g.plan.panels.find(q => q.label === 'forepart')!.darts).toHaveLength(2);
   expect(g.buttonMarks!.map(q => q.mirrored)).toEqual([false, true]);
   const mesh = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);
   expect(mesh.vents).toHaveLength(2);

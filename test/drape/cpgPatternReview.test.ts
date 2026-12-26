@@ -71,7 +71,7 @@ it.each(['cpg-dress-waistcoat', 'cpg-backless-dress-waistcoat'])('carries the Di
   expect(dist(...pockets!.hip[0]!)).toBeCloseTo(4.75);
 });
 
-it('puts the direct jacket cut at 42 and ends both body darts on the pocket', () => {
+it('leaves the direct jacket cut at 42 unsewn and ends both body darts on the pocket', () => {
   const mod = getDraftModule('cpg-direct-sb-jacket');
   const p = Object.fromEntries(mod.points(mod.exampleMeasures).map(q => [q.id, q.at]));
   for (let i = 1; i <= 42; i++) expect(p[i]).toBeDefined();
@@ -79,7 +79,7 @@ it('puts the direct jacket cut at 42 and ends both body darts on the pocket', ()
   expect(p.D!.y).toBeCloseTo((p['pocket B']!.y + p.C!.y) / 2);
   const { plan, pockets } = drapeGarment(mod.key);
   expect(pockets!.hip.at(-1)![0].y).toBeCloseTo(p.D!.y);
-  expect(plan.seams.filter(s => s.join === 'dart' && s.a === 'forepart')).toHaveLength(3);
+  expect(plan.seams.filter(s => s.join === 'dart' && s.a === 'forepart')).toHaveLength(2);
 });
 
 it('attaches the full-chest collar to the swung centre panel', () => {

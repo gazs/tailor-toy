@@ -1,4 +1,4 @@
-import { coatLines } from '../bodySeams';
+import { sewingLinesOf } from '../../allowances';
 import { component } from './components';
 import type { DraftModule, DraftField } from '../../registry';
 import { CPG18_SB_JACKET_MODULE as shared } from '../../cpg18/sbJacketModule';
@@ -124,9 +124,9 @@ function jacket(
     open: [
       ...(n === 18 ? ['12–13 defaults to 3″ as a probable correction. Enter 2″ to follow p. 46 literally.'] : []),
       n === 17
-        ? 'The break, peak, buttons, breast welt, cut positions at 41 and 43 and gorge dart dimensions are estimated from p. 45. The fitting closes the hem wedge and gorge dart. The pocket and underarm cuts are marked. Check allowances and balance before cutting.'
+        ? 'The break, peak, buttons, breast welt, cut positions at 41 and 43 and gorge dart depth are estimated from p. 45. The fitting closes the hem wedge and leaves the optional gorge dart unsewn. The pocket and underarm cuts are marked. Check allowances and balance before cutting.'
         : n === 60
-        ? 'Page 130 includes ⅜″ body seams. The gorge dart dimensions, lapel corner, pocket height and quarter shaping are estimates from p. 131. Check the shoulder and side seams before cutting.'
+        ? 'Page 130 includes ⅜″ body seams. The depth of the optional gorge dart, lapel corner, pocket height and quarter shaping are estimates from p. 131. Check the shoulder and side seams before cutting.'
         : 'Working draft. The outline between constructed points, dart ends, pocket positions where unspecified and lapel shaping are guesses from the plate. Darts are marked. The usual seams are included; the joins have not been verified.',
       ...(direct ? ['The overshoulder crossing on the back shoulder is estimated from the illustration.'] : []),
       ...(n === 26
@@ -137,9 +137,7 @@ function jacket(
     skeleton: (m) => build(m).annotations,
     draft(m) {
       const cut = build(m);
-      return n === 16 || n === 17 || n === 29 || n === 31 || n === 60
-        ? { ...cut, sewingLines: coatLines(n, cut.paths, cut.armEnd, cut.waistCuts?.forepart.mouthA) }
-        : cut;
+      return { ...cut, sewingLines: sewingLinesOf(cut.rings) };
     },
   };
 }

@@ -308,7 +308,7 @@ it('keeps the reinforced nape on the fold at finer mesh spacing', () => {
 
 it.each([
   'mtoc-dinner-jacket', 'mtoc-db-dinner-jacket', 'mtoc-shawl-dinner-jacket', 'mtoc-reefer-jacket', 'mtoc-db-overcoat',
-  'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'cpg-mess-jacket', 'cpg-naval-reefer-jacket', 'cpg-sb-dinner-jacket', 'cpg-db-tuxedo', 'cpg-db-roll-collar-tuxedo',
+  'mtoc-morning-coat', 'mtoc-evening-dress-coat', 'cpg-dress-coat',
 ])('sews the %s gorge dart before attaching the collar', key => {
   const g = drapeGarment(key);
   const m = buildMesh(g.plan, g.creases, 0.5, g.folds, g.pleatFolds, g.fine);

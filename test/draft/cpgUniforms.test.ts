@@ -210,8 +210,7 @@ it.each([30, 34, 36, 38, 42, 46, 50])('walks Diagram 48 through the break, darts
   expect(lens.tipUp.x).toBeGreaterThan(lens.belly.x);
   expect(lens.tipDown.x).toBeLessThan(lens.belly.x);
   expect(lens.tipDown.y).toBeLessThan(lens.belly.y);
-  const neck = darts.find(d => d.kind === 'gorge')!;
-  expect(neck.tipDown.x).toBeLessThan(at(42).x);
+  expect(darts.some(d => d.kind === 'gorge')).toBe(false);
   expect(buttons).toHaveLength(3);
   expect(buttons[0]!.x).toBeGreaterThan(at(38).x);
   expect(buttons[2]!.x).toBeLessThan(at(45).x);
@@ -476,15 +475,17 @@ it.each([36, 42])('locates the Diagram 53 pocket, darts and eyes at chest %i', c
   expect(Math.abs(cuff.start.y - cuff.segments[1]!.to.y)).toBeCloseTo(6);
 });
 
-it('centres the half-inch mess jacket cut on 42 in Diagram 48', () => {
+it('marks the half-inch mess jacket cut at 42 without taking it', () => {
   const m = CPG_UNIFORMS.find(mod => mod.key === 'cpg-mess-jacket')!.exampleMeasures;
   const { table, darts, annotations } = uniform(48, m);
   const centre = table.find(t => t.id === '42')!.at;
-  const dart = darts.find(d => d.kind === 'gorge')!;
-  expect(dart.width).toBe(0.5);
+  expect(darts.some(d => d.kind === 'gorge')).toBe(false);
+  const near = (q: { x: number; y: number }) => Math.abs(dist(flipPoint(q), centre) - 0.25) < 1e-8;
+  const leg = annotations.find(a => a.kind === 'guide' && a.role === 'marking' && (near(a.a) || near(a.b)));
+  if (leg?.kind !== 'guide') throw Error('Missing cut at 42');
+  const tip = near(leg.a) ? leg.b : leg.a;
   const mouth = annotations.flatMap(a => {
     if (a.kind !== 'guide' || a.role !== 'marking') return [];
-    const tip = flipPoint(dart.tipDown);
     return dist(a.a, tip) < 1e-8 ? [flipPoint(a.b)] : dist(a.b, tip) < 1e-8 ? [flipPoint(a.a)] : [];
   });
   expect(mouth).toHaveLength(2);

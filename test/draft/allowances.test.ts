@@ -408,7 +408,7 @@ describe('what the drafted pieces declare their edges carry', () => {
         // the creases themselves, where cut and sewing lines are a mitre apart by
         // design rather than a perpendicular quarter inch.
         if (draft.name !== 'Pleated Trousers') return;
-        for (const ring of Object.values(draft.rings)) {
+        for (const ring of [draft.rings['topside']!, draft.rings['underside']!]) {
           const cut = cutLine(ring);
           const net = sewingLine(ring);
           const deep = bbox(cut).max.y;

@@ -290,6 +290,8 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
         inside,
         bow(inside, r, 0.35, -0.35),
       );
+      d.edges('front sleeve', 'scye neck shoulder hindarm:2 wrist forearm scye');
+      d.edges('back sleeve', 'scye neck shoulder hindarm:2 wrist forearm scye');
     } else {
       const centre = p(26, mid(front, hind), '26 is midway', 'Midpoint of whole shoulder.');
       const a = p(
@@ -361,6 +363,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
         bow(fEnd, f, -0.8, 0),
         bow(f, one, 0, -0.5),
       );
+      d.edges('pivot sleeve', 'scye neck shoulder:2 neck scye:2 forearm wrist:5 forearm scye');
     }
     return d;
   }
@@ -528,6 +531,8 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
       curve(shift(eu, 0, -m.forearm * 0.17), shift(cu, -0.9, m.forearm * 0.16), cu),
       wrist, hind, bow(elbow, inner, -0.31, 0), rearClip,
       curve(shift(rearClip, span * 0.38, -drop * 0.48), shift(frontClip, -span * 0.33, -0.84), frontClip), underside);
+    // Diagram 34B measures to the finished wrist.
+    for (const half of ['topsleeve', 'undersleeve']) d.edges(half, 'forearm:2 wrist hindarm:2 scye*');
     return d;
   }
   const wf = shift(wrist, -0.5, 0),
@@ -554,6 +559,7 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
     bow(ei, inner, -0.35, 0),
     curve(shift(inner, 2, -3), shift(underside, -4, -1.25), underside),
   );
+  d.edges('undersleeve', 'forearm:2 wrist hindarm:2 scye');
   {
     const a = p(
       'A',
@@ -592,6 +598,8 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
         b2,
         bow(b2, right, -0.3, 0),
       );
+      d.edges('front topsleeve', 'forearm:2 wrist hindarm:2 shoulder neck scye:2');
+      d.edges('back topsleeve', 'hindarm:2 wrist hindarm:2 scye:2 neck shoulder');
     } else {
       const guide = p(8, at(-m.scye / 12, 0), '8 from O equals one-twelfth of scye circumference.',
         'Front crown guide on the horizontal through 5 and 6.');
@@ -606,6 +614,8 @@ export function sleeve(id: Sleeve, m: SleeveMeasures, measured?: ReturnType<type
         ...hindarm,
         curve(shift(outer, 1, 3), shift(right, -2, 0), right),
       );
+      d.edges('front topsleeve', 'forearm:2 wrist hindarm:2 scye*');
+      d.edges('back topsleeve', 'hindarm:2 wrist hindarm:2 scye');
     }
   }
   return d;

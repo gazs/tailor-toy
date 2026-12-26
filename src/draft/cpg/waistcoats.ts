@@ -1,5 +1,6 @@
-import { waistcoatAllowance } from './bodySeams';
-import { sewingLinesOf } from '../allowances';
+import { englishSeams } from '../englishSeams';
+import type { Piece } from '../../model/types';
+import { sewingLinesOf, type AllowedRing } from '../allowances';
 import { BREAST_WELT_HEIGHT } from '../pockets';
 import { along, onLineAtY, tapeMeetsLine, normalTo, rayMeetsLine } from '../bookGeometry';
 import { add, scale, dist, lerp, sub } from '../../geom/vec';
@@ -10,6 +11,21 @@ import { buildAnnotations } from '../annotations';
 import type { DraftModule } from '../registry';
 import { offset } from './plusFours';
 import { book, curve, dart, fields, guides, line, piece, pointTable, positive, seam, xy } from './sports';
+
+/** Shoulder, scye and side carry a seam. The neck, opening, hem and ¾″ button stand are drawn net. */
+const WAISTCOAT_EDGES: Record<string, string> = {
+  back: 'neck shoulder scye side:2 hem back*',
+  forepart: 'front* side:2 scye:2 shoulder',
+};
+const BACKLESS_EDGES: Record<string, string> = {
+  'neck strap': 'neck:2 shoulder finished back',
+  forepart: 'front* side:2 scye shoulder',
+  'waist strap': 'back finished side finished',
+};
+export function waistcoatRings(pieces: readonly Piece[]): Record<string, AllowedRing> {
+  const edges = pieces.some(p => p.label === 'neck strap') ? BACKLESS_EDGES : WAISTCOAT_EDGES;
+  return Object.fromEntries(pieces.map(({ label, path }) => [label!, englishSeams(path, edges[label!]!)]));
+}
 
 type Measures = { chest: number; waist: number; naturalWaist: number; length?: number; opening?: number };
 type Style = 9 | 10 | 11 | 12;
@@ -867,14 +883,7 @@ function moduleFor(
     skeleton: (m) => build(m).skeleton,
     draft(m) {
       const cut = build(m);
-      if (backless) return cut;
-      const rings = Object.fromEntries(cut.pieces.map(({ label, path }) => [label!, {
-        start: path.start,
-        stretches: path.segments.map((s, i) => ({
-          segments: [s], by: waistcoatAllowance(label!, i, path.segments.length),
-        })),
-      }]));
-      return { ...cut, sewingLines: sewingLinesOf(rings) };
+      return { ...cut, sewingLines: sewingLinesOf(waistcoatRings(cut.pieces)) };
     },
   };
 }

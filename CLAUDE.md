@@ -126,6 +126,7 @@ Generic over a draft's own point ids.
 | `bookGeometry` | the book's instruction verbs as `Point → Point` primitives |
 | `seams` | a seam as a walk of stretches — ruled, curved, or a placed shaper portion |
 | `pieces`, `annotations` | what every garment's pieces and construction marks share |
+| `englishSeams` | which edges of an English draft carry a seam. A draft names its edges in drawing order; the Viewer and the Drape page read the result, and Drape keeps no seam rules of its own |
 | `joins`, `allowances`, `waistline`, `waistband`, `foldBack` | sewing pieces flat and checking the crossing edge; the lap at each join; the smoothed trouser waist; the band; turn-ups and folded hems |
 | `pockets`, `lapel`, `slashRotate` | a pocket drawn once its mouth is placed; a lapel described in the crease's frame (`lapelMeasures`, `lapelFoldedOver`); cut-and-close pattern manipulation |
 | `curveStick` | the tailor's shapers (`docs/sources/shapers/`) as placed portions: two drafted points, an arc interval, one similarity, no solve |

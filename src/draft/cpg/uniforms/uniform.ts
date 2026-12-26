@@ -11,6 +11,8 @@ import { dist, lerp, add, scale } from '../../../geom/vec';
 import { signedArea, reverse } from '../../../geom/path';
 import { makePiece } from '../../../model/scene';
 import type { Piece } from '../../../model/types';
+import { uniformRings } from '../bodySeams';
+import { OPTIONAL_DART } from '../jackets/sbCollar';
 import { OVERCOAT_BUTTON_DIAMETER } from '../overcoats/drawing';
 import { along, normalTo } from '../../bookGeometry';
 import { buildAnnotations, type FoldSpec } from '../../annotations';
@@ -126,7 +128,7 @@ export function uniform(n: number, m: Measures) {
       table.push(...collar.table);
       annotations.push(...collar.annotations);
     }
-    return { pieces, table, annotations, darts, buttons, rows, patches, hipWelt, breastWelt, armEnd, turnIndex, backEndIndex };
+    return { pieces, rings: uniformRings(n, pieces), table, annotations, darts, buttons, rows, patches, hipWelt, breastWelt, armEnd, turnIndex, backEndIndex };
   }
   function gorgeDart(first: Point, tip: Point, last: Point, width: number) {
     const belly = flipPoint(lerp(first, last, 0.5));
@@ -1070,8 +1072,8 @@ export function uniform(n: number, m: Measures) {
           curve(move(end, 0.625, -0.875), move(peak, -0.375, -0.08), peak),
           curve(move(peak, 0.65, 5), move(foot, 1, -4.4), foot),
         );
-        const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ½in. cut at 42.', 'Measure ¼in. each way along the straight gorge beyond the roll.');
-        gorgeDart(along(location, notch, 0.25), move(location, -0.625, 3.1), along(location, gorge, 0.25), 0.5);
+        const location = mark(42, lerp(roll, gorge, 0.48), 'Mark out ½in. cut at 42.', 'Measure ¼in. each way along the straight gorge beyond the roll. The plate draws both legs. Marked as optional and not taken at this chest.');
+        draw(along(location, notch, 0.25), move(location, -0.625, 3.1), along(location, gorge, 0.25));
       } else {
         // The roll from 56 meets the front just above 48. Round the
         // neckline into that intersection and continue the gorge to the tip.
@@ -1083,18 +1085,17 @@ export function uniform(n: number, m: Measures) {
         guides.push(['19', '53'], ['53', '14']);
         const peak = along(gorge, notch, -2.375);
         const location = along(gorge, notch, 0.75);
-        const width = 0.25;
         mark(
           57,
           location,
           '57 from 54 equals ¾in., mark out the gorge cut.',
-          'Gorge cut back from the neck station. Estimate a quarter-inch intake on p. 103.',
+          'Gorge cut back from the neck station. ' + OPTIONAL_DART,
         );
         frontEdges.push(
           peak,
           foot, move(centre, 1.25),
         );
-        gorgeDart(along(location, notch, width / 2), move(location, -0.375, 3), along(location, gorge, width / 2), width);
+        draw(location, move(location, -0.375, 3));
       }
     } else {
       const run = army ? m.collar! / 6 - 0.25 : s / 6;
@@ -1829,8 +1830,9 @@ export function uniform(n: number, m: Measures) {
       gorgeDart(along(notch, gorgeBase, 0.5), tip, notch, 0.5);
     } else {
       fold(move(top, 1), reeferBreak);
-      const mouth = along(gorgeEnd, gorgeBase, 1);
-      gorgeDart(along(gorgeEnd, gorgeBase, 1.5), move(mouth, -0.75, 3), mouth, 0.5);
+      const mouth = along(gorgeEnd, gorgeBase, 1.5);
+      // One stroke on p. 111: an optional dart, not taken.
+      draw(mouth, move(mouth, -0.75, 3));
     }
   } else {
     // The greatcoats reach 28 on a downward slope rather than levelling

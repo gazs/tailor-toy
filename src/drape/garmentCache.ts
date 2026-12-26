@@ -67,7 +67,7 @@ export function garmentMesh(garment: DrapeGarment, pressed: boolean, resolution:
   // Bump the revision for changes to triangulation or cropping. Compare the
   // actual inputs too, including pleat direction, so edits invalidate old cuts.
   const key = JSON.stringify([garment.key, pressed, resolution]);
-  const inputs = JSON.stringify([20, plan, creases, folds, pleatFolds, fine, cropBelowTopButton]);
+  const inputs = JSON.stringify([22, plan, creases, folds, pleatFolds, fine, cropBelowTopButton]);
   const previous = recent.get(key);
   if (previous?.inputs === inputs) return { mesh: previous.mesh, cached: true };
   let mesh = buildMesh(plan, creases, resolution, folds, pleatFolds, fine);

@@ -1,9 +1,7 @@
 import { edgeLength } from '../../../geom/arclen';
 import { evalCubic, splitCubic } from '../../../geom/bezier';
-import { insetRing } from '../../../geom/offset';
 import type { Path, Point, Segment } from '../../../geom/types';
-import { flipRing } from '../../pieces';
-import { curve, type Drawing } from './drawing';
+import { curve } from './drawing';
 
 // Both runs go from shoulder to side. Diagram 34A takes the front
 // chord from 30, but walks the underscye from P, below and behind 30.
@@ -35,20 +33,4 @@ export function measureSetIn(front: Path, back: Path, marks?: { frontX: number; 
     front: station, frontPitch: f!.to, backPitch: b!.to,
     frontShoulder: front.start, backShoulder: back.start, under,
   };
-}
-
-// Diagram 34B measures to the finished wrist. The 1½″ added at A
-// is squared back up at 10. Use drawing order before reversing winding.
-export function setInRing(path: Path) {
-  return flipRing({
-    start: path.start,
-    stretches: path.segments.map((seg, i) => ({ by: i === 2 ? 0 : 0.25, segments: [seg] })),
-  });
-}
-
-export function setInLines(d: Drawing) {
-  return Object.fromEntries(['topsleeve', 'undersleeve'].map(label => {
-    const rim = setInRing(d.outline(label));
-    return [label, insetRing(rim.start, rim.stretches)];
-  }));
 }

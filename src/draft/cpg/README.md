@@ -35,7 +35,7 @@ Mesh checks cover the starting geometry. Check the settled fit, seam allowances 
 
 ## Corpulent figures and seam allowances
 
-Use **Seam allowance** in the editor to see the sewing line. A net edge has no gap between that line and the pattern. Where extra cloth is needed for a turning, add it outside the net outline. The draft and fitting share the edge rules in [bodySeams.ts](bodySeams.ts).
+Use **Seam allowance** in the editor to see the sewing line. A net edge has no gap between that line and the pattern. Where extra cloth is needed for a turning, add it outside the net outline. Every draft names its edges, and [englishSeams.ts](../englishSeams.ts) says which names carry a seam. The jackets' and uniforms' names are in [bodySeams.ts](bodySeams.ts). The fitting reads the draft and has no seam rules of its own.
 
 | Diagram | Chest / waist / seat | Nape to waist | Construction |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Use **Seam allowance** in the editor to see the sewing line. A net edge has no g
 
 Measurements are in inches. The coat and waistcoat figures share the fitted ⅝″ abdomen adjustment. The 9″ seat drop follows Diagrams 17 and 44 and is estimated on the other upper bodies. The three editions of the trouser example retain their 48″ waist and 48″ seat with the separate turn-up construction.
 
-Keep the front and back neck curves and finished hems net, including where the length calculation adds a seam. Use ¼″ at the shoulder, armhole, sides and skirt joins. Short steps between seams, finished front edges, vent folds and dart legs take no further deduction. A net neckline can still be joined to a collar.
+Keep the front and back neck curves and finished hems net, including where the length calculation adds a seam. Use ¼″ at the shoulder, armhole, sides and skirt joins. Short steps between seams, finished front edges, vent folds and dart legs take no further deduction. A net neckline can still be joined to a collar. The book does not say what these carry: belts, loops, epaulettes, the army greatcoat's cuff and the blouse collar are taken as finished, and the straps of the backless waistcoat as seamed only where they join the forepart.
 
 ## Details checked against the plates
 

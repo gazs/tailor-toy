@@ -1,4 +1,4 @@
-import { sbCollar, sbGorgeCut } from '../draft/cpg/jackets/sbCollar';
+import { sbCollar } from '../draft/cpg/jackets/sbCollar';
 import { capeExample } from '../draft/mtoc2/navalCape';
 import { capeCut, capeRoll, NAVAL_CAPE_MODULE } from '../draft/mtoc2/navalCapeModule';
 import { draftSbJacket, breastWelt, frontButtons as cpgButtons, FRONT_CUT_WIDTH, pocketMouth as cpgMouth, SB_JACKET_EXAMPLE_MEASURES, underArmCutWidth } from '../draft/cpg18/sbJacket';
@@ -727,7 +727,7 @@ function plusFours(firstCourse: boolean): DrapeEntry {
           ...pressed('underside', [p['1']!, turn]),
         };
         return {
-          plan: { ...plusFourBands(plan, edges.waistband(p), edges.garter(p), firstCourse, m.small), fallBelowKnee: PLUS_FOUR_FALL },
+          plan: { ...plusFourBands(plan, edges.waistband(p), edges.garter(p), rings, firstCourse, m.small), fallBelowKnee: PLUS_FOUR_FALL },
           waist: p['4']!.y + width / 2, pleatFolds: pleatFolds(pleats, lay), creases,
           grain: pressed('topside', [p['1']!, p['9']!]),
         };
@@ -1534,27 +1534,28 @@ function sewFittedCollar<C extends FittingCollar>(collar: C, sew: (c: C) => Sewi
 
 // Diagram 14 ends the curve exactly at 45. Re-projecting that corner
 // can leave a sliver of the straight section beside the dart.
-function sbGorgeRuns(edges: Readonly<Record<string, Path>>, dart: GorgeDart) {
+function sbGorgeRuns(edges: Readonly<Record<string, Path>>) {
   const gorge = edges.gorge!, top = edges['lapel top']!;
   // Lee Marsh's notch template, measured back from the lapel corner.
   const advance = len(top) - 1.375;
   const free = tail(top, advance);
+  const inner = { start: gorge.start, segments: gorge.segments.slice(0, -1) };
   return {
-    inner: { start: gorge.start, segments: gorge.segments.slice(0, -1) },
-    outer: { start: dart.mouthB, segments: [...gorge.segments.slice(-1), ...head(top, advance).segments] },
+    inner,
+    outer: { start: inner.segments.at(-1)!.to, segments: [...gorge.segments.slice(-1), ...head(top, advance).segments] },
     free,
   };
 }
 
-function cpgCollarPlan(edges: Readonly<Record<string, Path>>, lapel: Lapel, dart: GorgeDart,
+function cpgCollarPlan(edges: Readonly<Record<string, Path>>, lapel: Lapel,
   sew: (collar: FittingCollar) => SewingPlan) {
   const back = edges['back neck']!, gorge = edges.gorge!;
-  const { inner, outer, free } = sbGorgeRuns(edges, dart);
+  const { inner, outer, free } = sbGorgeRuns(edges);
   const one = crossing(inner, ...lapel.crease);
   const on = (piece: string, run: Path) => ({ piece, run, within: 0.35 });
   function make(b: number, front: number, end: number): FittingCollar {
     const { stand, fall, ridge, five, six } = sbCollar(gorge.start, lapel.crease[0], one,
-      free.start, dart, b, front, end);
+      free.start, outer.start, b, front, end);
     const centre: Path = { start: five, segments: lineRun([five, ridge, six]) };
     const spans = [head(stand, b), cut(stand, b, b + front), tail(stand, b + front)];
     // Preserve both the collar point and the back roll as mesh vertices.
@@ -1626,19 +1627,17 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
     const darts = [c.underarmToScye ? dartAtScye(forepart, under) : under, ...others];
     const row = COAT_ENTRIES.find((e) => e.key === c.key)!;
     const peak = row.lapel === 'peaked';
-    const gorge = c.diagram58A ? sbGorgeCut(p) : c.gorge?.(p);
+    const gorge = c.gorge?.(p);
     const rings = { ...coat, forepart: forepartWithDartList(forepart.stretches[c.hem]!.by > 0 ? taperedHem(forepart, c.hem) : forepart, darts, ref, c.hem), ...sleeve?.rings };
     const on = (piece: string, run: Path) => ({ piece, run, within: 0.5 });
-    if (gorge) {
-      const runs = c.diagram58A ? sbGorgeRuns(edges, gorge) : undefined;
-      if (runs) {
-        const fore = flipRing(rings.forepart);
-        const stretches = [...fore.stretches];
-        stretches[stretches.length - 2] = { by: 0, segments: reverseRun(runs.free).segments };
-        rings.forepart = flipRing({ ...fore, stretches });
-      }
-      rings.forepart = cutGorgeDart(rings.forepart, edges.gorge!, gorge, runs);
-    }
+    if (c.diagram58A) {
+      const { inner, outer, free } = sbGorgeRuns(edges);
+      const fore = flipRing(rings.forepart);
+      rings.forepart = flipRing({ ...fore, stretches: [
+        ...fore.stretches.slice(0, -2),
+        ...[free, outer, inner].map(run => ({ by: 0, segments: reverseRun(run).segments })),
+      ] });
+    } else if (gorge) rings.forepart = cutGorgeDart(rings.forepart, edges.gorge!, gorge);
     const { at, eyes, marks } = c.buttons(p, t);
     const sew = (collar: FittingCollar) => garmentSewingPlan(
       { ...rings, ...collar.rings },
@@ -1655,8 +1654,8 @@ function coatBodyOf<P extends Readonly<Record<string, Point>>>(c: CoatBody<P>) {
       },
       'in',
     );
-    const { collar, plan: sewn } = c.diagram58A && gorge
-      ? cpgCollarPlan(edges, lapel, gorge, sew)
+    const { collar, plan: sewn } = c.diagram58A
+      ? cpgCollarPlan(edges, lapel, sew)
       : stepCollarPlan(edges, lapel, t, sew, peak || !!c.fitStand, gorge, peak ? 'sewn' : undefined);
     let plan = c.underarmToScye ? joinDartToScye(sewn, darts[0]!.tipUp) : sewn;
     if (eyes !== undefined) plan = buttonDoubleBreasted(plan, at, eyes);
@@ -2054,10 +2053,10 @@ type GorgeDart = ReturnType<typeof gorgeDart>;
 
 // The forepart returns from the lapel to the shoulder. Leave the V net:
 // the two adjacent gorge allowances meet the legs at the sewing line.
-function cutGorgeDart(ring: AllowedRing, gorge: Path, dart: GorgeDart, runs?: { inner: Path; outer: Path }): AllowedRing {
+function cutGorgeDart(ring: AllowedRing, gorge: Path, dart: GorgeDart): AllowedRing {
   const fore = flipRing(ring), by = fore.stretches.at(-1)!.by;
-  const inner = runs?.inner ?? head(gorge, lengthTo(gorge, dart.mouthA));
-  const outer = runs?.outer ?? tail(gorge, lengthTo(gorge, dart.mouthB));
+  const inner = head(gorge, lengthTo(gorge, dart.mouthA));
+  const outer = tail(gorge, lengthTo(gorge, dart.mouthB));
   return flipRing({ ...fore, stretches: [
     ...fore.stretches.slice(0, -1),
     { by, segments: reverseRun(outer).segments },

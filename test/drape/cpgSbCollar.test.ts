@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { cross, dist, sub } from '../../src/geom/vec';
 import { drapeGarment } from '../../src/drape/garments';
 
-it.each([0, 0.5, 1])('fits Diagram 58A over the closed gorge with a %s″ shoulder transfer', cpgShoulderForward => {
+it.each([0, 0.5, 1])('fits Diagram 58A along the uncut gorge with a %s″ shoulder transfer', cpgShoulderForward => {
   const g = drapeGarment('cpg-sb-jacket', { cpgShoulderForward });
   for (const hand of ['', ' mirrored']) {
     const collar = 'collar' + hand, front = 'forepart' + hand;
@@ -15,8 +15,7 @@ it.each([0, 0.5, 1])('fits Diagram 58A over the closed gorge with a %s″ should
     expect(back!.pairs.at(-1)![0]).toBe(inner!.pairs[0]![0]);
     const [left, a] = inner!.pairs.at(-1)!, [right, b] = outer!.pairs[0]!;
     expect(left).toBe(right);
-    expect(dist(fore.points[a]!, fore.points[b]!)).toBeCloseTo(0.25);
-    expect(fore.darts.some(d => d.from === b && d.to === a)).toBe(true);
+    expect(a).toBe(b);
     const notchOnFront = fore.points[outer!.pairs.at(-1)![1]]!;
     const exposed = dist({ x: hand ? -notchOnFront.x : notchOnFront.x, y: -notchOnFront.y }, g.facing!.point);
     expect(exposed).toBeCloseTo(1.375, 5);

@@ -37,14 +37,14 @@ it.each([36, 40])('drafts Diagram 22 on the fold for a %i″ chest', chest => {
   expect(Math.max(...flat.map(q => q.x)) - Math.min(...flat.map(q => q.x))).toBeGreaterThan(3);
 });
 
-it('fits the whole back and walks the notched collar past the closed lapel dart', () => {
+it('fits the whole back and walks the notched collar along the uncut gorge', () => {
   const g = drapeGarment(blazer.key);
   const { plan, pockets } = g;
   expect(plan.panels.filter(p => p.label.startsWith('back')).map(p => p.label)).toEqual(['back']);
   expect(plan.seams.some(s => s.join === 'centreFold' || s.a === 'back mirrored' || s.b === 'back mirrored')).toBe(false);
-  expect(plan.panels.find(p => p.label === 'forepart')!.darts).toHaveLength(2);
+  expect(plan.panels.find(p => p.label === 'forepart')!.darts).toHaveLength(1);
   const runs = plan.seams.filter(s => s.a === 'collar' && s.b === 'forepart');
-  expect(runs.map(s => s.join)).toEqual(['collar', 'gorge', 'gorge']);
+  expect(runs.map(s => s.join)).toEqual(['collar', 'gorge']);
   for (const run of runs) expect(run.lengthA).toBeCloseTo(run.lengthB, 6);
   expect(pockets?.style).toBe('patch');
   expect(pockets?.patchFlap).toBeUndefined();

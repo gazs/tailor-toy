@@ -1,97 +1,112 @@
 import type { Path, Point } from '../../geom/types';
 import { lengthTo, splitCubicAtLength } from '../../geom/arclen';
-import { type AllowedRing, sewingLinesOf } from '../allowances';
-import { JACKET_SEAM_ALLOWANCE as seam } from '../jacketMeasures';
-import { flipPoint, flipRing } from '../pieces';
-import { flatten } from '../../geom/path';
-import { distanceToSegment } from '../../geom/triangulate';
-import type { GarmentJoins } from '../sewingPlan';
+import type { AllowedRing } from '../allowances';
+import { englishSeams } from '../englishSeams';
+import { flipRing } from '../pieces';
 
-type Diagram = 16 | 17 | 28 | 29 | 30 | 31 | 44 | 60;
+type Rings = Record<string, AllowedRing>;
 
-// In drawing order. A zero means the drafted line is used directly, including
-// where cloth has to be added later (e.g. Diagram 11's transferred cut).
-export function waistcoatAllowance(piece: string, i: number, count: number) {
-  const back = piece === 'back';
-  // Shoulder, scye and side. Keep O–6, centre back, opening and
-  // ¾″ button stand intact. The 1¼″ making-up addition is a total, not an inset.
-  return (back ? i >= 1 && i <= 4 : i >= count - 5) ? seam : 0;
-}
-
-function coatAllowance(n: Diagram, piece: string, i: number, count: number, armEnd?: number) {
-  const back = piece === 'back';
-  // Keep the book’s length from O. Both neck curves and the hem are net.
-  // Diagram 60 specifies ⅜″ joining seams and turnings on the front.
-  if (n === 60 || n === 16 || n === 17) {
-    if (armEnd === undefined) throw Error('Missing end of front scye');
-    const step = back ? 4 : armEnd;
-    const hem = step + 4;
-    if (i === step || i === hem || (back ? i === 0 : i === count - 1)) return 0;
-    if (n === 60) return 0.375;
-    return i < hem ? seam : 0;
-  }
-  // The back seam and vent extension carry no further deduction.
-  if (n >= 28 && n <= 31) {
-    if (back) return i >= 1 && i <= 6 ? seam : 0;
-    if (piece === 'sidebody') return i < 6 || i === 7 ? seam : 0;
-    if (piece === 'skirt') return i === 1 ? 0 : seam; // free cutaway
-    return i <= 6 && i !== 3 ? seam : 0;
-  }
-  if (back) return i >= 1 && i <= 7 && i !== 4 ? seam : 0;
-  // Diagram 44 starts at the side hem and walks up the finished front.
-  return i < 7 || i === 11 ? 0 : seam;
-}
-
-export function coatRings(n: Diagram, paths: Record<string, Path>, armEnd?: number) {
-  const rings: Record<string, AllowedRing> = {};
-  for (const [piece, path] of Object.entries(paths)) {
-    rings[piece] = flipRing({ start: path.start, stretches: path.segments.map((s, i) => ({
-      segments: [s], by: coatAllowance(n, piece, i, path.segments.length, armEnd),
-    })) });
+/**
+ * The seams of Diagrams 13, 16–31 and 60, in drawing order. The text of 60 states "⅜ in.
+ * seams allowed", which takes in the turnings on the front and the centre back.
+ */
+export function jacketRings(n: number, paths: Record<string, Path>, waistCut?: Point): Rings {
+  const side = n === 24 ? 'side:2 vent:3' : 'side:3';
+  const drape = n === 60;
+  const edges: Record<string, string> = n >= 28 && n <= 31 ? {
+    back: 'neck shoulder scye side:4 hem vent:2 back*',
+    sidebody: 'side:3 waist side:2 step scye step:2',
+    forepart: 'shoulder scye:2 step side:2 waist front* gorge',
+    skirt: 'waist front side:2',
+  } : n === 26 ? {
+    back: 'neck shoulder scye:2 side hem back',
+    forepart: 'shoulder scye* side hem front:3 gorge',
+    // The collar from O to 1 is the neck size plus ½″. No seam is stated.
+    collar: 'finished*',
+    // The wrist is gathered into the cuff. Band and cuff fold double along their depth.
+    topsleeve: 'scye* hindarm:2 seam forearm:2',
+    undersleeve: 'scye* hindarm:2 seam forearm:2',
+    waistband: 'seam front seam fold',
+    cuff: 'seam:4',
+  } : {
+    back: `neck shoulder scye:2 step ${side} hem ${drape ? 'seam' : 'back'}*`,
+    // The fair scye subdivides with the measures. The step is the first flat after it.
+    forepart: `shoulder scye:${paths.forepart!.segments.findIndex((s, i) => i > 1 && s.kind === 'line') - 1} step ${side} hem ${drape ? 'seam' : 'front'}* gorge`,
+  };
+  const rings: Rings = Object.fromEntries(Object.entries(edges).map(([piece, names]) =>
+    [piece, flipRing(englishSeams(paths[piece]!, names, drape ? 0.375 : undefined))]));
+  // On 28 and 29 the skirt ends at the first cut. The front runs free beyond it.
+  if ((n === 28 || n === 29) && waistCut) {
+    const forepart = paths.forepart!, edge = forepart.segments[6]!, start = forepart.segments[5]!.to;
+    if (edge.kind !== 'cubic') throw Error('Expected a curved waist');
+    const cuts = splitCubicAtLength({ p0: start, c1: edge.c1, c2: edge.c2, p3: edge.to },
+      lengthTo({ start, segments: [edge] }, waistCut));
+    const ring = flipRing(rings.forepart!);
+    rings.forepart = flipRing({ ...ring, stretches: [
+      ...ring.stretches.slice(0, 6),
+      ...cuts.map(({ c1, c2, p3 }, i) => ({ by: i ? 0 : ring.stretches[6]!.by, segments: [{ kind: 'cubic' as const, c1, c2, to: p3 }] })),
+      ...ring.stretches.slice(7),
+    ] });
   }
   return rings;
 }
 
-export function coatLines(n: Diagram, paths: Record<string, Path>, armEnd?: number, end?: Point) {
-  const rings = coatRings(n, paths, armEnd);
-  // On 29 the skirt ends at the first cut. The extension to 46 is free.
-  if (n === 29 && end) {
-    const f = paths.forepart!, edge = f.segments[6]!, start = f.segments[5]!.to;
-    if (edge.kind !== 'cubic') throw Error('Expected the curved waist of Diagram 29');
-    const split = splitCubicAtLength({ p0: start, c1: edge.c1, c2: edge.c2, p3: edge.to },
-      lengthTo({ start, segments: [edge] }, end));
-    const ring = flipRing(rings.forepart!);
-    rings.forepart = flipRing({ ...ring, stretches: [
-      ...ring.stretches.slice(0, 6),
-      ...split.map(({ c1, c2, p3 }, i) => ({ by: i ? 0 : seam, segments: [{ kind: 'cubic' as const, c1, c2, to: p3 }] })),
-      ...ring.stretches.slice(7),
-    ] });
-  }
-  return sewingLinesOf(rings);
-}
+const narrowBack = 'side step scye step side:2 waist side:2';
+const stand = 'finished:4';
+/** The uniforms and hunt coats, Diagrams 45–56, in the order each piece is drawn on screen. */
+const UNIFORM: Record<number, Record<string, string>> = {
+  45: {
+    back: 'neck shoulder scye side:4 hem:2 vent back*', sidebody: narrowBack,
+    // The separate lapel joins the front from 56 through 14 to 59.
+    forepart: 'scye* shoulder neck gorge seam:2 waist side:2 step',
+    lapel: 'front:4 seam:2', skirt: 'waist front hem front side:2',
+  },
+  46: {
+    back: 'neck shoulder scye side:3 step side hem vent back*', sidebody: narrowBack,
+    forepart: 'scye* shoulder neck gorge front:4 waist side:2 step', skirt: 'waist front:2 hem side:2',
+  },
+  47: {
+    back: 'neck shoulder scye side:3 fold side hem vent back*', sidebody: narrowBack,
+    forepart: 'scye* shoulder neck:2 front:3 waist side:2 step', skirt: 'waist front:2 hem:2 side:2 fold:3', collar: stand,
+  },
+  48: {
+    back: 'neck shoulder scye side:3 hem back', sidebody: 'side step:2 scye step side:2 hem side:2',
+    forepart: 'scye* shoulder neck gorge front:3 hem side:2 step',
+  },
+  49: {
+    back: 'neck shoulder scye side:4 hem back*', sidebody: 'side scye step side:3 hem side:3',
+    forepart: 'scye* shoulder neck front:3 hem side:3 step', collar: stand,
+  },
+  50: {
+    back: 'neck shoulder scye:2 step side:2 vent:3 hem back*',
+    forepart: 'scye* shoulder neck gorge front:3 hem vent:3 side:2 step',
+  },
+  51: {
+    back: 'neck shoulder scye step side:3 hem fold* back',
+    forepart: 'scye* shoulder neck gorge front:4 hem side:3 step', 'half-belt': 'finished*',
+  },
+  52: {
+    back: 'neck shoulder scye side:4 hem fold*', sidebody: 'side scye step side:2 vent:2 hem side:2',
+    forepart: 'scye* shoulder neck front:3 hem vent:2 side:2 step', collar: stand,
+  },
+  53: {
+    back: 'neck shoulder scye step side:3 hem fold* back', forepart: 'scye* shoulder neck front:3 hem side:3 step',
+    epaulette: 'finished*', 'turnback cuff': 'finished*', 'half-belt': 'finished*',
+  },
+  54: {
+    back: 'neck shoulder scye:2 step side:3 hem:2 vent:2 back*',
+    forepart: 'scye* shoulder neck gorge front:4 hem:2 side:3 step', 'belt loop': 'finished*', 'belt runner': 'finished*',
+  },
+  56: {
+    back: 'neck shoulder scye side:5 hem fold* back', forepart: 'scye* shoulder neck front:4 hem side:5',
+    'half-belt': 'finished*',
+  },
+};
 
-const BODY_SEAM = /^(shoulderSeam|sideSeam|waistSeam|armhole|forearmSeam|hindarmSeam)$/;
-
-/**
- * Take one seam off every edge sewn in one of the usual places. The tailor's rule: an English draft
- * includes one seam in the usual places unless it says otherwise; the back seam, neck curve, hem
- * and front are on the line. Run it before the scye is measured, whose corners it moves. An edge
- * with its own allowance, or only partly on a seam, is left.
- */
-export function takeBodySeams(rings: Record<string, AllowedRing>, seams: GarmentJoins['seams']) {
-  for (const { join, onto, moving } of seams) {
-    if (!BODY_SEAM.test(join)) continue;
-    for (const { piece, run } of [onto, moving]) {
-      const ring = rings[piece];
-      if (!ring) continue; // a sleeve made up elsewhere
-      const line = flatten(run);
-      const off = (q: Point) => Math.min(...line.slice(1).map((b, i) => distanceToSegment(flipPoint(q), line[i]!, b)));
-      let from = ring.start;
-      rings[piece] = { ...ring, stretches: ring.stretches.map((s) => {
-        const pts = flatten({ start: from, segments: [...s.segments] });
-        from = pts.at(-1)!;
-        return s.by || s.dart || pts.some((q) => off(q) > 0.02) ? s : { ...s, by: seam };
-      }) };
-    }
-  }
+export function uniformRings(n: number, pieces: readonly { readonly label?: string; readonly path: Path }[]): Rings {
+  return Object.fromEntries(pieces.map(({ label, path }) => {
+    const edges = UNIFORM[n]?.[label!];
+    if (!edges) throw Error(`Diagram ${n} does not name the edges of its ${label}`);
+    return [label!, englishSeams(path, edges)];
+  }));
 }

@@ -13,10 +13,10 @@ import type { Path, Point, Segment } from '../geom/types';
 import type { GarmentJoins, PieceRun, SewnJoin } from '../draft/sewingPlan';
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { openVent } from './vents';
-import { coatRings, takeBodySeams } from '../draft/cpg/bodySeams';
+import { carrySeams, ENGLISH_SEAM } from '../draft/englishSeams';
 import { flipPoint } from '../draft/pieces';
 import type { AllowedRing } from '../draft/allowances';
-import { paperRings, stitchRuns } from './cpgJackets';
+import { paperRings, readSeams, stitchRuns } from './cpgJackets';
 import { garmentSewingPlan } from '../draft/sewingPlan';
 import { setInSleeves, sewnFit } from './cpgSetIn';
 import { measureSetIn } from '../draft/cpg/overcoats/setIn';
@@ -30,7 +30,8 @@ function edge(p: Path, from: number, to = p.segments.length): Path {
   return { start: vertex(p, from), segments: p.segments.slice(from, to) };
 }
 function span(piece: string, run: Path): PieceRun {
-  return { piece, run, within: 0.3 };
+  // The runs follow the cut edge, one seam outside the stitching line.
+  return { piece, run, within: 0.3 + ENGLISH_SEAM };
 }
 
 function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
@@ -74,18 +75,18 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
       ...fit.lowerFront.segments, ...forepart.segments.slice(frontSide - step),
     ] };
   }
-  const coat = id === 44 ? coatRings(44, { back, forepart }) : undefined;
+  const coat = id === 44 ? { back: d.rings.back!, forepart: d.rings.forepart! } : undefined;
   const sewn = coat && stitchRuns(coat);
-  const scye = { join: 'armhole' as const, onto: span('forepart', frontScye), moving: span('back', backScye) };
-  const trim = (rings: Record<string, AllowedRing>) => {
-    takeBodySeams(rings, [...seams, scye]);
-    return rings;
-  };
-  const run = sewn ?? stitchRuns(trim(paperRings(paths)));
+  const run = sewn ?? stitchRuns(readSeams(paperRings(paths), d.rings));
   const added = paths.forepart!.segments.length - forepart.segments.length;
   const sewnFront = run('forepart', frontStart, frontSide - step + (sewn ? 0 : added)), sewnBack = run('back', rearStart, backSide - step);
   if (fit) fit = sewnFit(fit, sewnFront, sewnBack);
   const sleeves = sleeve(arm, { ...sleeveExample(arm), chest: m.chest, ...(fit && { scye: fit.scye }), ...(arm === 36 && { scye: edgeLength(sewnFront) + edgeLength(sewnBack) }) }, fit);
+  // The two halves of a sleeve may be sewn up from more drafted pieces, or cut from one.
+  const sleeveSeams = (rings: Record<string, AllowedRing>) => {
+    for (const half of [top, under]) if (rings[half]) rings[half] = carrySeams(rings[half], ...Object.values(sleeves.rings));
+    return rings;
+  };
   let fitted = fit ? setInSleeves(h, sleeves, fit, seams) : undefined;
   if (arm === 39 || arm === 41) {
     // The dressing code wraps two halves between the two long seams.
@@ -159,7 +160,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
         ...back.segments.slice(0, rearStart), ...upperBack.segments,
         ...lowerBack.segments, ...back.segments.slice(backSide),
       ] };
-      fitted = setInSleeves(h, { outline: name => paths[name]! },
+      fitted = setInSleeves(h, { outline: name => paths[name]!, rings: sleeveSeams(paperRings({ [top]: upper, [under]: lower })) },
         { upperFront, lowerFront, upperBack, lowerBack }, seams);
     }
   }
@@ -264,7 +265,7 @@ function sew(h: SewingHelpers, id: Body, arm: Sleeve) {
   const buttons = d.buttons;
   const db = id === 32 || id === 33 || id === 42 || id === 43;
   const eyes = buttons.map((q) => ({ x: 2 * centreFront - q.x, y: q.y }));
-  const rings = coat ? { ...paperRings(paths), ...coat } : trim(paperRings(paths));
+  const rings = coat ? { ...paperRings(paths), ...coat } : sleeveSeams(readSeams(paperRings(paths), d.rings));
   if (cut.hemWedge) {
     const { mouthA, mouthB, tip } = cut.hemWedge;
     const hem = edge(forepart, 0, 1);

@@ -1,6 +1,7 @@
 import type { DrapeEntry, SewingHelpers } from './garments';
 import { ENTRIES, type Built, type Entry } from '../draft/trouserCatalog';
 import { type AllowedRing, cutLine } from '../draft/allowances';
+import { ENGLISH_SEAM } from '../draft/englishSeams';
 import { bandedTrouserSewingPlan, garmentSewingPlan, type PieceRun } from '../draft/sewingPlan';
 import { flipRing, FLIP } from '../draft/pieces';
 import { applyToPath } from '../geom/mat';
@@ -200,18 +201,17 @@ function riding(e: Entry, j: boolean): DrapeEntry {
       const under = flipRing(b.rings.underside!);
       const stretches = under.stretches.flatMap((s) => {
         const seg = s.segments[0]!;
-        if (dist(seg.to, mouth) > 1e-6) return [j ? s : { ...s, by: 0 }];
+        if (dist(seg.to, mouth) > 1e-6) return [s];
         return [
-          { by: 0, segments: [{ ...seg, to: along(mouth, side, -0.25) }] },
+          { by: s.by, segments: [{ ...seg, to: along(mouth, side, -0.25) }] },
           dart(p(j ? 50 : 30), along(mouth, side, 0.25)),
         ];
       });
-      const splitRun = [split, knee].map((to) => ({ by: j ? 0.25 : 0, segments: [line(to)] }));
-      const lowerRing = b.rings[calf]!;
+      const splitRun = [split, knee].map((to) => ({ by: ENGLISH_SEAM, segments: [line(to)] }));
       const rings = {
         [front]: withWedges(b.rings.topside!, new Map([[knee, splitRun]])),
         [back]: flipRing({ ...under, stretches }),
-        [calf]: j ? lowerRing : { ...lowerRing, stretches: lowerRing.stretches.map((s) => ({ ...s, by: 0 })) },
+        [calf]: b.rings[calf]!,
       };
       paths[front] = applyToPath(FLIP, cutLine(rings[front]));
       function edge(piece: string, from: Point, to: Point, rev = false): PieceRun {

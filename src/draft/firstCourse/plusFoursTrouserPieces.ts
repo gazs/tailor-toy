@@ -42,6 +42,7 @@
  * - **Four pieces.** Sections A and B are drafted, because the book drafts them.
  */
 
+import { englishSeams } from '../englishSeams';
 import { fitThrough } from '../../geom/fit';
 import { applyToPath, fromTranslate } from '../../geom/mat';
 import { bbox, reverseRun } from '../../geom/path';
@@ -175,15 +176,20 @@ export function draftFcPlusFoursPieces(m: FcPlusFoursMeasures = FC_PLUS_FOURS_EX
   const topsideRing = topsideOutline(p, seams, seat.topside);
   const undersideRing = undersideOutline(p, seams, sides, seat.underside);
   const flat = [cutLine(topsideRing), cutLine(undersideRing)];
+  const band = besideThePieces(waistband(p), flat, 0), strip = besideThePieces(garter(p), flat, 1);
 
   return {
     pieces: [
       makePiece(flipOutline(cutLine(topsideRing)), { label: 'topside' }),
       makePiece(flipOutline(cutLine(undersideRing)), { label: 'underside' }),
-      makePiece(besideThePieces(waistband(p), flat, 0), { label: 'waistband' }),
-      makePiece(besideThePieces(garter(p), flat, 1), { label: 'garter' }),
+      makePiece(band, { label: 'waistband' }),
+      makePiece(strip, { label: 'garter' }),
     ],
-    rings: { topside: flipRing(topsideRing), underside: flipRing(undersideRing) },
+    rings: {
+      topside: flipRing(topsideRing), underside: flipRing(undersideRing),
+      // Both strips include two seams in their depth and length.
+      waistband: englishSeams(band, 'seam*'), garter: englishSeams(strip, 'seam*'),
+    },
     annotations: draftFcPlusFoursAnnotations(p),
     points: p,
     seams,

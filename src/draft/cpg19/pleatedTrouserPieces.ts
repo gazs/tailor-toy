@@ -13,6 +13,7 @@
  * independently and left them free to disagree at the fork.
  */
 
+import { englishSeams } from '../englishSeams';
 import { bbox, reverseRun } from '../../geom/path';
 import { fitThrough } from '../../geom/fit';
 import { applyToPath } from '../../geom/mat';
@@ -146,9 +147,8 @@ export type SideSeamRuns = SideSeamRunsOf<Cpg19PleatedPointId>;
 
 /**
  * Three pieces here, not two: topside, underside, and the **waistband** — a simple
- * cut strip rather than a pointwise draft, per the book's own construction of it,
- * and so the one piece with no allowances recorded. See `trouserPieces.ts`'s
- * `DraftedPieces.rings` for why that absence is deliberate.
+ * cut strip rather than a pointwise draft, per the book's own construction of it.
+ * The book does not say what its edges carry, so it follows the usual English rule.
  */
 export type DraftedPieces = DraftedPiecesOf<Cpg19PleatedPointId>;
 
@@ -210,7 +210,11 @@ export function draftCpg19PleatedPieces(m: Measures = CPG19_PLEATED_EXAMPLE_MEAS
     annotations: [...draftCpg19PleatedAnnotations(p, [...turnUps.topside.creases, ...turnUps.underside.creases]), ...waistband.annotations],
     points: p,
     seams,
-    rings: { topside: flipRing(topsideRing), underside: flipRing(undersideRing) },
+    rings: {
+      topside: flipRing(topsideRing), underside: flipRing(undersideRing),
+      // Guess: the book gives the seam only at one end, so the inlay's end is taken as net.
+      waistband: englishSeams(waistband.path, 'seam:5 back'),
+    },
   };
 }
 

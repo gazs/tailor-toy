@@ -1,10 +1,10 @@
-import { waistcoatAllowance } from '../draft/cpg/bodySeams';
+import { carrySeams } from '../draft/englishSeams';
 import {
   dressWaistcoatDetails,
   DB_WAIST_INTAKE,
   dbWaistcoatDetails,
   SB_FRONT_LENGTH,
-  WAISTCOATS,
+  WAISTCOATS, waistcoatRings,
   sbWaistcoatDetails,
 } from '../draft/cpg/waistcoats';
 import { draftLandmarks } from './customFigure';
@@ -60,7 +60,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
         const p = (id: string | number) => points[id]!;
         const { pieces, annotations } = mod.draft(measures);
         const paths: Record<string, Path> = {};
-        const rings: Record<string, AllowedRing> = {};
+        const rings: Record<string, AllowedRing> = {}, drafted = waistcoatRings(pieces);
         const cut = p(strap || db ? 'cut' : corp ? 32 : dress ? 35 : 34);
         const dartWidth = corp ? dist(p(22), p(23)) : dress ? 0.25 : DB_WAIST_INTAKE;
         const dbDetails = db ? dbWaistcoatDetails(p(10), p(11), cut) : undefined;
@@ -80,8 +80,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
           const segs = [...path.segments];
           for (let i = 0; i < segs.length; i++) {
             const seg = segs[i]!;
-            const by = strap ? 0 : waistcoatAllowance(label, i, segs.length);
-            const push = (s: Segment) => stretches.push({ by, segments: [s] });
+            const push = (s: Segment) => stretches.push({ by: 0, segments: [s] });
             if (label === 'forepart' && dist(seg.to, cut) < 1e-6) {
               // Open the marked hem cut into two lips, closing to the pocket on 11.
               const right = along(cut, segs[i - 1]!.to, dartWidth / 2);
@@ -98,7 +97,7 @@ export function cpgWaistcoatPlans(h: SewingHelpers): Record<string, DrapeEntry> 
             } else push(seg);
           }
           paths[label] = { start: path.start, segments: stretches.flatMap((s) => s.segments) };
-          rings[label] = flipRing({ start: path.start, stretches });
+          rings[label] = carrySeams(flipRing({ start: path.start, stretches }), drafted[piece.label!]!);
         }
         function edge(piece: string, from: Point, to: Point, reverse = false): PieceRun {
           const path = paths[piece]!;
